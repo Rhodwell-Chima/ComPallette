@@ -1,109 +1,140 @@
+# Production topology. Configure .env and protected certificate/enrollment paths first.
+# No migrations run at startup. Use the maintenance profile only in an authorized release.
+x-django-build: &django-build
+  context: ./backend/django
+  args:
+    COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+x-django-environment: &django-environment
+  DEBUG: "0"
+  USE_HTTPS: "1"
+  COMPALLETTE_TRUST_PROXY: "1"
+  SECRET_KEY: ${SECRET_KEY:?Set a unique runtime secret}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set public certificate hostnames},127.0.0.1
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Set HTTPS cockpit origins}
+  SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+  DB_NAME: ${POSTGRES_DB:?Set database name}
+  DB_USER: ${POSTGRES_USER:?Set database role}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?Set database password}
+  DB_HOST: db
+  DB_PORT: "5432"
+  COMPALLETTE_INSTALLATION_ID: ${COMPALLETTE_INSTALLATION_ID:?Set installation UUID}
+  COMPALLETTE_DEVICE_KEY_DIR: /run/device-keys
+  COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+  CORS_ALLOW_ALL: "0"
+x-django-runtime: &django-runtime
+  image: compallette-django:${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+  build: *django-build
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  environment: *django-environment
 services:
   db:
-    image: postgres:16-alpine
-    container_name: compallette_db
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set database name}
+      POSTGRES_USER: ${POSTGRES_USER:?Set database role}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set database password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    networks: [data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  # Default: Python / Django REST Framework Ingestion Service
   backend:
-    build:
-      context: ./backend/django
-      dockerfile: Dockerfile
-      args:
-        COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:-development}
-    container_name: compallette_backend_django
-    restart: unless-stopped
-    command: >
-      sh -c "python manage.py migrate &&
-             gunicorn compallette.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 30"
-    ports:
-      - "8000:8000"
-    environment:
-      - DEBUG=${DEBUG:-0}
-      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env}
-      # Reserve 192.168.1.176 for innovation-hub03.local; the ESP32 resolves .local to this IP.
-      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,innovation-hub03.local,192.168.1.176}
-      - CSRF_TRUSTED_ORIGINS=${CSRF_TRUSTED_ORIGINS:-http://localhost:3000}
-      - DB_NAME=${POSTGRES_DB}
-      - DB_USER=${POSTGRES_USER}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
-      - DB_HOST=db
-      - DB_PORT=5432
-      - COMPALLETTE_INSTALLATION_ID=${COMPALLETTE_INSTALLATION_ID:?Set a unique installation UUID}
-      - COMPALLETTE_DEVICE_KEY_DIR=/run/device-keys
-      - COMPALLETTE_BUILD_REVISION=${COMPALLETTE_BUILD_REVISION:-development}
-      - CORS_ALLOW_ALL=0
+    <<: *django-runtime
     volumes:
-      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected device key directory}:/run/device-keys
+      # Existing authorized web commissioning persists enrollment keys here.
+      # Worker/watchdog mounts remain read-only; restrict this directory by ACL.
+      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected key directory}:/run/device-keys
+      - django_static:/app/staticfiles:ro
+    networks: [api, data]
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=2)"]
       interval: 10s
       timeout: 3s
       retries: 5
 
-  # React 18 + TypeScript Industrial Cockpit Dashboard
   frontend:
+    image: compallette-cockpit:${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
     build:
       context: ./frontend/react
-      dockerfile: Dockerfile
       args:
-        VITE_COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:-development}
-    container_name: compallette_frontend_react
+        VITE_COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     ports:
-      - "3000:80"
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ${HTTPS_CERT_DIR:?Set protected HTTPS certificate directory}:/run/https:ro
+      - django_static:/srv/django-static:ro
+    networks: [edge, api]
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/ || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5
 
   watchdog:
-    build:
-      context: ./backend/django
-      dockerfile: Dockerfile
-      args:
-        COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:-development}
-    restart: unless-stopped
+    <<: *django-runtime
     command: ["python", "manage.py", "run_watchdog"]
     environment:
-      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env}
-      - DEBUG=${DEBUG:-0}
-      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,innovation-hub03.local,192.168.1.176}
-      - CSRF_TRUSTED_ORIGINS=${CSRF_TRUSTED_ORIGINS:-http://localhost:3000}
-      - DB_NAME=${POSTGRES_DB}
-      - DB_USER=${POSTGRES_USER}
-      - DB_PASSWORD=${POSTGRES_PASSWORD}
-      - DB_HOST=db
-      - DB_PORT=5432
-      - COMPALLETTE_INSTALLATION_ID=${COMPALLETTE_INSTALLATION_ID:?Set a unique installation UUID}
-      - COMPALLETTE_DEVICE_KEY_DIR=/run/device-keys
-      - COMPALLETTE_BUILD_REVISION=${COMPALLETTE_BUILD_REVISION:-development}
-      - COMPALLETTE_WATCHDOG_INTERVAL=5
+      <<: *django-environment
+      COMPALLETTE_WATCHDOG_INTERVAL: "5"
     volumes:
-      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected device key directory}:/run/device-keys
+      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected key directory}:/run/device-keys:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "check_worker_health", "--role", "watchdog"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       backend:
         condition: service_healthy
 
+  # Never starts with normal "up". Explicit maintenance commands may migrate or
+  # refresh public static assets after backup/review; enrollment remains read-only.
+  maintenance:
+    <<: *django-runtime
+    profiles: [maintenance]
+    restart: "no"
+    command: ["python", "manage.py", "check_deployment_readiness"]
+    volumes:
+      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected key directory}:/run/device-keys:ro
+      - django_static:/app/staticfiles
+    networks: [data]
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  edge:
+  api:
+    internal: true
+  data:
+    internal: true
 volumes:
   postgres_data:
+  django_static:

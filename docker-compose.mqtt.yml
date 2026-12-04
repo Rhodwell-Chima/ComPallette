@@ -1,8 +1,9 @@
-# Explicit opt-in deployment overlay; local secrets/certificates must exist first.
+# Opt-in TLS broker and the existing Django ingestion worker.
 services:
   mqtt:
-    image: eclipse-mosquitto:2
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
     restart: unless-stopped
+    user: "1883:1883"
     ports:
       - "8883:8883"
     volumes:
@@ -11,15 +12,31 @@ services:
       - ${MQTT_SECRETS_DIR}/acl:/mosquitto/config/acl:ro
       - ${MQTT_SECRETS_DIR}/certs:/mosquitto/certs:ro
       - mqtt_data:/mosquitto/data
+    networks: [mqtt]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
   mqtt-worker:
-    build: ./backend/django
+    image: compallette-django:${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+    build:
+      context: ./backend/django
+      args:
+        COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION}
     restart: unless-stopped
     command: ["python", "manage.py", "run_mqtt"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     environment:
-      SECRET_KEY: ${SECRET_KEY}
-      COMPALLETTE_INSTALLATION_ID: ${COMPALLETTE_INSTALLATION_ID:?Set a unique installation UUID}
+      DEBUG: "0"
+      USE_HTTPS: "1"
+      SECRET_KEY: ${SECRET_KEY:?Set runtime secret}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set public certificate hostnames}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Set HTTPS cockpit origins}
+      COMPALLETTE_INSTALLATION_ID: ${COMPALLETTE_INSTALLATION_ID:?Set installation UUID}
       COMPALLETTE_DEVICE_KEY_DIR: /run/device-keys
-      COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION:-development}
+      COMPALLETTE_BUILD_REVISION: ${COMPALLETTE_BUILD_REVISION}
       DB_HOST: db
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_USER}
@@ -30,13 +47,22 @@ services:
       MQTT_PASSWORD_FILE: /run/secrets/mqtt-worker-password
       MQTT_CA_FILE: /run/secrets/ca.crt
     volumes:
-      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected device key directory}:/run/device-keys:ro
+      - ${COMPALLETTE_DEVICE_KEY_DIR:?Set protected key directory}:/run/device-keys:ro
       - ${MQTT_SECRETS_DIR}/worker-password:/run/secrets/mqtt-worker-password:ro
       - ${MQTT_SECRETS_DIR}/certs/ca.crt:/run/secrets/ca.crt:ro
+    networks: [data, mqtt]
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "check_worker_health", "--role", "mqtt"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       db:
         condition: service_healthy
       mqtt:
         condition: service_started
+networks:
+  mqtt:
 volumes:
   mqtt_data:

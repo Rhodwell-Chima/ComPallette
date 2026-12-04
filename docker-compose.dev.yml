@@ -1,0 +1,50 @@
+# Standalone explicit local-development topology (do not combine with production).
+# Use: docker compose -f docker-compose.dev.yml ...
+# Supply SECRET_KEY and POSTGRES_PASSWORD in protected local configuration.
+# Migrations remain an explicit command: run --rm backend python manage.py migrate
+services:
+  db:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    environment:
+      POSTGRES_DB: compallette_dev
+      POSTGRES_USER: compallette_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U compallette_dev -d compallette_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  backend:
+    build: ./backend/django
+    environment:
+      DEBUG: "1"
+      USE_HTTPS: "0"
+      COMPALLETTE_TRUST_PROXY: "0"
+      SECRET_KEY: ${SECRET_KEY:?Set a local development secret}
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      CSRF_TRUSTED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      DB_HOST: db
+      DB_NAME: compallette_dev
+      DB_USER: compallette_dev
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - django_dev_static:/app/staticfiles:ro
+    depends_on:
+      db:
+        condition: service_healthy
+  frontend:
+    build: ./frontend/react
+    ports:
+      - "127.0.0.1:3000:8080"
+    volumes:
+      - ./frontend/react/nginx.dev.conf:/etc/nginx/nginx.conf:ro
+      - django_dev_static:/srv/django-static:ro
+    depends_on: [backend]
+volumes:
+  postgres_dev_data:
+  django_dev_static:

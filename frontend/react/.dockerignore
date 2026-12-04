@@ -8,3 +8,5 @@ playwright-report
 playwright.config.ts
 coverage
 *.log
+*.pem
+*.key
