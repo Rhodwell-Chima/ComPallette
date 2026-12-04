@@ -1,83 +1,65 @@
-#ifndef OFFLINE_BUFFER_H
-#define OFFLINE_BUFFER_H
-
+#pragma once
 #include <Arduino.h>
 #include <vector>
 #include "Config.h"
 #include "Protocol.h"
-
-// ============================================================================
-// COMPALLETTE - OFFLINE STORE-AND-FORWARD BUFFER
-// ============================================================================
-// Provides resilient queuing for mesh telemetry and emergency alerts when
-// uplink connection to the surface backend is severed.
-//
-// Key features:
-// - Two-tier priority queue (Critical alerts preempt routine telemetry)
-// - Flash-backed persistence via LittleFS to survive reboots/power cycles
-// - Retains unacknowledged records; rejects new packets when capacity is reached
-// - Fails closed for retention if flash storage is unavailable
-
+#include "LittleFsPriorityStorage.h"
+#include "RoutineStore.h"
 struct BufferedItem {
-  String        rawJson;
-  MessageType   type;
-  bool          isPriority;
-  uint32_t      queuedTimestampMs;
+  String rawJson;
+  MessageType type = MSG_UNKNOWN;
+  bool isPriority = false;
+  uint32_t queuedTimestampMs = 0;
+  Retention::Identity retainedIdentity;
+  Routine::Token routineToken;
 };
-
 class OfflineBuffer {
 public:
   OfflineBuffer();
-  ~OfflineBuffer();
-
-  // Initializes LittleFS flash storage and restores any un-flushed packets from previous run
   bool begin(size_t maxRamItems = BUFFER_MAX_RAM_ITEMS, size_t maxFlashItems = BUFFER_MAX_FLASH_ITEMS);
-
-  // Enqueues a packet. If isPriority is true, places in priority queue.
-  bool push(const String& packetJson, MessageType type, bool isPriority);
-
-  // Peeks at the next highest-priority packet ready for transmission
-  bool peek(BufferedItem& outItem);
-
-  // Removes the item after successful transmission
-  bool pop();
-
-  // Queue capacity and sizing
-  size_t count() const;
-  size_t getPriorityCount() const;
-  size_t getStandardCount() const;
-  bool isEmpty() const;
-  bool isFull() const;
-
-  // Diagnostics and metrics
+  bool push(const String&, MessageType, bool priority);
+  bool peek(BufferedItem&);
+  bool pop(); // Compatibility only; asynchronous callers must use removeExact.
+  bool removeExact(const BufferedItem&);
+  // Call only after matching an authorized backend persistence receipt.
+  // False means local cleanup remains queued/degraded, not database rollback.
+  bool completePersisted(const BufferedItem&);
+  size_t count() const { return m_store.count() + m_routine.count(); }
+  size_t getPriorityCount() const { return m_store.count(); }
+  size_t getStandardCount() const { return m_routine.count(); }
+  bool isEmpty() const { return count() == 0; }
+  bool isFull() const { return m_store.count() >= m_maxFlashItems; }
   size_t getTotalFlushed() const { return m_totalFlushed; }
   size_t getTotalDropped() const { return m_totalDropped; }
-  bool isFlashAvailable() const { return m_flashAvailable; }
+  bool isFlashAvailable() const { return m_storage.mounted(); }
   bool cutoverBlocked() const { return m_cutoverBlocked; }
+  bool storageDegraded() const { return m_cutoverBlocked || m_retentionFailed || m_store.degraded(); }
+  bool capacityReady() const { return m_store.capacityReady(); }
+  size_t priorityBytes() const { return m_store.bytes(); }
+  size_t corruptCount() const { return m_store.corruptCount(); }
+  size_t foreignCount() const { return m_store.foreignCount(); }
+  size_t filesystemTotal() const { return m_storage.totalBytes(); }
+  size_t filesystemUsed() const { return m_storage.usedBytes(); }
+  QueueDiagnostics diagnostics() const;
+  bool containsRoutine(Routine::Token token) const { return m_routine.contains(token); }
+  bool priorityIdentityAt(size_t index, Retention::Identity& id) const {
+    return !m_cutoverBlocked && m_store.identityAt(index, id);
+  }
+  bool hasPriorityKey(const char* key) const;
+  void refreshPriority();
+  bool readPriority(const Retention::Identity&, BufferedItem&);
+  bool acceptPersistenceReceipt(const String& signedReceipt);
   bool archiveForCutover(const String& installation);
-
-  // Clears in-memory and persistent storage
-  void clear();
-
-  // Flushes dirty in-memory state to LittleFS persistent file
-  bool syncToFlash();
-
+  void clear(); // Never erases retained priority records.
+  bool syncToFlash() { return isFlashAvailable() && !m_cutoverBlocked; }
 private:
-  size_t m_maxRamItems;
-  size_t m_maxFlashItems;
-  bool   m_flashAvailable;
-  bool   m_cutoverBlocked;
-
-  std::vector<BufferedItem> m_priorityQueue;
-  std::vector<BufferedItem> m_standardQueue;
-
-  size_t m_totalFlushed;
-  size_t m_totalDropped;
-  uint8_t m_priorityBurst;
-  bool m_peekedPriority;
-
-  void loadFromFlash();
-  void evictOldestStandard();
+  LittleFsPriorityStorage m_storage;
+  Retention::PriorityStore m_store;
+  Routine::RoutineStore m_routine;
+  size_t m_maxRamItems = BUFFER_MAX_RAM_ITEMS, m_maxFlashItems = BUFFER_MAX_FLASH_ITEMS;
+  bool m_cutoverBlocked = false, m_retentionFailed = false;
+  BufferedItem m_peeked;
+  size_t m_totalFlushed = 0, m_totalDropped = 0;
+  uint32_t m_priorityRejected = 0, m_invalidRoutine = 0, m_heapRejected = 0, m_controlRejected = 0;
+  bool identityFor(const String&, MessageType, Retention::Identity&);
 };
-
-#endif // OFFLINE_BUFFER_H

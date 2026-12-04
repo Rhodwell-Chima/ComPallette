@@ -1,4 +1,5 @@
 #include "CaptivePortalManager.h"
+#include "SensorRuntime.h"
 #include "Logging.h"
 #include <esp_system.h>
 
@@ -211,7 +212,7 @@ void CaptivePortalManager::handleSave() {
 }
 
 void CaptivePortalManager::handleSensorApi() {
-  SensorReadings r = sensorHAL.read();
+  SensorReadings r = sensorRuntime.snapshot();
   char buf[256];
   snprintf(buf, sizeof(buf),
            "{\"co\":%.1f,\"temp\":%.1f,\"hum\":%.1f,\"fall\":%s,\"batt\":%.2f,\"accel_g\":%.2f,\"mq_ok\":%s,\"mpu_ok\":%s}",
@@ -230,7 +231,7 @@ void CaptivePortalManager::handleNotFound() {
 
 String CaptivePortalManager::buildPortalHtml() {
   const NodeConfig& cfg = nodeConfigManager.get();
-  SensorReadings s = sensorHAL.read();
+  SensorReadings s = sensorRuntime.snapshot();
 
   String html = "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 "<title>Compallette Node Provisioning</title>"

@@ -1,6 +1,8 @@
 #include "DeviceTrust.h"
 #include "GatewayManager.h"
 #include "Logging.h"
+#include <WiFiClientSecure.h>
+#include <LittleFS.h>
 
 static const char* const GW_TAG = "CP_GW";
 static const char* const WIFI_TAG = "CP_WIFI";
@@ -57,8 +59,9 @@ bool GatewayManager::begin(
     return false;
   }
 
-  // Initialize offline buffer (mounts LittleFS or falls back to RAM)
-  m_buffer.begin(BUFFER_MAX_RAM_ITEMS, BUFFER_MAX_FLASH_ITEMS);
+  if (!m_buffer.begin(BUFFER_MAX_RAM_ITEMS, BUFFER_MAX_FLASH_ITEMS)) {
+    ESP_LOGE(GW_TAG, "Priority retention degraded: mount, capacity or legacy-queue gate failed; no formatting attempted");
+  }
   m_useMqtt = m_backendUrl.startsWith("mqtts://");
   if (m_useMqtt && !m_mqtt.begin(m_backendUrl, m_deviceId, m_apiKey)) return false;
 
@@ -107,7 +110,7 @@ void GatewayManager::handleIncomingMeshPacket(uint32_t, const String& rawMsg) {
   }
 
   // Priority detection: All emergency alerts or legacy fall detections get high priority
-  bool isPriority = (env.msg_type == MSG_ALERT) || (isLegacy && telem.fall_detected);
+  bool isPriority = (env.msg_type == MSG_ALERT) || (env.msg_type == MSG_LOCAL_ACK) || (isLegacy && telem.fall_detected);
 
   // Push to persistent buffer
   if (!m_buffer.push(rawMsg, env.msg_type, isPriority)) return;
@@ -236,8 +239,8 @@ void GatewayManager::update() {
           static DiagnosticInterval<ARDUHAL_LOG_LEVEL_DEBUG> sendLog;
           if (sendLog.ready()) ESP_LOGD(WS_TAG, "WebSocket accepted frame; type=%u",
                                        static_cast<unsigned>(item.type));
-          m_buffer.pop();
-          resetBackoff();
+          // WebSocket submission is not a database persistence receipt.
+          // This development-only transport cannot authorize queue deletion.
         }
       }
     } else {
@@ -250,7 +253,7 @@ void GatewayManager::update() {
         if (m_buffer.peek(item)) {
           bool sent = forwardPacket(item);
           if (sent) {
-            m_buffer.pop();
+            m_buffer.completePersisted(item);
             resetBackoff();
           } else {
             triggerBackoff();
@@ -400,12 +403,13 @@ bool GatewayManager::resolveMdnsHost(const String& rawUrl, String& outResolvedUr
 
 String GatewayManager::resolveEndpoint(MessageType type) {
   switch (type) {
-    case MSG_ALERT:        return ENDPOINT_ALERT;
-    case MSG_HEARTBEAT:    return ENDPOINT_HEARTBEAT;
+    case MSG_ALERT:
+    case MSG_LOCAL_ACK:
+    case MSG_TELEMETRY:
+    case MSG_HEARTBEAT:    return ENDPOINT_EVENTS;
     case MSG_PROV_REQ:     return ENDPOINT_PROV_REQUEST;
     case MSG_PROV_CONFIRM: return ENDPOINT_PROV_CONFIRM;
     case MSG_COMMAND_RESULT: return ENDPOINT_PROV_CONFIRM;
-    case MSG_TELEMETRY:
     default:               return ENDPOINT_TELEMETRY;
   }
 }
@@ -419,10 +423,34 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
   static DiagnosticInterval<ARDUHAL_LOG_LEVEL_DEBUG> confirmedLog;
   String rawUrl = m_backendUrl + resolveEndpoint(item.type);
   String finalUrl;
-  resolveMdnsHost(rawUrl, finalUrl, localReport);
+  // Preserve the certificate hostname for HTTPS. Rewriting it to an mDNS IP
+  // changes the TLS identity being verified.
+  if (rawUrl.startsWith("https://")) finalUrl = rawUrl;
+  else resolveMdnsHost(rawUrl, finalUrl, localReport);
 
-  HTTPClient http;
-  if (!http.begin(finalUrl)) {
+  String httpCa;
+  WiFiClientSecure secureClient;
+  HTTPClient http; // Destroy HTTP before the referenced client and CA storage.
+  bool initialized = false;
+  if (finalUrl.startsWith("https://")) {
+    File certificate = LittleFS.open("/http-ca.pem", "r");
+    if (!certificate || certificate.size() == 0 || certificate.size() > 8192) {
+      if (certificate) certificate.close();
+      if (urlLog.ready()) ESP_LOGE(HTTP_TAG, "HTTPS recovery requires a bounded /http-ca.pem trust file");
+      return false;
+    }
+    httpCa = certificate.readString(); certificate.close();
+    secureClient.setCACert(httpCa.c_str());
+    initialized = http.begin(secureClient, finalUrl);
+  } else {
+#if ALLOW_INSECURE_HTTP_RECOVERY
+    initialized = http.begin(finalUrl);
+#else
+    if (urlLog.ready()) ESP_LOGE(HTTP_TAG, "Plaintext gateway recovery disabled; configure HTTPS trust or MQTTS");
+    return false;
+#endif
+  }
+  if (!initialized) {
     if (localReport) Serial.println("[GW TEST] Unable to initialize HTTP request.");
     if (urlLog.ready()) ESP_LOGE(HTTP_TAG, "Unable to initialize HTTP request");
     return false;
@@ -440,32 +468,21 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
     if (deserializeJson(packet, body)) { http.end(); return false; }
     body = "";
     serializeJson(packet["payload"], body);
-  } else if (DeviceTrust::ready()) {
-    StaticJsonDocument<2048> packet;
-    if (!deserializeJson(packet, body)) {
-      const char* instId = packet["installation_id"] | "";
-      if (strlen(instId) == 0) {
-        packet["installation_id"] = DeviceTrust::installation();
-        body = "";
-        serializeJson(packet, body);
-      }
-    }
   }
   int httpCode = http.POST(body);
   if (localReport) Serial.printf("[GW TEST] HTTP result: %d\n", httpCode);
   if (httpCode >= 200 && httpCode < 300) {
     StaticJsonDocument<2048> receipt;
     StaticJsonDocument<2048> packet;
-    bool matched = !deserializeJson(receipt, http.getString()) && !deserializeJson(packet, item.rawJson);
+    bool matched = !deserializeJson(receipt, http.getString()) && inspectWirePacket(item.rawJson, packet);
     if (matched && item.type == MSG_COMMAND_RESULT) {
-      matched = String(receipt["command_id"] | "") == String(packet["payload"]["command_id"] | "")
-        && String(receipt["received_state"] | "") == String(packet["payload"]["state"] | "");
+      matched = InflightReceipts::commandResultMatches(receipt["status"] | "", receipt["command_id"] | "",
+        receipt["received_state"] | "", packet["payload"]["command_id"] | "", packet["payload"]["state"] | "");
     } else if (matched) {
-      matched = receipt["status"] == "ok"
-        && String(receipt["installation_id"] | "") == DeviceTrust::installation()
-        && String(receipt["node_id"] | "") == String(packet["sender"] | "")
-        && (receipt["seq"] | 0UL) == (packet["seq"] | 0UL)
-        && String(receipt["event_type"] | "") == String(packet["type"] | "");
+      matched = matchesBackendPersistenceReceipt(receipt.as<JsonVariantConst>(), item.rawJson);
+    }
+    if (matched && item.isPriority && receipt["persistence_receipt"].is<JsonObject>() && m_downlinkCb) {
+      String proof; serializeJson(receipt["persistence_receipt"], proof); m_downlinkCb(proof);
     }
     if (matched && receipt["control"].is<JsonObject>() && m_downlinkCb) {
       String control; serializeJson(receipt["control"], control); m_downlinkCb(control);

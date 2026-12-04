@@ -3,6 +3,8 @@
 #include <esp_mac.h>
 #include <ArduinoJson.h>
 #include "Logging.h"
+#include "SafetyLogic.h"
+#include "EnrollmentValidation.h"
 
 static const char* const CONFIG_TAG = "CP_CONFIG";
 
@@ -153,6 +155,8 @@ bool NodeConfigManager::load() {
     _config.co_critical_ppm = _prefs.getFloat("co_crit", CO_THRESHOLD_CRITICAL_PPM);
   }
 
+  _config.co_warning_reset_ppm = _config.co_warning_ppm * 0.8f;
+  _config.co_critical_reset_ppm = _config.co_critical_ppm * 0.9f;
   const String snapshot = _prefs.getString("config_v2", "");
   if (snapshot.length()) {
     StaticJsonDocument<2048> record;
@@ -170,6 +174,8 @@ bool NodeConfigManager::load() {
     strlcpy(_config.backend_url, record["api_url"] | BACKEND_BASE_URL, sizeof(_config.backend_url));
     _config.co_warning_ppm = record["co_warn"] | CO_THRESHOLD_WARNING_PPM;
     _config.co_critical_ppm = record["co_crit"] | CO_THRESHOLD_CRITICAL_PPM;
+    _config.co_warning_reset_ppm = record["co_warn_reset"] | (_config.co_warning_ppm * 0.8f);
+    _config.co_critical_reset_ppm = record["co_crit_reset"] | (_config.co_critical_ppm * 0.9f);
     if (record.containsKey("api_key") && strlen(record["api_key"] | "") >= 32) {
       strlcpy(_config.backend_api_key, record["api_key"], sizeof(_config.backend_api_key));
     } else if (strlen(_config.backend_api_key) < 32) {
@@ -188,12 +194,16 @@ bool NodeConfigManager::load() {
     _config.role = static_cast<NodeRole>(record["role"].as<uint8_t>());
     _config.co_warning_ppm = record["co_warn"];
     _config.co_critical_ppm = record["co_crit"];
+    _config.co_warning_reset_ppm = record["co_warn_reset"] | (_config.co_warning_ppm * 0.8f);
+    _config.co_critical_reset_ppm = record["co_crit_reset"] | (_config.co_critical_ppm * 0.9f);
     _config.is_provisioned = true;
   }
   return true;
 }
 
 bool NodeConfigManager::save(const NodeConfig& cfg, bool localReport) {
+  Safety::GasHysteresis check;
+  if (!check.configure(cfg.co_warning_ppm, cfg.co_critical_ppm, cfg.co_warning_reset_ppm, cfg.co_critical_reset_ppm)) return false;
   StaticJsonDocument<2048> record;
   record["schema"] = 2;
   record["mesh_ready"] = cfg.mesh_configured;
@@ -209,6 +219,8 @@ bool NodeConfigManager::save(const NodeConfig& cfg, bool localReport) {
   record["api_url"] = cfg.backend_url;
   record["co_warn"] = cfg.co_warning_ppm;
   record["co_crit"] = cfg.co_critical_ppm;
+  record["co_warn_reset"] = cfg.co_warning_reset_ppm;
+  record["co_crit_reset"] = cfg.co_critical_reset_ppm;
   record["api_key"] = cfg.backend_api_key;
   String encoded;
   if (record.overflowed() || !serializeJson(record, encoded)
@@ -232,12 +244,18 @@ bool NodeConfigManager::setAssignment(const char* deviceId, NodeRole role, const
   if (!deviceId || !zoneId || !*deviceId || strlen(deviceId) >= sizeof(_config.device_id)
       || strlen(zoneId) >= sizeof(_config.zone_id)
       || (role != ROLE_WEARABLE && role != ROLE_STATIONARY_ANCHOR)) return false;
+  const float warningReset = _config.co_warning_reset_ppm < coWarn ? _config.co_warning_reset_ppm : coWarn * 0.8f;
+  const float criticalReset = _config.co_critical_reset_ppm < coCrit ? _config.co_critical_reset_ppm : coCrit * 0.9f;
+  Safety::GasHysteresis check;
+  if (!check.configure(coWarn, coCrit, warningReset, criticalReset)) return false;
   StaticJsonDocument<384> record;
   record["id"] = deviceId;
   record["role"] = static_cast<uint8_t>(role);
   record["zone"] = role == ROLE_WEARABLE ? "UNASSIGNED" : zoneId;
   record["co_warn"] = coWarn;
   record["co_crit"] = coCrit;
+  record["co_warn_reset"] = warningReset;
+  record["co_crit_reset"] = criticalReset;
   String encoded;
   if (record.overflowed() || !serializeJson(record, encoded)
       || _prefs.putString("assignment", encoded) != encoded.length()) return false;
@@ -247,6 +265,8 @@ bool NodeConfigManager::setAssignment(const char* deviceId, NodeRole role, const
   _config.role = role;
   _config.co_warning_ppm = coWarn;
   _config.co_critical_ppm = coCrit;
+  _config.co_warning_reset_ppm = warningReset;
+  _config.co_critical_reset_ppm = criticalReset;
 
   ESP_LOGI(CONFIG_TAG, "Commissioning assignment committed; role=%s", nodeRoleToString(_config.role));
   return true;
@@ -281,7 +301,7 @@ void NodeConfigManager::enterSetupMode(bool localReport) {
 }
 
 bool NodeConfigManager::loadGatewayCredential(const char* credential) {
-  if (!credential || strlen(credential) < 32 || strlen(credential) >= sizeof(_config.backend_api_key)) return false;
+  if (!Enrollment::gatewayCredential(credential)) return false;
   strlcpy(_config.backend_api_key, credential, sizeof(_config.backend_api_key));
   return true;
 }

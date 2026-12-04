@@ -11,6 +11,7 @@ inline uint32_t millis() { return g_mock_millis; }
 struct MockSerial {
   void println(const char* = "") {}
   void printf(const char*, ...) {}
+  void flush() {}
 };
 
 inline MockSerial Serial;

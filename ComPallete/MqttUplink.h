@@ -6,6 +6,7 @@
 #include <atomic>
 #include <functional>
 #include "OfflineBuffer.h"
+#include "InflightDelivery.h"
 
 // All buffer mutations and mesh callbacks run on the Arduino task, never the MQTT task.
 class MqttUplink {
@@ -14,7 +15,7 @@ public:
   void update(OfflineBuffer& buffer, std::function<void(const String&)> downlink);
   bool isConnected() const { return connected; }
 private:
-  struct Incoming { char topic[160]; char body[2048]; };
+  struct Incoming { char topic[160]; char body[2049]; };
   esp_mqtt_client_handle_t client = nullptr;
   QueueHandle_t incoming = nullptr;
   String ca, identity, prefix, partialTopic, partialBody;
@@ -22,7 +23,7 @@ private:
   bool reportedConnected = false;
   std::atomic<uint32_t> droppedIncoming{0};
   std::atomic<uint32_t> tlsVerifyFlags{0};
-  uint32_t lastPublish = 0;
+  InflightDelivery<BufferedItem> inflight;
   static void event(void* arg, esp_event_base_t base, int32_t id, void* data);
   void receive(esp_mqtt_event_handle_t event);
 };

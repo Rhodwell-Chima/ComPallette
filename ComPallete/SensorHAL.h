@@ -26,34 +26,35 @@
 // - BME688 gas resistance is raw and never populates co_ppm.
 
 struct SensorReadings {
-  float co_ppm;              // Carbon Monoxide concentration (ppm, legacy hardware only)
-  float temp_c;              // Ambient temperature (Celsius, from BME688)
-  float humidity_pct;        // Relative humidity (% RH, from BME688)
-  float pressure_pa;         // Barometric pressure (Pascals, from BME688)
-  float gas_resistance_ohm;  // Raw gas resistance (Ohms, from BME688)
-  bool  bme_healthy;         // True if BME688 sensor is responsive on I2C
-  bool  bme_warming;         // True if gas heater is in initial warming / conditioning
-  bool  bme_gas_valid;       // True if gas resistance measurement is valid
-  bool  bme_heater_stable;   // True if heater temperature reached target stability
-  bool  fall_detected;       // True if fall event detected and not yet cleared
-  float battery_v;           // Calibrated LiPo battery voltage (Volts)
-  float battery_pct;         // Estimated battery charge level (0 - 100%)
-  uint8_t battery_gauge_type;// 0: divider ADC, 1: MAX17048, 2: LC709203F, 255: missing/failed
-  bool  battery_healthy;     // True if fuel gauge or ADC returns plausible voltage
-  float accel_x;             // Acceleration X (g)
-  float accel_y;             // Acceleration Y (g)
-  float accel_z;             // Acceleration Z (g)
-  float accel_magnitude;     // Total acceleration vector |a| (g)
-  float imu_temp_c;          // Internal IMU die temperature (distinct from environmental)
-  bool  mq_healthy;          // True if legacy MQ gas sensor is responsive
-  bool  mpu_healthy;         // True if MPU6050 IMU is responsive
-  bool  sensor_ok;           // Overall sensor system health
-  bool  is_simulated;        // True if data was generated synthetically via test profile
-  bool  panic_pressed;       // True if physical SOS emergency button was triggered
-  bool  ack_pressed;         // True if physical acknowledge button is pressed
-  uint8_t active_alarms;     // Mask of currently active alarms (Safety::Alarm)
-  unsigned alarm_severity;   // Current arbitrated severity level (0 to 3)
-  char  status_message[64];  // Diagnostic status or fault description
+  float co_ppm = NAN;              // Carbon Monoxide concentration (ppm, legacy hardware only)
+  float temp_c = NAN;              // Ambient temperature (Celsius, from BME688)
+  float humidity_pct = NAN;        // Relative humidity (% RH, from BME688)
+  float pressure_pa = NAN;         // Barometric pressure (Pascals, from BME688)
+  float gas_resistance_ohm = NAN;  // Raw gas resistance (Ohms, from BME688)
+  bool  bme_healthy = false;         // True if BME688 sensor is responsive on I2C
+  bool  bme_warming = false;         // True if gas heater is in initial warming / conditioning
+  bool  bme_gas_valid = false;       // True if gas resistance measurement is valid
+  bool  bme_heater_stable = false;   // True if heater temperature reached target stability
+  bool  fall_detected = false;       // True if fall event detected and not yet cleared
+  float battery_v = NAN;           // Calibrated LiPo battery voltage (Volts)
+  float battery_pct = NAN;         // Estimated battery charge level (0 - 100%)
+  uint8_t battery_gauge_type = 255;// 0: divider ADC, 1: MAX17048, 2: LC709203F, 255: missing/failed
+  bool  battery_healthy = false;     // True if fuel gauge or ADC returns plausible voltage
+  float accel_x = NAN;             // Acceleration X (g)
+  float accel_y = NAN;             // Acceleration Y (g)
+  float accel_z = NAN;             // Acceleration Z (g)
+  float accel_magnitude = NAN;     // Total acceleration vector |a| (g)
+  float imu_temp_c = NAN;          // Internal IMU die temperature (distinct from environmental)
+  bool  mq_healthy = false;          // True if legacy MQ gas sensor is responsive
+  bool  mpu_healthy = false;         // True if MPU6050 IMU is responsive
+  bool  sensor_ok = false;           // Overall sensor system health
+  bool  is_simulated = false;        // True if data was generated synthetically via test profile
+  bool  panic_pressed = false;       // True if physical SOS emergency button was triggered
+  bool  ack_pressed = false;         // True if physical acknowledge button is pressed
+  uint8_t sensor_fault_mask = 0; // 1 motion, 2 environment, 4 battery
+  uint8_t active_alarms = 0;     // Mask of currently active alarms (Safety::Alarm)
+  unsigned alarm_severity = 0;   // Current arbitrated severity level (0 to 3)
+  char  status_message[64] = {};  // Diagnostic status or fault description
 };
 
 class SensorHAL {
@@ -63,9 +64,14 @@ public:
   // Initialize all hardware pins, I2C bus, ADC calibration, and probe attached sensors
   bool begin();
 
-  // Sample environmental sensors and compute calibrated readings with fault protection
-  // Note: read() never consumes emergency button events.
-  SensorReadings read();
+  // After begin(), the sensor runtime is the sole caller of acquisition methods.
+  // Motion sampling and each slow peripheral phase are independently bounded.
+  void sampleMotion(uint32_t now, SensorReadings& readings, bool timingValid = true);
+  bool readEnvironmentStep(uint8_t phase, SensorReadings& readings);
+  void setMotionExpected(bool expected) { _motionHealth.setExpected(expected); }
+  uint8_t sensorFaultMask() const {
+    return (_motionHealth.fault() ? 1 : 0) | (_environmentHealth.fault() ? 2 : 0) | (_batteryHealth.fault() ? 4 : 0);
+  }
 
   // Update emergency inputs (SOS button, Acknowledge button) with bounded debounce.
   // Must be called from the high-rate loop (~100 Hz).
@@ -88,6 +94,12 @@ public:
 
   // Raise an alarm on the central alarm controller
   void raiseAlarm(Safety::Alarm alarm);
+  void setGasAlarms(uint8_t mask) { _alarms.setGas(mask); }
+  void restoreLocalAlarms(uint8_t mask) {
+    _alarms.restore(mask);
+    if (mask & Safety::Fall) _fallDetector.restoreLatched();
+    refreshAlarmIndication();
+  }
 
   // Query active alarms and arbitrated severity
   uint8_t getActiveAlarms() const { return _alarms.active(); }
@@ -132,18 +144,21 @@ private:
   Safety::Alarms          _alarms;
   Safety::FallDetector    _fallDetector;
   bool                    _sosPressedEvent;
+  Safety::SensorHealth _motionHealth, _environmentHealth, _batteryHealth;
 
   // Internal hardware helper methods
   bool probeI2CDevice(uint8_t addr);
   bool initBME688();
   bool initMPU6050();
   bool initBatteryGauge();
-  bool readBME688(float &temp, float &hum, float &press, float &gasRes, bool &warming, bool &gasValid);
+  int8_t readBME688(float &temp, float &hum, float &press, float &gasRes, bool &warming, bool &gasValid);
   bool readMPU6050(float &ax, float &ay, float &az, float &temp);
   bool readBatteryGauge(float &volts, float &pct);
   float readGasSensor(bool &healthy);
   float readBatteryDivider(bool &healthy);
+#if ALLOW_SIMULATION
   SensorReadings generateFallbackReadings();
+#endif
 };
 
 extern SensorHAL sensorHAL;

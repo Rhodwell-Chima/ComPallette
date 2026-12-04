@@ -1,18 +1,25 @@
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "ReceiptValidation.h"
+#include "CaptureMetadata.h"
 
 namespace DeviceTrust {
 bool begin();
 bool ready();
 const char* installation();
+const char* hardware();
 const char* bootNonce();
 int64_t nowSeconds();
 bool clockValid();
 void clockRequest(JsonObject payload);
 bool decode(JsonVariantConst frame, JsonDocument& body);
 bool applyTime(JsonVariantConst body);
-void sign(JsonDocument& body, JsonObject frame);
+bool sign(JsonDocument& body, JsonObject frame);
+bool encodeOperational(JsonDocument& body, String& frame);
+bool verifyPersistenceReceipt(JsonVariantConst frame, const Receipts::Identity& expected);
+int64_t nowMilliseconds();
+Observation::Capture captureEventNow();
 bool provision(const char* hexKey = nullptr, const char* gatewayCredential = nullptr);
 bool wipe();
 void printStatus();

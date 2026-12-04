@@ -1,0 +1,75 @@
+"""Compile and execute the real portable firmware modules; no device access.
+
+Run in a host/container with g++: python tools/run_native_tests.py
+"""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--compiler', default='g++')
+    parser.add_argument('--c-compiler', default='gcc')
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parent.parent
+    results = []
+    with tempfile.TemporaryDirectory(prefix='compallete-native-') as temporary:
+        for source in sorted((root / 'tests/native').glob('test_*.cpp')):
+            executable = Path(temporary) / (source.stem + '.exe')
+            command = [args.compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror',
+                       '-I' + str(root / 'tests/native'), str(source)]
+            if source.stem == 'test_zone_tracker':
+                command.append(str(root / 'ComPallete/ZoneTracker.cpp'))
+            if source.stem in {'test_priority_store', 'test_priority_store_crypto'}:
+                command.append(str(root / 'ComPallete/PriorityStore.cpp'))
+            if source.stem == 'test_routine_store':
+                command.append(str(root / 'ComPallete/RoutineStore.cpp'))
+            if source.stem == 'test_priority_replay':
+                command += [str(root / 'ComPallete/PriorityReplay.cpp'), str(root / 'ComPallete/PriorityStore.cpp')]
+            if source.stem in {'test_sensor_runtime', 'test_sensor_hal_native', 'test_local_alarm_store', 'test_sensor_watchdog'}:
+                command.insert(1, '-I' + str(root / 'tests/native/runtime_stubs'))
+            if source.stem == 'test_sensor_runtime':
+                command.append(str(root / 'ComPallete/SensorRuntime.cpp'))
+            if source.stem in {'test_sensor_runtime', 'test_sensor_watchdog'}:
+                command.append(str(root / 'ComPallete/SensorWatchdog.cpp'))
+            if source.stem == 'test_sensor_hal_native':
+                command.append(str(root / 'ComPallete/SensorHAL.cpp'))
+            if source.stem == 'test_local_alarm_store':
+                command.append(str(root / 'ComPallete/LocalAlarmStore.cpp'))
+            if source.stem in {'test_wire_authentication', 'test_priority_store_crypto'}:
+                command.insert(1, '-I' + str(root / 'tests/native/runtime_stubs'))
+                command += [str(root / 'ComPallete/WireAuthentication.cpp'), '-lcrypto']
+            vendor = None
+            if source.stem in {'test_sensor_hal_native', 'test_bme68x_vendor'}:
+                vendor_object = Path(temporary) / 'bme68x.o'
+                vendor = subprocess.run([args.c_compiler, '-std=c99', '-Wall', '-Wextra', '-Werror',
+                                         '-c', str(root / 'ComPallete/src/vendor/bme68x/bme68x.c'),
+                                         '-o', str(vendor_object)], capture_output=True, text=True)
+                command.append(str(vendor_object))
+            command += ['-o', str(executable)]
+            compiled = vendor if vendor is not None and vendor.returncode else subprocess.run(command, capture_output=True, text=True)
+            ran = None
+            if compiled.returncode == 0:
+                run_command = [str(executable)]
+                if source.stem == 'test_wire_authentication':
+                    fixture = json.loads((root / 'tests/fixtures/operational-v3.json').read_text(encoding='utf-8'))
+                    assert fixture['fixture_only_key'] == bytes(range(32)).hex()
+                    body_file = Path(temporary) / 'signed-body.utf8'
+                    body_file.write_bytes(fixture['signed_body'].encode('utf-8'))
+                    run_command += [str(body_file), fixture['mac'], fixture['body_digest']]
+                ran = subprocess.run(run_command, capture_output=True, text=True)
+            passed = compiled.returncode == 0 and ran is not None and ran.returncode == 0
+            results.append({'suite': source.name, 'status': 'PASS' if passed else 'FAIL',
+                            'compile_exit': compiled.returncode,
+                            'run_exit': ran.returncode if ran else None,
+                            'output': compiled.stdout + compiled.stderr +
+                                      (ran.stdout + ran.stderr if ran else '')})
+    print(json.dumps({'type': 'native C++', 'results': results}, indent=2))
+    return 0 if results and all(row['status'] == 'PASS' for row in results) else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

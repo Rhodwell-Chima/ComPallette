@@ -1,0 +1,6 @@
+{
+  "fixture_only_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "signed_body": "{\"ver\":3,\"installation_id\":\"22222222-2222-4222-8222-222222222222\",\"hardware_id\":\"HW01\",\"sender\":\"WEAR\",\"role\":\"WEARABLE\",\"boot_nonce\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"type\":\"ALERT\",\"seq\":1,\"zone\":\"UNASSIGNED\",\"uptime\":5000,\"capture_uptime_ms\":5000,\"captured_at_ms\":null,\"clock_quality\":\"UNSYNCHRONIZED\",\"payload\":{\"severity\":\"CRITICAL\",\"code\":\"PANIC_SOS\",\"details\":\"SOS \u00dc \\\"A\\\"\\n\",\"val\":1.00}}",
+  "mac": "4742868798d1235740f0cae254df8c662d450bce8871a2b21a091a22fb082495",
+  "body_digest": "b2c310fe9f397b5e424622607f2c3c37099cc963562d0f0e551d389b11620515"
+}

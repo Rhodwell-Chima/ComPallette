@@ -25,8 +25,10 @@ struct NodeConfig {
   char      uplink_password[64];       // Surface Wi-Fi Password (Gateway role only)
   char      backend_url[64];           // REST API URL
   char      backend_api_key[64];       // Gateway device credential
-  float     co_warning_ppm;            // OSHA warning limit (ppm)
-  float     co_critical_ppm;           // NIOSH evacuation limit (ppm)
+  float     co_warning_ppm;            // Configured project warning threshold (ppm)
+  float     co_critical_ppm;           // Configured project critical threshold (ppm)
+  float     co_warning_reset_ppm;      // Explicit hysteresis reset below warning
+  float     co_critical_reset_ppm;     // Explicit hysteresis reset below critical
   char      chip_id[16];               // Unique 6-hex factory chip identifier (e.g. "8F4C2A")
   char      chip_mac[20];              // Standard IEEE MAC string (e.g. "24:6F:28:8F:4C:2A")
 };
@@ -59,7 +61,7 @@ public:
 
   // Accessors
   const NodeConfig& get() const { return _config; }
-  bool meshConfigured() const { return _config.mesh_configured; }
+  bool meshConfigured() const { return _config.mesh_configured && strlen(_config.mesh_password) >= 8; }
   bool isProvisioned() const { return _config.is_provisioned; }
   const char* getDeviceId() const { return _config.device_id; }
   NodeRole getRole() const { return _config.role; }

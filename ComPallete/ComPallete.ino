@@ -7,11 +7,14 @@
 #include "Protocol.h"
 #include "GatewayManager.h"
 #include "SensorHAL.h"
+#include "SensorRuntime.h"
+#include "LocalAlarmStore.h"
 #include "NodeConfigManager.h"
 #include "CaptivePortalManager.h"
 #include "ZoneTracker.h"
 #include "RadioDiagnostics.h"
 #include "Logging.h"
+#include "PriorityReplay.h"
 
 static const char* const BOOT_TAG = "CP_BOOT";
 static const char* const MESH_TAG = "CP_MESH";
@@ -31,6 +34,8 @@ painlessMesh mesh;
 Scheduler userScheduler;
 ZoneTracker zoneTracker;
 GatewayManager gatewayManager;
+OfflineBuffer originPriorityBuffer;
+PriorityReplay originPriorityReplay;
 
 // Track mesh network topology
 int lastNodeCount = 0;
@@ -54,7 +59,100 @@ int  calculateHopDistance(uint32_t targetNodeId);
 void sendTelemetryTask();
 void sendHeartbeatTask();
 void sendProvRequestTask();
-void sendLocalAckEvent(uint8_t clearedAlarms, uint32_t heldMs);
+void sendLocalAckEvent(uint8_t clearedAlarms, uint32_t heldMs, uint32_t sosSequence, uint32_t fallSequence, const Observation::Capture& capture);
+void sendReservedAlert(AlertSeverity severity, const char* code, const char* details, float triggerVal,
+                       uint32_t sequence, uint32_t observedMs, const Observation::Capture& capture);
+
+static uint8_t g_latchedMask = 0;
+static uint32_t g_sosSequence = 0, g_fallSequence = 0;
+static bool g_alarmStateDirty = false, g_sequenceFailure = false, g_alarmInitFailure = false;
+static bool g_originEnabled = false, g_deliveryAdmissionFailed = false;
+static uint32_t g_deliveryPreAdmissionFailures = 0;
+
+static QueueDiagnostics deliveryDiagnostics() {
+  QueueDiagnostics queue;
+  if (nodeConfigManager.getRole() == ROLE_GATEWAY) queue = gatewayManager.getBuffer().diagnostics();
+  else if (g_originEnabled) queue = originPriorityBuffer.diagnostics();
+  if (queue.available) {
+    const uint64_t rejected = uint64_t(queue.priority_rejected) + g_deliveryPreAdmissionFailures;
+    queue.priority_rejected = rejected > UINT32_MAX ? UINT32_MAX : uint32_t(rejected);
+    queue.storage_degraded |= g_deliveryAdmissionFailed || g_sequenceFailure;
+  }
+  return queue;
+}
+
+static void updatePersistenceHealth() {
+  const bool deliveryStorage = nodeConfigManager.getRole() == ROLE_GATEWAY
+    ? gatewayManager.getBuffer().storageDegraded() : g_originEnabled && originPriorityBuffer.storageDegraded();
+  sensorRuntime.setPersistenceDegraded(g_alarmInitFailure || g_alarmStateDirty || g_sequenceFailure
+    || g_deliveryAdmissionFailed || deliveryStorage);
+}
+static void deliveryFailed(bool beforeBuffer) {
+  g_deliveryAdmissionFailed = true;
+  if (beforeBuffer && g_deliveryPreAdmissionFailures != UINT32_MAX) ++g_deliveryPreAdmissionFailures;
+  updatePersistenceHealth();
+}
+static bool retainPriorityEvent(const String& packet, MessageType type) {
+  if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
+    if (!gatewayManager.getBuffer().push(packet, type, true)) { deliveryFailed(false); return false; }
+    mesh.sendBroadcast(packet); // Submission alone never deletes the durable copy.
+    return true;
+  }
+  if (!g_originEnabled) { deliveryFailed(true); return false; }
+  if (!originPriorityBuffer.push(packet, type, true)) { deliveryFailed(false); return false; }
+  return true;
+}
+static void updateOriginDelivery() {
+  if (!g_originEnabled || captivePortal.isActive()) return;
+  static bool checked = false;
+  static uint32_t lastCheck = 0;
+  static size_t nextIndex = 0;
+  const uint32_t now = millis();
+  if (checked && uint32_t(now - lastCheck) < PriorityReplay::MinimumAttemptGapMs) return;
+  checked = true; lastCheck = now;
+  originPriorityBuffer.refreshPriority();
+  originPriorityReplay.retainOnly([](const char* key) { return originPriorityBuffer.hasPriorityKey(key); });
+  const size_t count = originPriorityBuffer.getPriorityCount();
+  for (size_t n = 0; n < count; ++n) {
+    const size_t index = (nextIndex + n) % count;
+    Retention::Identity id;
+    if (!originPriorityBuffer.priorityIdentityAt(index, id) || !originPriorityReplay.ready(id.key, now)) continue;
+    BufferedItem event;
+    if (originPriorityBuffer.readPriority(id, event)) {
+      mesh.sendBroadcast(event.rawJson);
+      // Failed mesh submission gets the same bounded retry; its file remains.
+      originPriorityReplay.attempted(id.key, millis(), esp_random());
+      nextIndex = (index + 1) % count;
+      break;
+    }
+  }
+  if (originPriorityReplay.fullSlotCount() || originPriorityReplay.invalidKeyCount()) {
+    g_deliveryAdmissionFailed = true;
+    static DiagnosticInterval<ARDUHAL_LOG_LEVEL_ERROR> schedulerLog;
+    if (schedulerLog.ready()) ESP_LOGE(ALERT_TAG, "Priority replay degraded; slot_rejects=%u invalid_keys=%u",
+      originPriorityReplay.fullSlotCount(), originPriorityReplay.invalidKeyCount());
+  }
+}
+static bool consumePersistenceReceipt(const String& raw) {
+  if (raw.length() > 2048) return false;
+  {
+    StaticJsonDocument<1536> frame, body;
+    if (deserializeJson(frame, raw, DeserializationOption::NestingLimit(8))
+        || !frame["signed_body"].is<const char*>()) return false;
+    const JsonString encoded = frame["signed_body"].as<JsonString>();
+    if (encoded.size() > 2048 || deserializeJson(body, encoded.c_str(), encoded.size(), DeserializationOption::NestingLimit(6))
+        || body["kind"] != "PERSISTENCE_RECEIPT") return false;
+  } // Release routing documents before authenticated storage processing.
+  if (g_originEnabled) originPriorityBuffer.acceptPersistenceReceipt(raw);
+  // Irrelevant/forged receipts cannot become control commands or operational
+  // events. Only the origin's authenticated exact-receipt path can delete.
+  return true;
+}
+
+static void persistLocalAlarmState() {
+  g_alarmStateDirty = !localAlarmStore.save(g_latchedMask, g_sosSequence, g_fallSequence);
+  updatePersistenceHealth();
+}
 
 Task taskSendTelemetry(TELEMETRY_INTERVAL_MS, TASK_FOREVER, &sendTelemetryTask);
 Task taskSendHeartbeat(HEARTBEAT_INTERVAL_MS, TASK_FOREVER, &sendHeartbeatTask);
@@ -65,16 +163,26 @@ Task taskSendProvRequest(8000, TASK_FOREVER, &sendProvRequestTask);
 // ----------------------------------------------------------------------------
 void sendAlertEvent(AlertSeverity severity, const char* code, const char* details, float triggerVal) {
   if (captivePortal.isActive() || !nodeConfigManager.isProvisioned() || !DeviceTrust::ready()) return;
+  const auto captured = DeviceTrust::captureEventNow();
+  const uint32_t sequence = nodeConfigManager.nextSequence();
+  sendReservedAlert(severity, code, details, triggerVal, sequence, uint32_t(captured.uptimeMs), captured);
+}
+
+void sendReservedAlert(AlertSeverity severity, const char* code, const char* details, float triggerVal,
+                       uint32_t sequence, uint32_t observedMs, const Observation::Capture& capture) {
+  if (captivePortal.isActive() || !nodeConfigManager.isProvisioned() || !DeviceTrust::ready()) return;
+  if (!sequence) { g_sequenceFailure = true; deliveryFailed(true); return; }
   MessageEnvelope env{};
   env.version = PROTOCOL_VERSION;
   env.msg_type = MSG_ALERT;
-  env.seq = nodeConfigManager.nextSequence();
+  env.seq = sequence;
   if (env.seq == 0) return;
   strlcpy(env.sender_id, nodeConfigManager.getDeviceId(), sizeof(env.sender_id));
   strlcpy(env.role, nodeRoleToString(nodeConfigManager.getRole()), sizeof(env.role));
   const char* activeZone = (nodeConfigManager.getRole() == ROLE_WEARABLE) ? zoneTracker.getCurrentZone() : nodeConfigManager.getZoneId();
   strlcpy(env.zone_id, activeZone, sizeof(env.zone_id));
-  env.uptime_ms = millis();
+  env.uptime_ms = observedMs;
+  env.capture = capture;
 
   // Populate direct anchor context (wearables only)
   if (nodeConfigManager.getRole() == ROLE_WEARABLE) {
@@ -93,43 +201,26 @@ void sendAlertEvent(AlertSeverity severity, const char* code, const char* detail
 
   String packet;
   if (serializeAlert(env, alert, packet)) {
-    int burstCount = (severity == SEVERITY_CRITICAL) ? ALERT_BURST_COUNT : 1;
-    unsigned accepted = 0;
-    for (int i = 0; i < burstCount; i++) {
-      if (mesh.sendBroadcast(packet)) ++accepted;
-      if (i < burstCount - 1) {
-        delay(20);
-      }
-    }
-
-    if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
-      gatewayManager.handleIncomingMeshPacket(mesh.getNodeId(), packet);
-    }
-
-    if (accepted == 0) {
-      ESP_LOGE(ALERT_TAG, "Mesh rejected all %d alert submissions; severity=%u",
-               burstCount, static_cast<unsigned>(severity));
-    } else {
-      ESP_LOGW(ALERT_TAG, "Mesh accepted %u of %d alert submissions; severity=%u",
-               accepted, burstCount, static_cast<unsigned>(severity));
-    }
+    if (retainPriorityEvent(packet, MSG_ALERT)) ESP_LOGI(ALERT_TAG, "Alert durably retained; severity=%u", unsigned(severity));
   } else {
+    deliveryFailed(true);
     ESP_LOGE(ALERT_TAG, "Alert serialization failed");
   }
 }
 
-void sendLocalAckEvent(uint8_t clearedAlarms, uint32_t heldMs) {
+void sendLocalAckEvent(uint8_t clearedAlarms, uint32_t heldMs, uint32_t sosSequence, uint32_t fallSequence, const Observation::Capture& capture) {
   if (captivePortal.isActive() || !nodeConfigManager.isProvisioned() || !DeviceTrust::ready()) return;
   MessageEnvelope env{};
   env.version = PROTOCOL_VERSION;
   env.msg_type = MSG_LOCAL_ACK;
   env.seq = nodeConfigManager.nextSequence();
-  if (env.seq == 0) return;
+  if (env.seq == 0) { g_sequenceFailure = true; deliveryFailed(true); return; }
   strlcpy(env.sender_id, nodeConfigManager.getDeviceId(), sizeof(env.sender_id));
   strlcpy(env.role, nodeRoleToString(nodeConfigManager.getRole()), sizeof(env.role));
   const char* activeZone = (nodeConfigManager.getRole() == ROLE_WEARABLE) ? zoneTracker.getCurrentZone() : nodeConfigManager.getZoneId();
   strlcpy(env.zone_id, activeZone, sizeof(env.zone_id));
-  env.uptime_ms = millis();
+  env.uptime_ms = uint32_t(capture.uptimeMs);
+  env.capture = capture;
 
   if (nodeConfigManager.getRole() == ROLE_WEARABLE) {
     strlcpy(env.anchor_id, zoneTracker.getNearestAnchorId(), sizeof(env.anchor_id));
@@ -142,21 +233,17 @@ void sendLocalAckEvent(uint8_t clearedAlarms, uint32_t heldMs) {
   LocalAckData ack{};
   ack.cleared_alarms = clearedAlarms;
   ack.held_ms = heldMs;
+  if (sosSequence) ack.cleared_event_sequences[ack.cleared_event_count++] = sosSequence;
+  if (fallSequence) ack.cleared_event_sequences[ack.cleared_event_count++] = fallSequence;
   strlcpy(ack.device_id, nodeConfigManager.getDeviceId(), sizeof(ack.device_id));
 
   String packet;
   if (serializeLocalAck(env, ack, packet)) {
-    const bool submitted = mesh.sendBroadcast(packet);
-    if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
-      gatewayManager.handleIncomingMeshPacket(mesh.getNodeId(), packet);
-    }
-    if (submitted) {
-      ESP_LOGI(ALERT_TAG, "Local alarm clear submitted; hold_ms=%" PRIu32 " mask=0x%02X",
+    if (retainPriorityEvent(packet, MSG_LOCAL_ACK)) {
+      ESP_LOGI(ALERT_TAG, "Local alarm clear durably retained; hold_ms=%" PRIu32 " mask=0x%02X",
                heldMs, static_cast<unsigned>(clearedAlarms));
-    } else {
-      ESP_LOGW(ALERT_TAG, "Mesh rejected local alarm clear submission");
     }
-  }
+  } else { deliveryFailed(true); ESP_LOGE(ALERT_TAG, "Local acknowledgement serialization failed"); }
 }
 
 // ----------------------------------------------------------------------------
@@ -249,6 +336,7 @@ int calculateHopDistance(uint32_t targetNodeId) {
 }
 
 void receivedCallback(uint32_t from, String &msg) {
+  if (consumePersistenceReceipt(msg)) return;
   if (handlePlatformCommand(msg, [](const String& response) { mesh.sendBroadcast(response); })) return;
   MessageEnvelope env{};
   TelemetryData telem{};
@@ -322,7 +410,7 @@ void sendTelemetryTask() {
     return;
   }
 
-  SensorReadings readings = sensorHAL.read();
+  SensorReadings readings = sensorRuntime.snapshot();
 
   TelemetryData data;
   data.temp_c = readings.temp_c;
@@ -332,6 +420,8 @@ void sendTelemetryTask() {
   data.bme_healthy = readings.bme_healthy;
   data.bme_warming = readings.bme_warming;
   data.bme_gas_valid = readings.bme_gas_valid;
+  data.mpu_healthy = readings.mpu_healthy;
+  data.sensor_fault_mask = readings.sensor_fault_mask;
   data.battery_v = readings.battery_v;
   data.battery_pct = readings.battery_pct;
   data.fall_detected = readings.fall_detected;
@@ -340,20 +430,7 @@ void sendTelemetryTask() {
   data.co_ppm = readings.co_ppm;
   data.has_co = readings.mq_healthy;
 
-  // Threshold alerts
-  if (data.fall_detected) {
-    sendAlertEvent(SEVERITY_CRITICAL, "MAN_DOWN", "Miner fall confirmed via IMU (impact + inactivity)", readings.accel_magnitude);
-  }
-  // CO thresholds only apply to legacy MQ-7 devices that actually measure CO!
-  if (data.has_co) {
-    if (data.co_ppm >= nodeConfigManager.get().co_critical_ppm) {
-      sensorHAL.raiseAlarm(Safety::GasCritical);
-      sendAlertEvent(SEVERITY_CRITICAL, "GAS_CO_CRITICAL", "Dangerous CO concentration detected", data.co_ppm);
-    } else if (data.co_ppm >= nodeConfigManager.get().co_warning_ppm) {
-      sensorHAL.raiseAlarm(Safety::GasWarning);
-      sendAlertEvent(SEVERITY_WARNING, "GAS_CO_HIGH", "CO concentration exceeded warning limit", data.co_ppm);
-    }
-  }
+  // Local decisions and edge notifications belong to the 50 Hz sensor owner.
 
   if (captivePortal.isActive() || !nodeConfigManager.isProvisioned() || !DeviceTrust::ready()) return;
   MessageEnvelope env{};
@@ -405,9 +482,23 @@ void sendHeartbeatTask() {
   HeartbeatData hb;
   hb.free_heap = ESP.getFreeHeap();
   hb.mesh_node_count = mesh.getNodeList().size();
-  SensorReadings s = sensorHAL.read();
+  SensorReadings s = sensorRuntime.snapshot();
   hb.battery_v = s.battery_v;
   hb.battery_pct = s.battery_pct;
+  const SensorRuntimeStatus health = sensorRuntime.status();
+  strlcpy(hb.boot_nonce, DeviceTrust::bootNonce(), sizeof(hb.boot_nonce));
+  hb.reset_reason = static_cast<uint32_t>(esp_reset_reason());
+  hb.sample_max_gap_ms = health.maxSampleGapMs;
+  hb.sample_missed = health.missedDeadlines;
+  hb.sample_late = health.lateCycles;
+  hb.event_overflows = health.eventOverflows;
+  hb.snapshot_misses = health.snapshotMisses;
+  hb.sensor_stack_free = health.stackFreeBytes;
+  hb.watchdog_registered = health.watchdogRegistered;
+  hb.watchdog_error = health.watchdogError;
+  hb.watchdog_failures = health.watchdogFailures;
+  hb.persistence_degraded = health.persistenceDegraded;
+  hb.queue = deliveryDiagnostics();
 
   String packet;
   if (serializeHeartbeat(env, hb, packet)) {
@@ -427,7 +518,7 @@ void sendProvRequestTask() {
   if (!DeviceTrust::ready()) return;
 
   MessageEnvelope env{};
-  env.version = PROTOCOL_VERSION;
+  env.version = DISCOVERY_PROTOCOL_VERSION;
   env.msg_type = MSG_PROV_REQ;
   env.seq = nodeConfigManager.nextSequence();
   if (env.seq == 0) return;
@@ -436,7 +527,7 @@ void sendProvRequestTask() {
   strlcpy(env.zone_id, "UNASSIGNED", sizeof(env.zone_id));
   env.uptime_ms = millis();
 
-  SensorReadings s = sensorHAL.read();
+  SensorReadings s = sensorRuntime.snapshot();
 
   ProvisioningRequestData req{};
   strlcpy(req.chip_mac, nodeConfigManager.getChipMac(), sizeof(req.chip_mac));
@@ -521,7 +612,7 @@ void printHelpMenu() {
   Serial.println("  mdns <host>     - Query Multicast DNS to resolve a .local hostname");
   Serial.println("  testpost        - Verify a heartbeat using explicitly selected HTTP recovery");
   Serial.println("  trust           - Display device trust enrollment status & LittleFS details");
-  Serial.println("  trust-init [key]- Initialize /device-trust.json and gateway credentials on LittleFS");
+  Serial.println("  trust-init <64-hex-key> [gateway-credential] - Explicit new local enrollment");
   Serial.println("  trust-wipe      - Wipe device trust credentials from LittleFS");
   Serial.println("  buffer          - Display store-and-forward queue depths & drop counters");
   Serial.println("  buffer-archive <installation UUID> - Preserve old queue for cutover (export archive afterward)");
@@ -534,7 +625,7 @@ void printHelpMenu() {
 }
 
 void printStatusDashboard() {
-  SensorReadings s = sensorHAL.read();
+  SensorReadings s = sensorRuntime.snapshot();
   uint32_t upSec = millis() / 1000;
   uint32_t upMin = upSec / 60;
   upSec %= 60;
@@ -590,6 +681,10 @@ void printStatusDashboard() {
 }
 
 void runI2CScan() {
+  if (sensorRuntime.running()) {
+    Serial.println("[I2C] Active scan refused: the safety task owns the bus. Use status for cached sensor health.");
+    return;
+  }
   Serial.println("\n[I2C] Scanning I2C bus (pins SDA=" + String(PIN_I2C_SDA) + ", SCL=" + String(PIN_I2C_SCL) + ")...");
   int nDevices = 0;
   for (uint8_t address = 1; address < 127; ++address) {
@@ -768,7 +863,7 @@ void handleSerialCLI() {
         HeartbeatData hb{};
         hb.free_heap = ESP.getFreeHeap();
         hb.mesh_node_count = mesh.getNodeList().size();
-        SensorReadings s = sensorHAL.read();
+        SensorReadings s = sensorRuntime.snapshot();
         hb.battery_v = s.battery_v;
         hb.battery_pct = s.battery_pct;
 
@@ -799,11 +894,11 @@ void handleSerialCLI() {
           while (*newKey == ' ') newKey++;
         }
         if (newKey && strlen(newKey) > 0) {
-          if (strlen(newKey) >= 32) {
+          if (strlen(newKey) >= 32 && strlen(newKey) < sizeof(NodeConfig::backend_api_key)) {
             NodeConfig cfg = nodeConfigManager.get();
             strncpy(cfg.backend_api_key, newKey, sizeof(cfg.backend_api_key) - 1);
             if (!nodeConfigManager.save(cfg, true)) return;
-            Serial.printf("[CLI] Gateway API Key updated (length %u): %s\n", (unsigned)strlen(cfg.backend_api_key), cfg.backend_api_key);
+            Serial.println("[CLI] Gateway API key updated; value hidden.");
           } else {
             Serial.printf("[CLI ERROR] API key must be at least 32 characters (got %u).\n", (unsigned)strlen(newKey));
           }
@@ -849,19 +944,23 @@ void handleSerialCLI() {
         while (*args == ' ') args++;
         char keyBuf[65] = {0};
         char credBuf[65] = {0};
+        bool validArguments = false;
         if (strlen(args) > 0) {
           char* space = strchr(args, ' ');
           if (space) {
             *space = '\0';
+            validArguments = strlen(args) == 64;
             strncpy(keyBuf, args, sizeof(keyBuf) - 1);
             char* p = space + 1;
             while (*p == ' ') p++;
+            validArguments = validArguments && strlen(p) >= 32 && strlen(p) <= 63;
             strncpy(credBuf, p, sizeof(credBuf) - 1);
           } else {
+            validArguments = strlen(args) == 64;
             strncpy(keyBuf, args, sizeof(keyBuf) - 1);
           }
         }
-        bool ok = DeviceTrust::provision(strlen(keyBuf) > 0 ? keyBuf : nullptr,
+        bool ok = validArguments && DeviceTrust::provision(strlen(keyBuf) > 0 ? keyBuf : nullptr,
                                          strlen(credBuf) > 0 ? credBuf : nullptr);
         if (ok) {
           Serial.println("[CLI] Device trust successfully provisioned and verified.");
@@ -871,19 +970,31 @@ void handleSerialCLI() {
       } else if (strcmp(cmd, "trust-wipe") == 0) {
         DeviceTrust::wipe();
       } else if (strcmp(cmd, "buffer") == 0) {
-        if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
-          OfflineBuffer& buf = gatewayManager.getBuffer();
+        if (nodeConfigManager.getRole() == ROLE_GATEWAY || g_originEnabled) {
+          OfflineBuffer& buf = nodeConfigManager.getRole() == ROLE_GATEWAY
+            ? gatewayManager.getBuffer() : originPriorityBuffer;
+          const QueueDiagnostics queue = deliveryDiagnostics();
           Serial.println("\n+--------------------------------------------------------------+");
-          Serial.println("|               GATEWAY STORE-AND-FORWARD BUFFER               |");
+          Serial.println("|                 PRIORITY DELIVERY BUFFER                    |");
           Serial.println("+--------------------------------------------------------------+");
-          Serial.printf("  Flash Storage  : %s\n", buf.isFlashAvailable() ? "AVAILABLE (LittleFS Mounted)" : "UNAVAILABLE (RAM Fallback Only)");
+          Serial.printf("  Flash Storage  : %s\n", buf.isFlashAvailable() ? "AVAILABLE (LittleFS Mounted)" : "UNAVAILABLE (PRIORITY RETENTION BLOCKED)");
+          Serial.printf("  Storage State  : %s; capacity_screen=%s (physical capacity NOT established)\n",
+                        queue.storage_degraded ? "DEGRADED" : "No failure reported", buf.capacityReady() ? "PASS" : "FAIL");
+          Serial.printf("  Filesystem     : used=%u total=%u; reserve=131072 bytes\n",
+                        unsigned(buf.filesystemUsed()), unsigned(buf.filesystemTotal()));
+          Serial.printf("  Priority Bytes : %u; corrupt=%u foreign=%u\n", unsigned(buf.priorityBytes()),
+                        unsigned(buf.corruptCount()), unsigned(buf.foreignCount()));
           Serial.printf("  Queued Packets : %u (Priority: %u | Standard: %u)\n",
                         buf.count(), buf.getPriorityCount(), buf.getStandardCount());
           Serial.printf("  Total Flushed  : %u\n", buf.getTotalFlushed());
-          Serial.printf("  Total Dropped  : %u\n", buf.getTotalDropped());
+          Serial.printf("  Losses (boot)  : %u; prior boot history unavailable\n", buf.getTotalDropped());
+          Serial.printf("  Routine (boot) : coalesced=%u stale_discarded=%u rejected=%u (capacity=%u memory=%u invalid=%u)\n",
+                        queue.routine_coalesced, queue.routine_discarded, queue.routine_rejected,
+                        queue.routine_capacity_rejected, queue.routine_memory_rejected, queue.routine_invalid);
+          Serial.printf("  Counter scope  : SINCE_BOOT; boot=%s\n", DeviceTrust::bootNonce());
           Serial.println("+--------------------------------------------------------------+\n");
         } else {
-          Serial.println("[CLI] Node is not running as Gateway; store-and-forward queue is inactive.");
+          Serial.println("[CLI] Delivery retention is inactive; inspect provisioning and trust state.");
         }
       } else if (strcmp(cmd, "reset") == 0) {
         Serial.println("\n[CLI] Performing factory reset (wiping NVS)...");
@@ -895,7 +1006,7 @@ void handleSerialCLI() {
         delay(100);
         ESP.restart();
       } else {
-        Serial.printf("[CLI] Unknown command: '%s'. Type 'help' for available commands.\n", cmd);
+        Serial.println("[CLI] Unknown command. Type 'help' for available commands.");
       }
 
       cliIndex = 0;
@@ -937,11 +1048,35 @@ void setup() {
 
   // 2. Initialize Hardware Abstraction Layer (MQ-7, MPU6050, Battery ADC)
   sensorHAL.begin();
+  const bool alarmStateReady = localAlarmStore.begin();
+  g_alarmInitFailure = !alarmStateReady;
+  g_latchedMask = localAlarmStore.mask();
+  g_sosSequence = localAlarmStore.sosSequence();
+  g_fallSequence = localAlarmStore.fallSequence();
+  sensorHAL.restoreLocalAlarms(g_latchedMask);
+  if (!alarmStateReady) {
+    ESP_LOGE(ALERT_TAG, "Local alarm NVS unavailable/corrupt; record preserved, monitoring degraded");
+    sensorRuntime.setPersistenceDegraded(true);
+  }
+  if (!sensorRuntime.begin(nodeConfigManager.get().co_warning_ppm, nodeConfigManager.get().co_critical_ppm,
+                           nodeConfigManager.getRole() == ROLE_WEARABLE,
+                           nodeConfigManager.get().co_warning_reset_ppm, nodeConfigManager.get().co_critical_reset_ppm)) {
+    ESP_LOGE(BOOT_TAG, "Sensor task unavailable; local monitoring cannot start");
+    sensorHAL.setAlarmIndication(true, SEVERITY_CRITICAL);
+    while (true) delay(1000); // Explicit startup failure, not a false healthy node.
+  }
   if (!DeviceTrust::begin()) {
     ESP_LOGE(TRUST_TAG, "Local enrollment trust unavailable; remote commands and operational traffic disabled");
   } else {
     ESP_LOGI(TRUST_TAG, "Local enrollment trust verified");
   }
+  if (nodeConfigManager.isProvisioned() && DeviceTrust::ready() && nodeConfigManager.getRole() != ROLE_GATEWAY) {
+    g_originEnabled = true;
+    if (!originPriorityBuffer.begin(BUFFER_MAX_RAM_ITEMS, 12)) {
+      ESP_LOGE(ALERT_TAG, "Origin priority retention degraded; required capacity=12, reserve=128KiB; no formatting performed");
+    }
+  }
+  updatePersistenceHealth();
 
   // 3. Operational Mode Dispatch
   if (!nodeConfigManager.meshConfigured()) {
@@ -1031,29 +1166,61 @@ void setup() {
 // MAIN LOOP
 // ----------------------------------------------------------------------------
 void loop() {
-  uint32_t now = millis();
-
-  // High-rate emergency input processing (debouncing SOS and Acknowledge buttons)
-  sensorHAL.updateEmergencyInputs(now);
-
-  // Check physical acknowledge button hold (>= 2000 ms to clear active alarms)
-  uint8_t clearedAlarms = sensorHAL.checkAlarmAcknowledge(now);
-  if (clearedAlarms != 0) {
-    sendLocalAckEvent(clearedAlarms, 2000);
-  }
-
-  // Check physical emergency panic button
-  if (sensorHAL.checkPanicButton()) {
-    sensorHAL.setAlarmIndication(true, SEVERITY_CRITICAL);
-    if (!captivePortal.isActive()) {
-      sendAlertEvent(SEVERITY_CRITICAL, "PANIC_SOS", "Miner activated emergency panic button", 1.0f);
+  LocalSafetyEvent safetyEvent;
+  while (sensorRuntime.nextEvent(safetyEvent)) {
+    switch (safetyEvent.kind) {
+      case LocalSafetyKind::Sos:
+      case LocalSafetyKind::Fall: {
+        const bool sos = safetyEvent.kind == LocalSafetyKind::Sos;
+        const uint32_t sequence = nodeConfigManager.nextSequence();
+        g_sequenceFailure |= sequence == 0;
+        g_latchedMask |= sos ? Safety::Sos : Safety::Fall;
+        if (sos) g_sosSequence = sequence; else g_fallSequence = sequence;
+        persistLocalAlarmState(); // All flash work remains outside the sensor owner.
+        sendReservedAlert(SEVERITY_CRITICAL, sos ? "PANIC_SOS" : "MAN_DOWN",
+                          sos ? "Physical SOS press" : "IMU impact and inactivity confirmed",
+                          safetyEvent.value, sequence, safetyEvent.observedMs, safetyEvent.capture);
+        break;
+      }
+      case LocalSafetyKind::Acknowledge: {
+        const uint32_t sos = (safetyEvent.cleared & Safety::Sos) ? g_sosSequence : 0;
+        const uint32_t fall = (safetyEvent.cleared & Safety::Fall) ? g_fallSequence : 0;
+        g_latchedMask &= ~safetyEvent.cleared;
+        persistLocalAlarmState();
+        sendLocalAckEvent(safetyEvent.cleared, 2000, sos, fall, safetyEvent.capture);
+        break;
+      }
+      case LocalSafetyKind::GasWarning:
+        sendReservedAlert(SEVERITY_WARNING, "GAS_CO_HIGH", "CO warning threshold exceeded", safetyEvent.value,
+                          nodeConfigManager.nextSequence(), safetyEvent.observedMs, safetyEvent.capture); break;
+      case LocalSafetyKind::GasCritical:
+        sendReservedAlert(SEVERITY_CRITICAL, "GAS_CO_CRITICAL", "CO critical threshold exceeded", safetyEvent.value,
+                          nodeConfigManager.nextSequence(), safetyEvent.observedMs, safetyEvent.capture); break;
+      case LocalSafetyKind::SensorFault:
+        sendReservedAlert(SEVERITY_WARNING, "SENSOR_FAULT", "Expected sensor failed: mask 1=motion 2=environment 4=battery", safetyEvent.value,
+                          nodeConfigManager.nextSequence(), safetyEvent.observedMs, safetyEvent.capture); break;
     }
   }
 
-  static uint32_t lastLocalSample = 0;
-  if ((captivePortal.isActive() || !nodeConfigManager.isProvisioned()) && now - lastLocalSample >= TELEMETRY_INTERVAL_MS) {
-    lastLocalSample = now;
-    sendTelemetryTask(); // Local sensing and alarm decisions precede transport guards.
+  static DiagnosticInterval<ARDUHAL_LOG_LEVEL_WARN> timingLog;
+  const SensorRuntimeStatus timing = sensorRuntime.status();
+  static DiagnosticInterval<ARDUHAL_LOG_LEVEL_ERROR> watchdogLog;
+  if ((!timing.watchdogRegistered || timing.watchdogError) && watchdogLog.ready()) {
+    ESP_LOGE(ALERT_TAG, "Sensor task watchdog degraded; registered=%d error=%" PRId32 " failures=%" PRIu32,
+             timing.watchdogRegistered, timing.watchdogError, timing.watchdogFailures);
+  }
+  static uint32_t alarmStoreRetryAt = 0;
+  if (g_alarmStateDirty && uint32_t(millis() - alarmStoreRetryAt) >= 1000) {
+    alarmStoreRetryAt = millis();
+    persistLocalAlarmState();
+  }
+  static DiagnosticInterval<ARDUHAL_LOG_LEVEL_ERROR> alarmStoreLog;
+  if (timing.persistenceDegraded && alarmStoreLog.ready()) {
+    ESP_LOGE(ALERT_TAG, "Local safety retention degraded; inspect alarm/sequence and delivery storage");
+  }
+  if ((timing.missedDeadlines || timing.eventOverflows || timing.snapshotMisses) && timingLog.ready()) {
+    ESP_LOGW(ALERT_TAG, "Sensor scheduling degraded; max_gap_ms=%" PRIu32 " missed=%" PRIu32 " event_overflow=%" PRIu32 " snapshot_miss=%" PRIu32,
+             timing.maxSampleGapMs, timing.missedDeadlines, timing.eventOverflows, timing.snapshotMisses);
   }
 
   // Drives dynamic subterranean zone tracking (Option 1: Anchor Proximity)
@@ -1076,8 +1243,9 @@ void loop() {
 
     if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
       gatewayManager.update();
-    }
+    } else updateOriginDelivery();
   }
+  updatePersistenceHealth();
 
   // Non-blocking Serial CLI Command Parser
   handleSerialCLI();
@@ -1093,15 +1261,7 @@ void loop() {
       Serial.println("[SETUP] Release button now... rebooting into SoftAP Setup Mode.");
       Serial.println("==============================================================");
       Serial.flush();
-      // Audible and visual indication
-      for (int i = 0; i < 4; i++) {
-        digitalWrite(PIN_STATUS_LED, HIGH);
-        digitalWrite(PIN_BUZZER, HIGH);
-        delay(70);
-        digitalWrite(PIN_STATUS_LED, LOW);
-        digitalWrite(PIN_BUZZER, LOW);
-        delay(70);
-      }
+      // Running safety task owns indicators; commissioning must not silence it.
       nodeConfigManager.enterSetupMode(true);
 
       // Wait for user to physically release the BOOT button before restarting

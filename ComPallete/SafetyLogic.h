@@ -4,6 +4,23 @@
 
 // Hardware-independent state machines used by the sampling task and native tests.
 namespace Safety {
+// Debounce health by actual samples, not task ticks. Optional hardware never
+// raises a fault. Recovery requires five consecutive successful acquisitions.
+class SensorHealth {
+ public:
+  explicit SensorHealth(bool expected = true) : expected_(expected) {}
+  void setExpected(bool expected) { expected_ = expected; failures_ = successes_ = 0; fault_ = false; }
+  bool expected() const { return expected_; }
+  bool fault() const { return expected_ && fault_; }
+  void sample(bool valid) {
+    if (!expected_) return;
+    if (valid) { failures_ = 0; if (successes_ < 5) ++successes_; if (successes_ == 5) fault_ = false; }
+    else { successes_ = 0; if (failures_ < 3) ++failures_; if (failures_ == 3) fault_ = true; }
+  }
+ private:
+  bool expected_ = true, fault_ = false;
+  uint8_t failures_ = 0, successes_ = 0;
+};
 class DebouncedButton {
 public:
   bool update(uint32_t now, bool pressed) {
@@ -21,16 +38,42 @@ private:
   uint32_t changedAt_ = 0;
 };
 
-enum Alarm : uint8_t { Sos = 1, Fall = 2, GasWarning = 4, GasCritical = 8 };
+enum Alarm : uint8_t { Sos = 1, Fall = 2, GasWarning = 4, GasCritical = 8, SensorFault = 16 };
+
+class GasHysteresis {
+ public:
+  bool configure(float warning, float critical, float warningReset, float criticalReset) {
+    if (!isfinite(warning) || !isfinite(critical) || !isfinite(warningReset) || !isfinite(criticalReset)
+        || warning <= 0 || critical <= warning || warningReset < 0 || warningReset >= warning
+        || criticalReset < 0 || criticalReset >= critical) return false;
+    warning_ = warning; critical_ = critical; warningReset_ = warningReset; criticalReset_ = criticalReset;
+    return true;
+  }
+  uint8_t update(float value, bool valid) {
+    // Invalid acquisition is not evidence that a continuing hazard has cleared.
+    if (!valid || !isfinite(value)) return active_;
+    if (value >= warning_) active_ |= GasWarning;
+    else if (value < warningReset_) active_ &= ~GasWarning;
+    if (value >= critical_) active_ |= GasCritical;
+    else if (value < criticalReset_) active_ &= ~GasCritical;
+    return active_;
+  }
+ private:
+  float warning_ = 25, critical_ = 50, warningReset_ = 20, criticalReset_ = 45;
+  uint8_t active_ = 0;
+};
+
 class Alarms {
 public:
   void raise(Alarm alarm) { active_ |= alarm; ++generation_[index(alarm)]; }
   void restore(uint8_t mask) { active_ = mask & (Sos | Fall); }
   void clearGas() { active_ &= ~(GasWarning | GasCritical); }
+  void setGas(uint8_t mask) { active_ = (active_ & ~(GasWarning | GasCritical)) | (mask & (GasWarning | GasCritical)); }
+  void setSensorFault(bool failed) { if (failed) active_ |= SensorFault; else active_ &= ~SensorFault; }
   uint8_t active() const { return active_; }
   uint8_t latched() const { return active_ & (Sos | Fall); }
   unsigned severity() const {
-    return active_ & (Sos | Fall | GasCritical) ? 3 : (active_ & GasWarning ? 2 : 0);
+    return active_ & (Sos | Fall | GasCritical) ? 3 : (active_ & (GasWarning | SensorFault) ? 2 : 0);
   }
   // A fresh physical hold only acknowledges the SOS/fall generations present
   // at its start. Continuous hazards and alarms raised during the hold survive.
@@ -53,10 +96,10 @@ public:
   }
 private:
   static unsigned index(Alarm alarm) {
-    return alarm == Sos ? 0 : alarm == Fall ? 1 : alarm == GasWarning ? 2 : 3;
+    return alarm == Sos ? 0 : alarm == Fall ? 1 : alarm == GasWarning ? 2 : alarm == GasCritical ? 3 : 4;
   }
   uint8_t active_ = 0, captured_ = 0;
-  uint32_t generation_[4] = {}, capturedGeneration_[2] = {}, heldAt_ = 0;
+  uint32_t generation_[5] = {}, capturedGeneration_[2] = {}, heldAt_ = 0;
   bool holding_ = false, completed_ = false;
 };
 
@@ -85,6 +128,7 @@ public:
     return false;
   }
   void reset() { state_ = Idle; }
+  void restoreLatched() { state_ = Latched; }
 private:
   enum State { Idle, Falling, Still, Latched } state_ = Idle;
   float freeFall_, impact_;

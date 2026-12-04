@@ -15,7 +15,7 @@
 // 1. Mesh Network Configuration
 // ----------------------------------------------------------------------------
 #define MESH_PREFIX     "MineMesh_Zambia"
-#define MESH_PASSWORD   "SecureMine123"
+#define MESH_PASSWORD ""
 #define MESH_PORT       5555
 #define MESH_CHANNEL    11                  // Must match the Gateway's 2.4 GHz router channel
 
@@ -141,6 +141,16 @@ inline NodeRole stringToNodeRole(const char* str) {
 // I2C Sensor Bus Addresses
 #define BME688_I2C_ADDR_DEFAULT    0x77       // Primary BME688 I2C address
 #define BME688_I2C_ADDR_ALT        0x76       // Alternate BME688 I2C address
+
+// Expected environmental hardware is a commissioning/build-profile choice.
+// Discovering an optional sensor must not hide failure of the expected one.
+#define EXPECT_BME_SENSOR (ACTIVE_HARDWARE_PROFILE == PROFILE_FEATHER_ESP32S3_BME)
+#ifndef ALLOW_LEGACY_WIRE
+#define ALLOW_LEGACY_WIRE 0
+#endif
+#ifndef ALLOW_INSECURE_HTTP_RECOVERY
+#define ALLOW_INSECURE_HTTP_RECOVERY 0
+#endif
 #define MAX17048_I2C_ADDR          0x36       // Feather ESP32-S3 MAX17048 fuel gauge
 #define LC709203F_I2C_ADDR         0x0B       // Earlier Feather LC709203F fuel gauge
 
@@ -152,7 +162,15 @@ inline NodeRole stringToNodeRole(const char* str) {
 #define SENSOR_AUTO_DETECT      true
 
 // Force simulation flag (if true, bypasses hardware even if sensors are attached):
-#define SIMULATE_SENSORS        false
+#ifndef ALLOW_SIMULATION
+#define ALLOW_SIMULATION 0
+#endif
+#ifndef SIMULATE_SENSORS
+#define SIMULATE_SENSORS 0
+#endif
+#if SIMULATE_SENSORS && !ALLOW_SIMULATION
+#error "Simulation requires an explicitly authorized lab build with ALLOW_SIMULATION=1"
+#endif
 
 // Battery ADC Voltage Divider Calibration:
 // Default assuming R1 = 100k, R2 = 100k divider (ratio = (100k+100k)/100k = 2.0)
@@ -178,14 +196,15 @@ inline NodeRole stringToNodeRole(const char* str) {
 // 7. Gateway & Upstream Infrastructure Configuration
 // ----------------------------------------------------------------------------
 // Parameters used when CURRENT_ROLE is configured as ROLE_GATEWAY
-#define UPLINK_WIFI_SSID        "Innov_Hub"
-#define UPLINK_WIFI_PASSWORD    "V!brant2025#1nnov"
-#define BACKEND_BASE_URL        "http://innovation-hub03.local:8000"
+#define UPLINK_WIFI_SSID ""
+#define UPLINK_WIFI_PASSWORD ""
+#define BACKEND_BASE_URL "https://compallete.local"
 #define BACKEND_TIMEOUT_MS      4000       // HTTP request timeout in ms
-#define BACKEND_DEFAULT_API_KEY "compallette_gateway_secret_key_32bytes"
+#define BACKEND_DEFAULT_API_KEY ""
 
 // Backend API REST & WebSocket endpoints
 #define ENDPOINT_TELEMETRY      "/api/v1/telemetry"
+#define ENDPOINT_EVENTS         "/api/v1/events"
 #define ENDPOINT_ALERT          "/api/v1/alert"
 #define ENDPOINT_HEARTBEAT      "/api/v1/heartbeat"
 #define ENDPOINT_PROV_REQUEST   "/api/v1/provision/request"
@@ -204,8 +223,8 @@ inline NodeRole stringToNodeRole(const char* str) {
 // ----------------------------------------------------------------------------
 // 8. Offline Buffer & Store-and-Forward Configuration
 // ----------------------------------------------------------------------------
-#define BUFFER_MAX_RAM_ITEMS    50         // In-memory queue items (~10 KB heap)
-#define BUFFER_MAX_FLASH_ITEMS  500        // Persistent LittleFS queue items (~100 KB flash)
+#define BUFFER_MAX_RAM_ITEMS    50         // Bounded volatile routine/control traffic.
+#define BUFFER_MAX_FLASH_ITEMS  120        // Gateway priority budget; wearable uses 12.
 #define BUFFER_FLASH_FILE       "/compallette_buffer.jsonl"
 
 // ----------------------------------------------------------------------------

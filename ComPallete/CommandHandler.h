@@ -9,8 +9,10 @@
 // Returns true only for a platform command envelope (including commands for peers).
 // Commissioning changes identity only; existing local safety thresholds are preserved.
 inline bool handlePlatformCommand(const String& message, std::function<void(const String&)> reply) {
+  if (message.length() > 2048) return false;
   StaticJsonDocument<2048> frame;
   if (deserializeJson(frame, message)) return false;
+  if (frame["ver"] == 3) return false; // Operational frames are not control commands.
   if (!frame.containsKey("signed_body")) return frame.containsKey("command_id");
   StaticJsonDocument<1536> command;
   if (!DeviceTrust::decode(frame.as<JsonVariantConst>(), command)) return true;

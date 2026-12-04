@@ -3,6 +3,28 @@
 #include <stdio.h>
 
 int main() {
+  Safety::GasHysteresis gas;
+  assert(gas.configure(25, 50, 20, 45));
+  assert(!gas.configure(25, 50, 25, 45));
+  assert(!gas.configure(25, 50, 20, NAN));
+  assert(gas.update(24, true) == 0);
+  assert(gas.update(25, true) == Safety::GasWarning);
+  assert(gas.update(24, true) == Safety::GasWarning);
+  assert(gas.update(50, true) == (Safety::GasWarning | Safety::GasCritical));
+  assert(gas.update(NAN, false) == (Safety::GasWarning | Safety::GasCritical));
+  assert(gas.update(45, true) & Safety::GasCritical);
+  assert(gas.update(44, true) == Safety::GasWarning);
+  assert(gas.update(20, true) == Safety::GasWarning);
+  assert(gas.update(19, true) == 0);
+  assert(gas.update(26, true) == Safety::GasWarning); // A genuinely new episode.
+  Safety::SensorHealth required;
+  required.sample(false); required.sample(false); assert(!required.fault());
+  required.sample(false); assert(required.fault());
+  for (unsigned i = 0; i < 4; ++i) required.sample(true);
+  assert(required.fault()); required.sample(true); assert(!required.fault());
+  Safety::SensorHealth optional(false);
+  for (unsigned i = 0; i < 10; ++i) optional.sample(false);
+  assert(!optional.fault());
   Safety::DebouncedButton button;
   unsigned presses = 0;
   for (uint32_t now = 0; now < 600; now += 5) presses += button.update(now, now >= 10);

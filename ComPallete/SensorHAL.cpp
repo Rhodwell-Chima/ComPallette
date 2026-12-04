@@ -5,7 +5,6 @@
 static const char* const SENSOR_TAG = "CP_SENSOR";
 static const char* const IMU_TAG = "CP_IMU";
 static const char* const POWER_TAG = "CP_POWER";
-static const char* const ALERT_TAG = "CP_ALERT";
 
 // Global HAL singleton instance
 SensorHAL sensorHAL;
@@ -17,42 +16,51 @@ SensorHAL sensorHAL;
 #define MPU_REG_TEMP_OUT_H    0x41
 #define MPU_REG_WHO_AM_I      0x75
 
-// BME688 Registers
-#define BME688_REG_CHIP_ID    0xD0
-#define BME688_REG_RESET      0xE0
-#define BME688_REG_CTRL_GAS_1 0x71
-#define BME688_REG_CTRL_HUM   0x72
-#define BME688_REG_CTRL_MEAS  0x73
-#define BME688_REG_CONFIG     0x74
-#define BME688_REG_FIELD_0    0x1D
+// Vendor callbacks share the sensor owner's bounded I2C context.
+#include "src/vendor/bme68x/bme68x.h"
+struct BmeBusContext {
+  uint8_t address = BME688_I2C_ADDR_DEFAULT;
+  uint8_t operations = 0;
+  bool runtime = false;
+  bool delayed = false;
+} bmeBus;
+static bme68x_dev bmeDevice{};
+static bme68x_conf bmeConfiguration{};
+static bool bmeConversionPending = false;
+static uint32_t bmeConversionAt = 0, bmeWaitMs = 0;
 
-// BME688 Calibration struct
-struct BME688Calib {
-  uint16_t par_t1;
-  int16_t  par_t2;
-  int8_t   par_t3;
-  uint16_t par_p1;
-  int16_t  par_p2;
-  int8_t   par_p3;
-  int16_t  par_p4;
-  int16_t  par_p5;
-  int8_t   par_p7;
-  int8_t   par_p6;
-  int16_t  par_p8;
-  int16_t  par_p9;
-  uint8_t  par_p10;
-  uint16_t par_h1;
-  uint16_t par_h2;
-  int8_t   par_h3;
-  int8_t   par_h4;
-  int8_t   par_h5;
-  uint8_t  par_h6;
-  int8_t   par_h7;
-  int8_t   par_gh1;
-  int16_t  par_gh2;
-  int8_t   par_gh3;
-  int32_t  t_fine;
-} g_bmeCalib;
+static BME68X_INTF_RET_TYPE bmeRead(uint8_t reg, uint8_t* bytes, uint32_t length, void* pointer) {
+  auto& bus = *static_cast<BmeBusContext*>(pointer);
+  if (!bus.operations || length > 32) return -1;
+  --bus.operations;
+  Wire.beginTransmission(bus.address);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(bus.address, static_cast<uint8_t>(length)) != length) return -1;
+  for (uint32_t i = 0; i < length; ++i) bytes[i] = Wire.read();
+  return 0;
+}
+
+static BME68X_INTF_RET_TYPE bmeWrite(uint8_t reg, const uint8_t* bytes, uint32_t length, void* pointer) {
+  auto& bus = *static_cast<BmeBusContext*>(pointer);
+  if (!bus.operations || length > 31) return -1;
+  --bus.operations;
+  Wire.beginTransmission(bus.address);
+  Wire.write(reg);
+  for (uint32_t i = 0; i < length; ++i) Wire.write(bytes[i]);
+  return Wire.endTransmission() == 0 ? 0 : -1;
+}
+
+static void bmeDelay(uint32_t microseconds, void* pointer) {
+  auto& bus = *static_cast<BmeBusContext*>(pointer);
+  if (bus.runtime) {
+    // Vendor polling must never sleep the 50 Hz owner. Exhausting the I/O
+    // budget also makes a repeated vendor polling loop terminate with error.
+    bus.delayed = true;
+    bus.operations = 0;
+  } else {
+    delayMicroseconds(microseconds); // Bounded vendor reset/configuration at boot.
+  }
+}
 
 SensorHAL::SensorHAL()
   : _initialized(false),
@@ -113,7 +121,7 @@ bool SensorHAL::begin() {
 
   // 3. Initialize I2C Bus with Safe Timeout
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setTimeOut(50); // 50ms safety timeout prevents bus lockup if lines are open
+  Wire.setTimeOut(5); // Bound each transaction; sample gaps are measured by the owner.
 
   // 4. Probe Battery Fuel Gauge on Feather S3
   if (initBatteryGauge()) {
@@ -228,7 +236,7 @@ bool SensorHAL::readBatteryGauge(float &volts, float &pct) {
       uint16_t soc = (Wire.read() << 8) | Wire.read();
       pct = constrain((float)soc / 256.0f, 0.0f, 100.0f);
     } else {
-      pct = constrain(((volts - BATTERY_VOLTAGE_EMPTY) / (BATTERY_VOLTAGE_FULL - BATTERY_VOLTAGE_EMPTY)) * 100.0f, 0.0f, 100.0f);
+      pct = NAN;
     }
     return (volts >= 2.0f && volts <= 4.5f);
   } else if (_batteryGaugeType == 2) { // LC709203F
@@ -245,7 +253,7 @@ bool SensorHAL::readBatteryGauge(float &volts, float &pct) {
       uint16_t soc = Wire.read() | (Wire.read() << 8);
       pct = constrain((float)soc, 0.0f, 100.0f);
     } else {
-      pct = constrain(((volts - BATTERY_VOLTAGE_EMPTY) / (BATTERY_VOLTAGE_FULL - BATTERY_VOLTAGE_EMPTY)) * 100.0f, 0.0f, 100.0f);
+      pct = NAN;
     }
     return (volts >= 2.0f && volts <= 4.5f);
   }
@@ -253,135 +261,60 @@ bool SensorHAL::readBatteryGauge(float &volts, float &pct) {
 }
 
 bool SensorHAL::initBME688() {
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_CHIP_ID);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(_bmeI2cAddress, (uint8_t)1) < 1) return false;
-  uint8_t chipId = Wire.read();
-  if (chipId != 0x61) {
-    ESP_LOGW(SENSOR_TAG, "BME688 chip ID mismatch; id=0x%02X", static_cast<unsigned>(chipId));
-    return false;
-  }
-
-  // Soft reset
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_RESET);
-  Wire.write(0xB6);
-  Wire.endTransmission();
-  delay(10);
-
-  // Read calibration data (simplified coefficients from 0x8A..0xA1)
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(0x8A);
-  if (Wire.endTransmission(false) == 0 && Wire.requestFrom(_bmeI2cAddress, (uint8_t)24) >= 24) {
-    g_bmeCalib.par_t1 = Wire.read() | (Wire.read() << 8);
-    g_bmeCalib.par_t2 = (int16_t)(Wire.read() | (Wire.read() << 8));
-    g_bmeCalib.par_t3 = (int8_t)Wire.read();
-    g_bmeCalib.par_p1 = Wire.read() | (Wire.read() << 8);
-    g_bmeCalib.par_p2 = (int16_t)(Wire.read() | (Wire.read() << 8));
-    g_bmeCalib.par_p3 = (int8_t)Wire.read();
-    g_bmeCalib.par_p4 = (int16_t)(Wire.read() | (Wire.read() << 8));
-    g_bmeCalib.par_p5 = (int16_t)(Wire.read() | (Wire.read() << 8));
-    g_bmeCalib.par_p7 = (int8_t)Wire.read();
-    g_bmeCalib.par_p6 = (int8_t)Wire.read();
-    g_bmeCalib.par_p8 = (int16_t)(Wire.read() | (Wire.read() << 8));
-    g_bmeCalib.par_p9 = (int16_t)(Wire.read() | (Wire.read() << 8));
-    g_bmeCalib.par_p10 = Wire.read();
-  }
-
-  // Configure oversampling: humidity 1x (0x01)
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_CTRL_HUM);
-  Wire.write(0x01);
-  Wire.endTransmission();
-
-  // Configure temperature 2x, pressure 4x, forced mode 0x01
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_CTRL_MEAS);
-  Wire.write((0x02 << 5) | (0x03 << 2) | 0x01);
-  Wire.endTransmission();
-
-  // Configure gas heater: enable gas conversion (0x20 in ctrl_gas_1)
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_CTRL_GAS_1);
-  Wire.write(0x20);
-  Wire.endTransmission();
-
-  ESP_LOGI(SENSOR_TAG, "BME688 initialized; i2c=0x%02X", static_cast<unsigned>(_bmeI2cAddress));
+  bmeBus = {_bmeI2cAddress, 64, false, false};
+  bmeDevice = {};
+  bmeDevice.intf = BME68X_I2C_INTF;
+  bmeDevice.intf_ptr = &bmeBus;
+  bmeDevice.read = bmeRead;
+  bmeDevice.write = bmeWrite;
+  bmeDevice.delay_us = bmeDelay;
+  bmeDevice.amb_temp = 25;
+  if (bme68x_init(&bmeDevice) != BME68X_OK) return false;
+  bmeConfiguration = {};
+  bmeConfiguration.filter = BME68X_FILTER_OFF;
+  bmeConfiguration.odr = BME68X_ODR_NONE;
+  bmeConfiguration.os_hum = BME68X_OS_1X;
+  bmeConfiguration.os_pres = BME68X_OS_4X;
+  bmeConfiguration.os_temp = BME68X_OS_2X;
+  if (bme68x_set_conf(&bmeConfiguration, &bmeDevice) != BME68X_OK) return false;
+  bme68x_heatr_conf heater{};
+  heater.enable = BME68X_ENABLE;
+  heater.heatr_temp = 300;
+  heater.heatr_dur = 100;
+  if (bme68x_set_heatr_conf(BME68X_FORCED_MODE, &heater, &bmeDevice) != BME68X_OK) return false;
+  bmeWaitMs = (bme68x_get_meas_dur(BME68X_FORCED_MODE, &bmeConfiguration, &bmeDevice) + 999) / 1000 + heater.heatr_dur + 5;
+  bmeConversionPending = false;
   return true;
 }
 
-bool SensorHAL::readBME688(float &temp, float &hum, float &press, float &gasRes, bool &warming, bool &gasValid) {
-  if (!_bmeAvailable) return false;
-
-  // Read field registers starting at 0x1D
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_FIELD_0);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(_bmeI2cAddress, (uint8_t)17) < 17) return false;
-
-  uint8_t status = Wire.read();
-  (void)status;
-  Wire.read(); // reserved
-  uint32_t pressRaw = ((uint32_t)Wire.read() << 12) | ((uint32_t)Wire.read() << 4) | (Wire.read() >> 4);
-  uint32_t tempRaw = ((uint32_t)Wire.read() << 12) | ((uint32_t)Wire.read() << 4) | (Wire.read() >> 4);
-  uint16_t humRaw = ((uint16_t)Wire.read() << 8) | Wire.read();
-  Wire.read(); Wire.read(); Wire.read(); Wire.read(); Wire.read(); // reserved
-  uint8_t gasStatus = Wire.read();
-  uint8_t gasResLsb = Wire.read();
-  uint8_t gasResMsb = Wire.read();
-
-  // Calculate temperature in Celsius using calibration
-  float var1 = (((float)tempRaw / 16384.0f) - ((float)g_bmeCalib.par_t1 / 1024.0f)) * (float)g_bmeCalib.par_t2;
-  float var2 = ((((float)tempRaw / 131072.0f) - ((float)g_bmeCalib.par_t1 / 8192.0f)) *
-                (((float)tempRaw / 131072.0f) - ((float)g_bmeCalib.par_t1 / 8192.0f))) *
-               ((float)g_bmeCalib.par_t3 * 16.0f);
-  g_bmeCalib.t_fine = (int32_t)(var1 + var2);
-  temp = (var1 + var2) / 5120.0f;
-  if (temp < -40.0f || temp > 85.0f || isnan(temp)) temp = 25.0f;
-
-  // Calculate barometric pressure in Pascals
-  var1 = ((float)g_bmeCalib.t_fine / 2.0f) - 64000.0f;
-  var2 = var1 * var1 * ((float)g_bmeCalib.par_p6 / (131072.0f));
-  var2 = var2 + (var1 * (float)g_bmeCalib.par_p5 * 2.0f);
-  var2 = (var2 / 4.0f) + ((float)g_bmeCalib.par_p4 * 65536.0f);
-  var1 = (((float)g_bmeCalib.par_p3 * var1 * var1) / 16384.0f + ((float)g_bmeCalib.par_p2 * var1)) / 524288.0f;
-  var1 = (1.0f + var1 / 32768.0f) * (float)g_bmeCalib.par_p1;
-  if (var1 != 0.0f) {
-    float p = 1048576.0f - (float)pressRaw;
-    p = ((p - (var2 / 4096.0f)) * 6250.0f) / var1;
-    var1 = ((float)g_bmeCalib.par_p9 * p * p) / 2147483648.0f;
-    var2 = p * ((float)g_bmeCalib.par_p8) / 32768.0f;
-    press = p + (var1 + var2 + ((float)g_bmeCalib.par_p7)) / 16.0f;
-  } else {
-    press = 101325.0f;
+// 1 = conversion pending; 0 = valid environmental sample; -1 = failed sample.
+int8_t SensorHAL::readBME688(float& temp, float& hum, float& press, float& gasRes, bool& warming, bool& gasValid) {
+  if (!_bmeAvailable) return -1;
+  bmeBus.runtime = true;
+  bmeBus.operations = 8;
+  bmeBus.delayed = false;
+  if (!bmeConversionPending) {
+    if (bme68x_set_op_mode(BME68X_FORCED_MODE, &bmeDevice) != BME68X_OK || bmeBus.delayed) return -1;
+    bmeConversionAt = millis();
+    bmeConversionPending = true;
+    return 1;
   }
-  if (press < 30000.0f || press > 120000.0f || isnan(press)) press = 101325.0f;
-
-  // Humidity calculation (percentage)
-  hum = constrain(humRaw * 0.005f + 40.0f, 10.0f, 99.0f);
-
-  // Gas resistance reading
-  uint16_t gasRaw = ((uint16_t)gasResMsb << 2) | (gasResLsb >> 6);
-  gasValid = (gasStatus & 0x20) != 0;
-  bool heatStab = (gasStatus & 0x10) != 0;
-  warming = !heatStab || (millis() - _bmeWarmupStartMs < 30000); // 30s initial warmup
+  if (uint32_t(millis() - bmeConversionAt) < bmeWaitMs) return 1;
+  bmeConversionPending = false;
+  uint8_t status = 0;
+  if (bme68x_get_regs(BME68X_REG_FIELD0, &status, 1, &bmeDevice) != BME68X_OK || !(status & BME68X_NEW_DATA_MSK)) return -1;
+  bme68x_data data{};
+  uint8_t fields = 0;
+  if (bme68x_get_data(BME68X_FORCED_MODE, &data, &fields, &bmeDevice) != BME68X_OK || !fields || bmeBus.delayed) return -1;
+  temp = data.temperature;
+  hum = data.humidity;
+  press = data.pressure;
+  gasValid = (data.status & BME68X_GASM_VALID_MSK) && (data.status & BME68X_HEAT_STAB_MSK);
+  warming = !(data.status & BME68X_HEAT_STAB_MSK) || uint32_t(millis() - _bmeWarmupStartMs) < 30000;
   _bmeWarming = warming;
-
-  // Compute resistance in ohms
-  if (gasRaw > 0 && gasRaw < 1023) {
-    gasRes = 100000.0f * (1023.0f - (float)gasRaw) / (float)gasRaw;
-  } else {
-    gasRes = 50000.0f;
-  }
-
-  // Trigger next forced-mode conversion
-  Wire.beginTransmission(_bmeI2cAddress);
-  Wire.write(BME688_REG_CTRL_MEAS);
-  Wire.write((0x02 << 5) | (0x03 << 2) | 0x01);
-  Wire.endTransmission();
-
-  return true;
+  gasRes = gasValid && isfinite(data.gas_resistance) && data.gas_resistance > 0 ? data.gas_resistance : NAN;
+  return isfinite(temp) && temp >= -40 && temp <= 85 && isfinite(hum) && hum >= 0 && hum <= 100 &&
+         isfinite(press) && press >= 30000 && press <= 110000 ? 0 : -1;
 }
 
 bool SensorHAL::initMPU6050() {
@@ -437,7 +370,6 @@ bool SensorHAL::updateEmergencyInputs(uint32_t now) {
     _sosPressedEvent = true;
     _alarms.raise(Safety::Sos);
     refreshAlarmIndication();
-    ESP_LOGW(ALERT_TAG, "Physical SOS press confirmed");
   }
 
 #if defined(PIN_ACK_BUTTON) && (PIN_ACK_BUTTON >= 0)
@@ -454,7 +386,7 @@ uint8_t SensorHAL::checkAlarmAcknowledge(uint32_t now) {
   uint8_t cleared = _alarms.acknowledge(now, ackHeld);
   if (cleared != 0) {
     refreshAlarmIndication();
-    ESP_LOGI(ALERT_TAG, "Local acknowledgement hold confirmed; cleared_mask=0x%02X", static_cast<unsigned>(cleared));
+    if (cleared & Safety::Fall) _fallDetector.reset();
   }
   return cleared;
 #else
@@ -507,13 +439,13 @@ void SensorHAL::resetFallFlag() {
 
 float SensorHAL::readGasSensor(bool &healthy) {
 #if defined(PIN_GAS_ANALOG) && (PIN_GAS_ANALOG >= 0)
-  if (!_mqAvailable) { healthy = false; return 0.0f; }
+  if (!_mqAvailable) { healthy = false; return NAN; }
   uint32_t adcSum = 0;
   for (int i = 0; i < 8; i++) { adcSum += analogRead(PIN_GAS_ANALOG); delayMicroseconds(250); }
   float adcAvg = (float)adcSum / 8.0f;
-  if (adcAvg < 20.0f || adcAvg > 4080.0f) { healthy = false; return 0.0f; }
+  if (adcAvg < 20.0f || adcAvg > 4080.0f) { healthy = false; return NAN; }
   float vOut = (adcAvg / 4095.0f) * MQ7_VREF;
-  if (vOut <= 0.05f) { healthy = false; return 0.0f; }
+  if (vOut <= 0.05f) { healthy = false; return NAN; }
   float rs = ((MQ7_VREF - vOut) / vOut) * MQ7_RL_VALUE;
   float ratio = rs / _mqRo;
   if (ratio <= 0.01f) ratio = 0.01f;
@@ -522,23 +454,23 @@ float SensorHAL::readGasSensor(bool &healthy) {
   return constrain(ppm, 0.0f, 1000.0f);
 #else
   healthy = false;
-  return 0.0f;
+  return NAN;
 #endif
 }
 
 float SensorHAL::readBatteryDivider(bool &healthy) {
 #if defined(PIN_BATTERY_ADC) && (PIN_BATTERY_ADC >= 0)
-  if (!_batteryAvailable) { healthy = false; return BATTERY_VOLTAGE_NOMINAL; }
+  if (!_batteryAvailable) { healthy = false; return NAN; }
   uint32_t adcSum = 0;
   for (int i = 0; i < 8; i++) { adcSum += analogRead(PIN_BATTERY_ADC); delayMicroseconds(250); }
   float adcAvg = (float)adcSum / 8.0f;
   float vPin = (adcAvg / 4095.0f) * 3.3f * BATTERY_ADC_CALIBRATION;
   float vBatt = vPin * BATTERY_DIVIDER_RATIO;
   healthy = (vBatt >= 2.5f && vBatt <= 4.5f);
-  return healthy ? vBatt : BATTERY_VOLTAGE_NOMINAL;
+  return healthy ? vBatt : NAN;
 #else
   healthy = false;
-  return BATTERY_VOLTAGE_NOMINAL;
+  return NAN;
 #endif
 }
 
@@ -556,6 +488,7 @@ void SensorHAL::calibrateMqZero(float customRo) {
 #endif
 }
 
+#if ALLOW_SIMULATION
 SensorReadings SensorHAL::generateFallbackReadings() {
   SensorReadings r;
   r.co_ppm = 0.0f;
@@ -588,76 +521,49 @@ SensorReadings SensorHAL::generateFallbackReadings() {
   strncpy(r.status_message, "Operating in Resilient Simulation Fallback Mode", sizeof(r.status_message) - 1);
   return r;
 }
+#endif
 
-SensorReadings SensorHAL::read() {
-  if (SIMULATE_SENSORS) {
-    return generateFallbackReadings();
-  }
-
-  if (!_mpuAvailable && !_bmeAvailable && !_mqAvailable && !_batteryAvailable && SENSOR_AUTO_DETECT) {
-    return generateFallbackReadings();
-  }
-
-  SensorReadings r;
-  r.is_simulated = false;
-  r.panic_pressed = false; // Never consumed by telemetry polling
-  r.ack_pressed = false;
-
-  // 1. Environmental Sensor (BME688)
-  if (_bmeAvailable) {
+bool SensorHAL::readEnvironmentStep(uint8_t phase, SensorReadings& r) {
+#if ALLOW_SIMULATION && SIMULATE_SENSORS
+  r = generateFallbackReadings();
+  return true;
+#endif
+  // No forced-conversion wait here: read the previous conversion and trigger
+  // the next one. Each slow peripheral gets a separate 20 ms scheduling slot.
+  if (phase == 0 && EXPECT_BME_SENSOR) {
     bool warming = false, gasValid = false;
-    bool bmeOk = readBME688(r.temp_c, r.humidity_pct, r.pressure_pa, r.gas_resistance_ohm, warming, gasValid);
+    const int8_t result = readBME688(r.temp_c, r.humidity_pct, r.pressure_pa, r.gas_resistance_ohm, warming, gasValid);
+    if (result == 1) return false;
+    const bool bmeOk = result == 0;
+    _environmentHealth.sample(bmeOk);
+    if (!bmeOk) r.temp_c = r.humidity_pct = r.pressure_pa = r.gas_resistance_ohm = NAN;
     r.bme_healthy = bmeOk;
     r.bme_warming = warming;
     r.bme_gas_valid = gasValid;
     r.bme_heater_stable = !warming;
-    r.co_ppm = 0.0f; // BME688 NEVER populates CO
-  } else if (_mqAvailable) {
+    r.co_ppm = NAN; // BME688 does not measure CO concentration.
+    r.mq_healthy = false;
+  } else if (phase == 1 && !EXPECT_BME_SENSOR) {
     // Legacy MQ-7
     bool mqOk = false;
     r.co_ppm = readGasSensor(mqOk);
+    _environmentHealth.sample(mqOk);
     r.mq_healthy = mqOk;
     r.bme_healthy = false;
-    r.temp_c = 25.0f;
-    r.humidity_pct = 75.0f;
-    r.pressure_pa = 101325.0f;
-    r.gas_resistance_ohm = 0.0f;
-  } else {
-    r.co_ppm = 0.0f;
-    r.temp_c = 25.0f;
-    r.humidity_pct = 75.0f;
-    r.pressure_pa = 101325.0f;
-    r.gas_resistance_ohm = 0.0f;
+    r.temp_c = r.humidity_pct = r.pressure_pa = r.gas_resistance_ohm = NAN;
+  } else if (phase == 0 && !EXPECT_BME_SENSOR) {
+    r.temp_c = r.humidity_pct = r.pressure_pa = r.gas_resistance_ohm = NAN;
     r.bme_healthy = false;
+    r.co_ppm = NAN;
     r.mq_healthy = false;
   }
 
-  // 2. Motion IMU (MPU6050) & Fall Detection
-  float ax = 0, ay = 0, az = 1.0f, mpuTemp = 25.0f;
-  bool mpuOk = readMPU6050(ax, ay, az, mpuTemp);
-  r.mpu_healthy = mpuOk;
-  r.accel_x = ax;
-  r.accel_y = ay;
-  r.accel_z = az;
-  r.accel_magnitude = sqrtf(ax * ax + ay * ay + az * az);
-  r.imu_temp_c = mpuOk ? mpuTemp : 25.0f; // Separate from environmental temperature
+  if (phase != 2) return true;
 
-  // Run fall detection state machine
-  uint32_t now = millis();
-  if (mpuOk) {
-    bool fallConfirmed = _fallDetector.update(now, r.accel_magnitude, true);
-    if (fallConfirmed) {
-      _alarms.raise(Safety::Fall);
-      refreshAlarmIndication();
-      ESP_LOGW(ALERT_TAG, "Man-down condition confirmed");
-    }
-  }
-  r.fall_detected = (_alarms.active() & Safety::Fall) != 0;
-
-  // 3. Battery Measurement
+  // Battery access has a separate bounded slot from the environmental device.
   r.battery_gauge_type = _batteryGaugeType;
   if (_batteryGaugeType == 1 || _batteryGaugeType == 2) {
-    float v = 0.0f, pct = 0.0f;
+    float v = NAN, pct = NAN;
     bool battOk = readBatteryGauge(v, pct);
     r.battery_v = v;
     r.battery_pct = pct;
@@ -673,15 +579,40 @@ SensorReadings SensorHAL::read() {
     r.battery_v = NAN;
     r.battery_pct = NAN;
   }
+  if (!r.battery_healthy) r.battery_v = r.battery_pct = NAN;
+  _batteryHealth.sample(r.battery_healthy);
+  return true;
+}
+
+void SensorHAL::sampleMotion(uint32_t now, SensorReadings& r, bool timingValid) {
+  float ax = NAN, ay = NAN, az = NAN, mpuTemp = NAN;
+  bool mpuOk = readMPU6050(ax, ay, az, mpuTemp);
+  _motionHealth.sample(mpuOk && timingValid);
+  r.mpu_healthy = mpuOk;
+  r.accel_x = ax;
+  r.accel_y = ay;
+  r.accel_z = az;
+  r.accel_magnitude = sqrtf(ax * ax + ay * ay + az * az);
+  r.imu_temp_c = mpuOk ? mpuTemp : NAN;
+
+  // Run fall detection state machine
+  {
+    bool fallConfirmed = _fallDetector.update(now, r.accel_magnitude, mpuOk && timingValid);
+    if (fallConfirmed) {
+      _alarms.raise(Safety::Fall);
+      refreshAlarmIndication();
+    }
+  }
+  r.fall_detected = (_alarms.active() & Safety::Fall) != 0;
 
   // Active alarms & severity
+  _alarms.setSensorFault(sensorFaultMask() != 0);
   r.active_alarms = _alarms.active();
   r.alarm_severity = _alarms.severity();
 
   // Overall system health
-  r.sensor_ok = (_bmeAvailable ? r.bme_healthy : r.mq_healthy) &&
-                (r.mpu_healthy || !_mpuAvailable) &&
-                (r.battery_healthy || !_batteryAvailable);
+  r.sensor_ok = (EXPECT_BME_SENSOR ? r.bme_healthy : r.mq_healthy) &&
+                (r.mpu_healthy || !_motionHealth.expected()) && r.battery_healthy && sensorFaultMask() == 0;
 
   if (_bmeAvailable && r.bme_healthy) {
     strncpy(r.status_message, r.bme_warming ? "BME688 active (gas sensor conditioning)" : "BME688 & IMU nominal", sizeof(r.status_message) - 1);
@@ -689,7 +620,6 @@ SensorReadings SensorHAL::read() {
     strncpy(r.status_message, "Sensors operating in degraded/fallback mode", sizeof(r.status_message) - 1);
   }
 
-  return r;
 }
 
 void SensorHAL::printDiagnostics() {
