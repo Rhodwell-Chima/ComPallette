@@ -1,0 +1,28 @@
+{
+  "task": "D4",
+  "software_status": "PASS",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved prior changes and sequential D4 work; uncommitted",
+  "problem_addressed": "MQTT receipts matched a mutable queue head, signed device receipts were not forwarded, and transport submission could be mistaken for persistence.",
+  "behavior_implemented": [
+    "One owned immutable inflight frame/token/retained-identity snapshot; priority arrival and routine coalescing cannot retarget its receipt",
+    "Five-second retry uses the same bytes; a successful matching receipt immediately permits the next event rather than imposing a five-second throughput ceiling",
+    "MQTT and HTTPS forward the nested signed persistence receipt without re-signing its body, separately from signed control traffic",
+    "Only a matching authorized application receipt completes delivery; broker/mesh/WebSocket submission cannot erase retained priority data",
+    "Exact cleanup after confirmed persistence preserves/degrades/defers records on I/O failure; unrelated valid events can progress and retained records obtain duplicate proofs later",
+    "Coalesced routine replacements survive older receipts; command-result receipts require explicit ok status and nonempty exact command/state identity",
+    "MQTT callbacks continue to enqueue bounded messages; mutations and downlink callbacks remain on the application task; TLS and ACL configuration preserved"
+  ],
+  "interfaces_changed": ["InflightDelivery production template and shared command-result receipt matcher", "MqttUplink owned inflight state", "OfflineBuffer.completePersisted and PriorityStore.defer", "HTTPS exact completion and signed-proof forwarding"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "exit_status": 0, "environment": "Isolated gcc/g++14.2 container with read-only source and bounded fixture ports", "result": "17 suites, including nine actual inflight-policy groups and27 retention groups; priority arrival, malformed/old/duplicate/late receipts, zero tick/rollover, enqueue failure, exact tokens, deferred cleanup/corruption and command-result success guards pass"},
+    {"status": "PASS", "type": "focused native sanitizers", "environment": "Firmware agent; ASAN+UBSAN", "result": "Nine inflight groups pass; these execute the production template, not the ESP32 MQTT driver"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task d4", "exit_status": 0, "environment": "Installed Arduino CLI1.1.1, ESP32core3.3.12/IDF5.5.5 and original documented profiles/partitions", "result": "All three integrated builds PASS, source_stable=true; checkpoint firmware hashes match. Feather mount/capacity acceptance remains blocked despite compilation."},
+    {"status": "PASS", "type": "receipt-size source/function fixture review", "result": "Supported maximum provisioning-zone length23; actual signing/receipt function fixtures produced combined priority/control receipts up to1905 bytes under2048. No unsupported64-character zone assumed. This is not an exhaustive control-frame proof."},
+    {"status": "NOT RUN", "type": "physical delivery", "result": "Actual wearable/gateway flash, radio and signed receipt return/clearing require representative hardware; driver integration is compiled/source-reviewed, portable ownership/storage logic is executed natively"}
+  ],
+  "evidence_artifacts": ["tests/native/test_inflight_delivery.cpp", "tests/native/test_priority_store.cpp", "build/pilot-d4-esp32.json", "build/pilot-d4-s3.json", "build/pilot-d4-feather.json", "docs/pilot-goal-d-bench-checks.md"],
+  "known_limits": ["One valid receipt can forward one origin proof; irrelevant/duplicate receipts cannot trigger repeated completion for a different inflight event", "Receipt forwarding may be lost; originating retention/replay obtains another duplicate persistence proof", "Cleanup failure does not mean database rollback or permission to erase a corrupt record", "Development WebSocket submission cannot authorize deletion and is outside the production pilot path", "D1 Feather filesystem/physical capacity release gates remain open"],
+  "rollback_or_compatibility_notes": "Wire and persistence-receipt contracts unchanged. Existing TLS, gateway topics/ACLs and Django production path retained. No deployment, flashing, key rotation, operational queue removal or database reset performed.",
+  "next_eligible_task": "D5",
+  "release_ready": false
+}

@@ -1,0 +1,30 @@
+{
+  "task": "B4",
+  "source_revision_and_working_tree": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user frontend work and sequential pilot increments",
+  "problem_addressed": "SOS/man-down latches did not restore from persistent state; gas transitions lacked reset thresholds; local acknowledgements lacked alarm references",
+  "behavior_implemented": [
+    "Versioned checksummed NVS latch record stores SOS/man-down mask and reserved event sequences; startup restores indication and detector latch",
+    "NVS writes occur only in the application task; failed writes retain prior committed state and expose local/logged degradation",
+    "Gas warning and critical state use separate persisted reset thresholds; missing data does not clear a hazard",
+    "Acknowledgement retains generation protection and emits cleared_event_sequences without resolving operator incidents",
+    "Existing burst retries serialize once and reuse the same sequence and packet"
+  ],
+  "interfaces_changed": ["LocalAlarmStore NVS boundary", "Explicit gas reset thresholds in configuration", "LOCAL_ACK cleared_event_sequences", "SensorRuntime persistence-degraded status"],
+  "checks": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "environment": "isolated gcc/g++ 14.2 container", "exit_code": 0, "result": "Eight production-module suites including real LocalAlarmStore.cpp with NVS fixture port"},
+    {"status": "PASS", "command": "python manage.py test mining_api.test_sensor_validity --noinput", "environment": "disposable PostgreSQL 16", "exit_code": 0, "result": "Seven tests"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "environment": "disposable PostgreSQL 16; read-only current source mount", "exit_code": 0, "result": "98 tests"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task b4", "exit_code": 0, "result": "All three profiles compile; source_stable=true in every manifest", "artifacts": ["build/pilot-b4-esp32.json", "build/pilot-b4-s3.json", "build/pilot-b4-feather.json"]},
+    {"status": "NOT RUN", "type": "physical", "result": "Power-interruption, physical acknowledgement and latch-restoration acceptance require lab hardware"}
+  ],
+  "evidence_artifacts": ["tests/native/test_local_alarm_store.cpp", "tests/native/test_safety_logic.cpp", "tests/native/test_sensor_hal_native.cpp", "backend/django/mining_api/test_sensor_validity.py", "docs/pilot-hardening.md"],
+  "known_limits": [
+    "NVS fixture tests do not prove ESP32 flash power-loss behavior",
+    "Detection-to-application-persistence interval is not durably accepted",
+    "This is a latch-state record, not a priority payload queue; signed exact-byte retention and database-receipt replay remain C/D work",
+    "Missing/corrupt local state is preserved and reported as degraded, not automatically erased"
+  ],
+  "rollback_or_compatibility": "Configuration loads older thresholds with explicit derived resets; new LOCAL_ACK field is additive. Restore the coherent firmware set; do not erase cpalarms or sequence NVS during rollback.",
+  "next_eligible_task": "B5",
+  "release_ready": false
+}

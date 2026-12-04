@@ -1,0 +1,21 @@
+{
+  "task": "B2",
+  "source_revision": "9c7f93eaca3c869927417b80a13f4b5613d03a9f",
+  "working_tree": "B1 plus B2 HAL/vendor/native-test changes; existing user frontend changes preserved",
+  "problem_addressed": "Approximate custom BME688 compensation and blocking acquisition",
+  "behavior_implemented": "Pinned unmodified Bosch C driver behind the HAL, bounded I2C callbacks and phased forced measurement; separate compensated channels, gas validity and heater state; no nominal substitutions",
+  "interfaces_changed": ["SensorHAL::readEnvironmentStep returns false while conversion is pending"],
+  "upstream": {"repository": "https://github.com/boschsensortec/BME68x_SensorAPI", "revision": "80ea120a8b8ac987d7d79eb68a9ed796736be845", "version": "4.4.8", "license": "BSD-3-Clause"},
+  "tests": [
+    {"status": "PASS", "type": "native production C/C++ with fixtures", "command": "python tools/run_native_tests.py", "environment": "compallete-platform-test:latest, gcc/g++ 14.2", "result": "Seven suites, including compensated register vectors, I/O failure and actual HAL/runtime"},
+    {"status": "PASS", "type": "compile only", "command": "./tools/verify_firmware.ps1 -Profile esp32 -Task b2", "artifact": "build/pilot-b2-esp32.json"},
+    {"status": "PASS", "type": "compile only", "command": "./tools/verify_firmware.ps1 -Profile s3 -Task b2", "artifact": "build/pilot-b2-s3.json"},
+    {"status": "PASS", "type": "compile only", "command": "./tools/verify_firmware.ps1 -Profile feather -Task b2", "artifact": "build/pilot-b2-feather.json"},
+    {"status": "NOT RUN", "type": "physical", "result": "Reference-instrument comparison, sensor disconnection and timing require representative lab hardware"}
+  ],
+  "evidence_artifacts": ["ComPallete/src/vendor/bme68x/UPSTREAM.md", "tests/native/test_bme68x_vendor.cpp", "build/pilot-b2-esp32.log", "build/pilot-b2-s3.log", "build/pilot-b2-feather.log"],
+  "known_limits": ["Register fixtures do not prove sensor calibration or enclosure response", "Compiler warnings remain; successful builds are not physical verification"],
+  "rollback_or_compatibility": "HAL remains the application boundary; restore a coherent prior firmware source/build if rollback is needed. No device was flashed.",
+  "next_eligible_task": "B3",
+  "release_ready": false
+}

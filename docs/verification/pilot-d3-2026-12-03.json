@@ -1,0 +1,33 @@
+{
+  "task": "D3",
+  "software_status": "PASS",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved prior changes and sequential D3 work; started1December and resumed3December2026; uncommitted",
+  "problem_addressed": "Originating wearables broadcast safety events without a durable payload copy and had no receipt-authorized deletion/retry path.",
+  "behavior_implemented": [
+    "Commissioned non-gateway devices initialize a12-event originating priority queue; gateway-originated events use the gateway's120-event queue",
+    "Alerts/local acknowledgements commit exact signed bytes before initial submission; no mesh result or gateway acceptance removes a copy",
+    "Bounded twelve-key production replay scheduler: immediate first eligible attempt,1/2/4/8/16/30-second exponential intervals with plus/minus10percent jitter, at least250ms between submissions, round-robin origin selection",
+    "Retries and ordinary restart preserve sequence, boot provenance, capture fields, digest and serialized bytes; scheduling state alone resets",
+    "Signed persistence receipts are recognized before command routing; origin verifies purpose, own installation/hardware/node/type/sequence/digest MAC before filesystem access and exact conditional deletion",
+    "Local latch, sequence, startup-storage and delivery faults are combined; successful latch writes cannot clear delivery faults. CLI/heartbeat share truthful delivery diagnostics",
+    "Parser documents are released before authenticated filesystem validation; volatile routine metadata is allocated only when needed"
+  ],
+  "interfaces_changed": ["PriorityReplay portable production scheduler", "PriorityStore.identityAt and OfflineBuffer priority lookup/refresh/acceptPersistenceReceipt", "Origin buffer and receipt routing in ComPallete.ino", "Existing queue diagnostics now cover originating devices"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "exit_status": 0, "environment": "Isolated gcc/g++14.2, read-only source, network disabled, fixture storage/HAL/RTOS and OpenSSL crypto port", "result": "16 native suites. Replay7/7 groups include virtual30-minute twelve-event outage, restart, bounds, jitter/global pacing and rollover; routine11/11, retention26/26 and real-SHA retention5/5 remain passing"},
+    {"status": "PASS", "command": "g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer tests/native/test_routine_store.cpp ComPallete/RoutineStore.cpp -o /tmp/routine-asan; /tmp/routine-asan", "exit_status": 0, "environment": "Isolated native container", "result": "All11 routine groups pass with address/undefined sanitizers after iterator correction"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile esp32 -Task d3-final", "exit_status": 0, "environment": "Installed Arduino CLI1.1.1, ESP32core3.3.12/IDF5.5.5, ArduinoJson7.4.3, original huge_app profile", "result": "Production integration compiles, source_stable=true and checkpoint firmware hashes match"},
+    {"status": "PASS", "type": "focused source/security review", "result": "MAC/purpose/full identity checked before storage lookup; only exact conditional deletion follows verified persistence. No material D3 findings remain. An initial stack-pool concern was withdrawn after inspecting installed ArduinoJson7 heap allocation; no hardware stack claim made."},
+    {"status": "NOT RUN", "type": "full origin receipt entrypoint execution on ESP32", "result": "Portable cryptography/identity/storage/retry components executed; DeviceTrust/Arduino callback integration compiled and source-reviewed, not physically executed"},
+    {"status": "NOT RUN", "type": "physical outage/reboot/radio/flash", "result": "Virtual time and fixture storage do not establish actual30-minute radio delivery, power-loss retention or flash timing"}
+  ],
+  "superseded_failed_checks": [
+    {"status": "FAIL", "result": "First resumed native run exposed an iterator invalidation in newly lazy RoutineStore allocation; moved replacement decision before reserve, then native/sanitizer checks passed"},
+    {"status": "NOT RUN", "result": "Initial d3 compile stopped before completion for that source correction; replaced by stable d3-final"}
+  ],
+  "evidence_artifacts": ["tests/native/test_priority_replay.cpp", "tests/native/test_priority_store.cpp", "tests/native/test_priority_store_crypto.cpp", "tests/native/test_receipt_validation.cpp", "build/pilot-d3-final-esp32.json", "docs/pilot-goal-d-bench-checks.md"],
+  "known_limits": ["D4 gateway forwarding/inflight work is still required for complete receipt return", "D1 physical capacity and Feather ffat/spiffs mismatch remain blocked", "Storage/serialization/sequence admission failure preserves local indication and reports degradation; it is never durable acceptance", "No deployment, flashing, credential change or operational queue access performed"],
+  "rollback_or_compatibility_notes": "Existing v3 event and signed receipt contracts retained. Re-enrollment/installation/identity changes still require protected queue drain/export and authorized maintenance. Do not re-sign old buffered events or erase them to change identity.",
+  "next_eligible_task": "D4",
+  "release_ready": false
+}

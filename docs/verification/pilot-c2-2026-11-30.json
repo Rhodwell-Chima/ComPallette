@@ -1,0 +1,34 @@
+{
+  "task": "C2",
+  "source_revision_and_working_tree": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus sequential A/B/C1 increments and preserved user frontend changes",
+  "problem_addressed": "Operational telemetry/alerts were not authenticated per originating device; transport adapters assumed unsigned root fields",
+  "behavior_implemented": [
+    "Firmware emits signed v3 telemetry, heartbeat, alert and local-ack frames using exact UTF-8 body bytes and per-device HMAC-SHA256",
+    "One backend normalizer verifies MAC, installation, sender/hardware/role/site binding and bounded capture metadata before operational persistence",
+    "HTTP and MQTT reject frames over 2048 raw bytes before JSON decoding; duplicate JSON members and non-finite constants are rejected",
+    "Production legacy operational decoding is disabled by default; old test classes explicitly select their legacy fixtures",
+    "Gateway routing/receipt matching and stored queue ownership inspect the nested body without rewriting signed bytes; control/discovery semantics remain separate",
+    "Generic HTTP event recovery endpoint covers local acknowledgements as well as the other operational types; typed endpoints retain verified type checks"
+  ],
+  "interfaces_changed": ["Outer v3 ver/hardware_id/signed_body/mac", "Signed capture/boot/identity metadata", "POST /api/v1/events", "COMPALLETTE_ALLOW_LEGACY_EVENTS and ALLOW_LEGACY_WIRE explicit fixture selections", "IngestedEvent.payload retains the original signed frame"],
+  "checks": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "environment": "isolated gcc/g++14.2 with native OpenSSL cryptographic port", "exit_code": 0, "result": "10 suites; actual WireAuthentication.cpp reads the same UTF-8 fixture consumed by Django, including numeric and escaped-string cases"},
+    {"status": "PASS", "command": "python manage.py test mining_api.test_wire_v3 --noinput", "environment": "disposable PostgreSQL16", "exit_code": 0, "result": "12 signed operational tests before adding the raw-whitespace byte-limit case"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "environment": "disposable PostgreSQL16, read-only source mount", "exit_code": 0, "result": "114 tests, including 13 signed-v3 cases and unchanged rollback/authorization assertions"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task c2", "exit_code": 0, "result": "Three builds, source_stable=true; final source hashes match every manifest", "artifacts": ["build/pilot-c2-esp32.json", "build/pilot-c2-s3.json", "build/pilot-c2-feather.json"]},
+    {"status": "NOT RUN", "type": "live broker integration", "result": "HTTP test client and real worker persistence function exercised; current full TLS-broker workload is a later isolated integration gate"},
+    {"status": "NOT RUN", "type": "physical", "result": "Native crypto port is OpenSSL; ESP32 mbedTLS was compiled but not executed on hardware. Real mesh/framing/signing requires authorized bench devices."}
+  ],
+  "failed_checks": [
+    {"status": "FAIL", "result": "Initial host HAL/runtime compilation needed a JsonDocument forward declaration in its JSON-free test port; corrected"},
+    {"status": "FAIL", "result": "Initial fixture transfer through Windows console replaced a Unicode byte sequence; fixture now uses an escaped Unicode representation and native tests read its exact bytes directly"},
+    {"status": "FAIL", "result": "Initial regression run found text instead of real MQTT bytes in rollback fixture and changed malformed-legacy HTTP error ordering; corrected without removing assertions"},
+    {"status": "NOT RUN", "result": "One isolated Django test launch hit automatic permission-review timeout; retried once successfully"}
+  ],
+  "evidence_artifacts": ["tests/fixtures/operational-v3.json", "tests/native/test_wire_authentication.cpp", "backend/django/mining_api/test_wire_v3.py", "docs/pilot-security-contract.md"],
+  "known_limits": ["Digest conflicts and signed persistence receipts remain C3", "Freshness-safe projections remain C4", "Durable priority delivery remains D", "Gateway routing inspection is explicitly not peer authentication", "Unsafe enrollment defaults remain E1 work; no deployment is approved"],
+  "rollback_or_compatibility": "Coordinated fresh-pilot firmware/backend transition required. Export/protect old unsigned queues under authorized maintenance; do not enable production legacy ingestion or silently rewrite old frames.",
+  "focused_review": "Parallel read-only review found no material C2-specific correctness/security blockers; no additional services/devices were operated.",
+  "next_eligible_task": "C3",
+  "release_ready": false
+}

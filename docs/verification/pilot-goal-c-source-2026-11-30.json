@@ -1,0 +1,2675 @@
+{
+  "checkpoint": "Goal C software; physical NOT RUN",
+  "generated_utc": "2026-11-30T19:25:32.0300244Z",
+  "source_revision": "9c7f93eaca3c869927417b80a13f4b5613d03a9f",
+  "working_tree": "Uncommitted pilot work plus preserved pre-existing changes",
+  "dirty_status": [
+    " M ComPallete/CaptivePortalManager.cpp",
+    " M ComPallete/ComPallete.ino",
+    " M ComPallete/CommandHandler.h",
+    " M ComPallete/Config.h",
+    " M ComPallete/DeviceTrust.cpp",
+    " M ComPallete/DeviceTrust.h",
+    " M ComPallete/GatewayManager.cpp",
+    " M ComPallete/MqttUplink.cpp",
+    " M ComPallete/MqttUplink.h",
+    " M ComPallete/NodeConfigManager.cpp",
+    " M ComPallete/NodeConfigManager.h",
+    " M ComPallete/OfflineBuffer.cpp",
+    " M ComPallete/Protocol.cpp",
+    " M ComPallete/Protocol.h",
+    " M ComPallete/SafetyLogic.h",
+    " M ComPallete/SensorHAL.cpp",
+    " M ComPallete/SensorHAL.h",
+    " M README.md",
+    " M backend/django/compallette/settings.py",
+    " M backend/django/mining_api/assets.py",
+    " M backend/django/mining_api/commands.py",
+    " M backend/django/mining_api/domain_models.py",
+    " M backend/django/mining_api/ingestion.py",
+    " M backend/django/mining_api/management/commands/run_mqtt.py",
+    " M backend/django/mining_api/models.py",
+    " M backend/django/mining_api/operations.py",
+    " M backend/django/mining_api/personnel.py",
+    " M backend/django/mining_api/platform_views.py",
+    " M backend/django/mining_api/serializers.py",
+    " M backend/django/mining_api/test_assets.py",
+    " M backend/django/mining_api/test_contract_integration.py",
+    " M backend/django/mining_api/test_personnel_migration.py",
+    " M backend/django/mining_api/test_platform.py",
+    " M backend/django/mining_api/test_v2_tracking.py",
+    " M backend/django/mining_api/tests.py",
+    " M backend/django/mining_api/urls.py",
+    " M backend/django/mining_api/views.py",
+    " M backend/django/mining_api/wire_validation.py",
+    " M docs/api-integration-repair.md",
+    " M frontend/react/src/App.tsx",
+    " M frontend/react/src/components/CommissioningModal.tsx",
+    " M frontend/react/src/components/MinerDetailsDrawer.tsx",
+    " M frontend/react/src/components/PersonnelMatrix.tsx",
+    " M frontend/react/src/components/SpatialZones.tsx",
+    " M frontend/react/src/components/TelemetryChart.tsx",
+    " M frontend/react/src/index.css",
+    " M frontend/react/src/pages/AlertsPage.tsx",
+    " M frontend/react/src/pages/EntityDetailPage.tsx",
+    " M frontend/react/src/pages/GatewaysPage.tsx",
+    " M frontend/react/src/pages/MonitoringPages.tsx",
+    " M frontend/react/src/pages/TwinPage.tsx",
+    " M frontend/react/src/pages/assets/AssetDetailsPage.tsx",
+    " M frontend/react/src/pages/assets/workflow.tsx",
+    " M frontend/react/src/pages/dashboard/DashboardPanels.tsx",
+    " M frontend/react/src/pages/dashboard/dashboardModel.ts",
+    " M frontend/react/src/pages/personnel/PersonDetailsPage.tsx",
+    " M frontend/react/src/pages/personnel/workflow.tsx",
+    " M frontend/react/src/pages/twin/model.ts",
+    " M frontend/react/src/platform/navigation/config.ts",
+    " M frontend/react/src/platform/ui.tsx",
+    " M frontend/react/src/services/api.ts",
+    " M frontend/react/src/types.ts",
+    " M frontend/react/tests/api-contract.test.ts",
+    " M frontend/react/tests/browser-fixture.tsx",
+    " M frontend/react/tests/commissioning-modal.test.tsx",
+    " M frontend/react/tests/dashboard-model.test.ts",
+    " M frontend/react/tests/gateway-workflows.test.tsx",
+    " M frontend/react/tests/navigation/navigation.spec.ts",
+    " M frontend/react/tests/remediation.test.tsx",
+    " M tests/native/Arduino.h",
+    " M tests/native/test_safety_logic.cpp",
+    "?? ComPallete/.theia/launch.json",
+    "?? ComPallete/CaptureMetadata.h",
+    "?? ComPallete/LocalAlarmStore.cpp",
+    "?? ComPallete/LocalAlarmStore.h",
+    "?? ComPallete/ReceiptValidation.h",
+    "?? ComPallete/SamplingSchedule.h",
+    "?? ComPallete/SensorRuntime.cpp",
+    "?? ComPallete/SensorRuntime.h",
+    "?? ComPallete/SensorWatchdog.cpp",
+    "?? ComPallete/SensorWatchdog.h",
+    "?? ComPallete/WireAuthentication.cpp",
+    "?? ComPallete/WireAuthentication.h",
+    "?? ComPallete/src/vendor/bme68x/LICENSE",
+    "?? ComPallete/src/vendor/bme68x/UPSTREAM.md",
+    "?? ComPallete/src/vendor/bme68x/bme68x.c",
+    "?? ComPallete/src/vendor/bme68x/bme68x.h",
+    "?? ComPallete/src/vendor/bme68x/bme68x_defs.h",
+    "?? backend/django/mining_api/migrations/0008_measurement_validity.py",
+    "?? backend/django/mining_api/migrations/0009_node_diagnostics.py",
+    "?? backend/django/mining_api/migrations/0010_event_body_digest.py",
+    "?? backend/django/mining_api/migrations/0011_observation_capture.py",
+    "?? backend/django/mining_api/operational_receipts.py",
+    "?? backend/django/mining_api/operational_wire.py",
+    "?? backend/django/mining_api/test_capture_time.py",
+    "?? backend/django/mining_api/test_event_receipts.py",
+    "?? backend/django/mining_api/test_sensor_validity.py",
+    "?? backend/django/mining_api/test_wire_v3.py",
+    "?? backend/django/mining_api/time_policy.py",
+    "?? docs/pilot-goal-c-bench-checks.md",
+    "?? docs/pilot-hardening.md",
+    "?? docs/pilot-security-contract.md",
+    "?? docs/verification/pilot-b1-2026-11-30.json",
+    "?? docs/verification/pilot-b2-2026-11-30.json",
+    "?? docs/verification/pilot-b3-2026-11-30.json",
+    "?? docs/verification/pilot-b4-2026-11-30.json",
+    "?? docs/verification/pilot-b5-2026-11-30.json",
+    "?? docs/verification/pilot-baseline-2026-11-30.json",
+    "?? docs/verification/pilot-c1-2026-11-30.json",
+    "?? docs/verification/pilot-c2-2026-11-30.json",
+    "?? docs/verification/pilot-c3-2026-11-30.json",
+    "?? docs/verification/pilot-c4-2026-11-30.json",
+    "?? frontend/react/src/pages/environment/EnvironmentalPage.tsx",
+    "?? frontend/react/src/pages/environment/environment.css",
+    "?? frontend/react/src/pages/infrastructure/DeviceEvidence.tsx",
+    "?? frontend/react/src/pages/infrastructure/RegistryPages.tsx",
+    "?? frontend/react/src/pages/infrastructure/infrastructure.css",
+    "?? frontend/react/src/pages/infrastructure/registry.ts",
+    "?? frontend/react/src/utils/measurement.ts",
+    "?? frontend/react/src/utils/observation.tsx",
+    "?? frontend/react/tests/environment/VERIFICATION.md",
+    "?? frontend/react/tests/environment/environment.spec.ts",
+    "?? frontend/react/tests/infrastructure/VERIFICATION.md",
+    "?? frontend/react/tests/infrastructure/fixture.ts",
+    "?? frontend/react/tests/infrastructure/infrastructure.spec.ts",
+    "?? frontend/react/tests/observation-evidence.test.tsx",
+    "?? frontend/react/tests/sensor-validity.test.tsx",
+    "?? tests/fixtures/operational-v3.json",
+    "?? tests/native/runtime_stubs/Arduino.h",
+    "?? tests/native/runtime_stubs/ArduinoJson.h",
+    "?? tests/native/runtime_stubs/Preferences.h",
+    "?? tests/native/runtime_stubs/Wire.h",
+    "?? tests/native/runtime_stubs/esp_task_wdt.h",
+    "?? tests/native/runtime_stubs/freertos/FreeRTOS.h",
+    "?? tests/native/runtime_stubs/freertos/queue.h",
+    "?? tests/native/runtime_stubs/freertos/semphr.h",
+    "?? tests/native/runtime_stubs/freertos/task.h",
+    "?? tests/native/runtime_stubs/mbedtls/md.h",
+    "?? tests/native/runtime_stubs/sdkconfig.h",
+    "?? tests/native/test_bme68x_vendor.cpp",
+    "?? tests/native/test_capture_metadata.cpp",
+    "?? tests/native/test_local_alarm_store.cpp",
+    "?? tests/native/test_receipt_validation.cpp",
+    "?? tests/native/test_sampling_schedule.cpp",
+    "?? tests/native/test_sensor_hal_native.cpp",
+    "?? tests/native/test_sensor_runtime.cpp",
+    "?? tests/native/test_sensor_watchdog.cpp",
+    "?? tests/native/test_wire_authentication.cpp",
+    "?? tools/run_native_tests.py",
+    "?? tools/verify_firmware.ps1"
+  ],
+  "source_scope": "All tracked and unignored source files currently present; this manifest excludes itself. No file contents or secrets included.",
+  "files": [
+    {
+      "path": ".agents/skills/architecture-alignment/SKILL.md",
+      "sha256": "4EC13C65A2ACDA31102B5BC116C5B3E38D9CF70B6944F4945032CBEDD5490C52"
+    },
+    {
+      "path": ".agents/skills/deploy-to-vercel/SKILL.md",
+      "sha256": "418CA2A60D35C551E6CB645F4E82C1B704A8335486FFE74B1B3D0617A17504E5"
+    },
+    {
+      "path": ".agents/skills/hacho-frontend/SKILL.md",
+      "sha256": "510DCB2A940CC6584D94AF717BDD62A1FE2670124799F11E62320642BEAE3731"
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_asset_producer.toml",
+      "sha256": "AF4B1724F58C853A0F5FDF3916A0501C07899EBA45C6EE3FEDFDDDA81EBD7291"
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_documenter.toml",
+      "sha256": "0E27E9CA24CA9954DA00C056DF0E630CD3A0999C1378ED7FE71165D51E659F97"
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_finish_reviewer.toml",
+      "sha256": "BB4F143957CBB5D9C0B5B83DB8C5B32C6DA08C2FB43731B0E7C554D0274CEC1B"
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml",
+      "sha256": "2028E6893E00AC50F194A313AD31EEBB9CCA155E375D2F1E4E61CF18B604DB38"
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_motion_reviewer.toml",
+      "sha256": "90AC469C7A299F5587783C0F2674A6274F66CA538A368DCA4E54291FD43ADBB8"
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/openai.yaml",
+      "sha256": "92A7F329C767DD067A21B6E7BC1CCF07319A2B4E6F84687B3318A595AF2E15D9"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/adapt.md",
+      "sha256": "FF53E9376B28E8087060F354B58622CF4DE4A3F0E613C579C3650A76FC5D788A"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/adapt.native.md",
+      "sha256": "07F759E869AB46308AB8E4776CBC9587F3B44F43DCAD48C953D68861BC280DE0"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/android.md",
+      "sha256": "90143FF65239DB1ECF84CC370717582708AA31731BE82A50085CC40E3E94ED7D"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/animate.md",
+      "sha256": "57943D98C34CF62164E43E5D841C09DD42EACED8C37146B8AC68F16991844A8A"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/audit.md",
+      "sha256": "70415BACF72E1FF6081098721C5AC1D5C598778E307311ED6C7F4D7E42A2B417"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/audit.native.md",
+      "sha256": "40A3CF9EA800610EEA25C5DFE2DF5879C2CCF2722AA5AC3FE23379E8FB08338E"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/bolder.md",
+      "sha256": "B0F36C1F1BD01ECA327D755E935BAE11F5C02FB8006635BB613D6C0F82388EC4"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/clarify.md",
+      "sha256": "CBBF5647E0E14F6B10C7FD43392ECC1D6924ACFBF43994D1D147047D73497F42"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/colorize.md",
+      "sha256": "A3CD4B18154E8C06EDFBF7E7316077E8DD500D9777EA723C09FC02FE32B3FBA2"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/component-review.md",
+      "sha256": "479855A5E4E9E706470EB2950A72C4BD451E1F303D3A5765618D569F42AB5B08"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/craft-floor.md",
+      "sha256": "CDA4749980600FADAF56E084FE48975B5D30A04B1D1F486DD737FCB3C50F7931"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/craft.md",
+      "sha256": "39B5FEFBF524AD156A4CAB2FBC5B65F2358C213A30D59A4C7510704E8D9DD56B"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/critique-rubric.md",
+      "sha256": "11CB70E203D6547C16C9EDC8A21B0300B44A47DB54255F75BDD4B827BD11A6E3"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/critique.md",
+      "sha256": "26E607A4203066901A6E252016BF5317B4565AE329093B3304A51F00428173F3"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/asset-producer.md",
+      "sha256": "6C1358680DDA786670242494FC9BB038173E7286731C1AA1009770F23565DEF4"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/documenter.md",
+      "sha256": "82E3B15C6A0EF24DD34A44AF0E5E55BBA2DC7FDB89240D6D7AC67764B0748B4A"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/finish-reviewer.md",
+      "sha256": "B6744E5910CEFD2365BF6329E7EC9DAE70F5F508ECC464D393DDBE12D4FF3EC2"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/manual-edit-applier.md",
+      "sha256": "61783BF0DFFB0A4D0E73FC750BB6D903988FF696FF840D0BD9487BB2012FB0BB"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/motion-reviewer.md",
+      "sha256": "D0CA2232EE31A375CA53AB92297147938B311915413AD0303AB7D2CF9FE0B222"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/delight.md",
+      "sha256": "14A5700220C44C9ADDF2BCA02036969B4CEDE7EA51FD98FE290892942BB89D2C"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/distill.md",
+      "sha256": "300A45C7502381001739935450F80D075BE42A84A49BBA0FCCB662DBCB47986C"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/doctor.md",
+      "sha256": "A2BD7A99BB08002069627F11462C8271A55E532476462D53B76BA0BA0462E97C"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/document.md",
+      "sha256": "6505DDBF03EB5E563067D096F3B84CBFF8D1DE1E0595B92D15162C5EE4092C6B"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/extract.md",
+      "sha256": "9F62E80B14A210B1C5DD036865C9D3A83614451E060CBD4B2220D1B597B2C973"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/foundations.md",
+      "sha256": "F412542CA061C172FC83909C18F50F89C74EFA7A7AEE6A468DF1065F046BBE0F"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/generate.md",
+      "sha256": "4CFB126CAB29CA02B667FA37A7F1AB670C74AD65D01E40EECD1E4E2C28496469"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/harden.md",
+      "sha256": "592A24802724356B029FDF8CF27C3927341A27DC254E8819A15670127D8F0394"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/hooks.md",
+      "sha256": "9880E009212DAF35E34896A87A8CA802075DC9F7902FFDE83324862BFA029207"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/init.md",
+      "sha256": "C70DB492DCFDF678710C5E39080486CC9F1E2E30A6379D1F3C2FE4C32C5415BA"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/ios.md",
+      "sha256": "60ADA207BFB419AD0A570B8319C29403713CA2AD3FB9A2F5BDFFA62AB25611BB"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/layout.md",
+      "sha256": "875CEAE18559E953DC9949E50374C2DAADAEBDB58520406B909F552A06C3E081"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/live-setup.md",
+      "sha256": "C9D6E1C35ED6963FFED82813B1E65FB54C28331C415360F7477B0295333DF02C"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/live.md",
+      "sha256": "7FF8EA138A25C9F3DE5871F7FB52D49D8AB4F4CF95D99DA331D65B335CEDABE1"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/mode-operate.md",
+      "sha256": "7CC131B41DAE694A4B554C940445117318F0C6FB19F905CF1F8CBAFC08A3F430"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/mode-persuade.md",
+      "sha256": "81CF3D22F747B9768ABE48BD6CB881B8807809B8995F20096CFB442DADF550BC"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/mode-read.md",
+      "sha256": "20DA46DD620DA4433736173B130DE306CEEB124DAC83FCCF664A12E236EE0B8D"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/new-work-comp.md",
+      "sha256": "F6CDF61BD7FE7AF32733D7FAFC1E43D8065C0894EC0B1F51EAA1CF1DAAC29C21"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/new-work-world.md",
+      "sha256": "F2EA669A58F5D6ACF7437BA9026EFCD0E9214FD5F17F6BC0E15C168AB1D08797"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/new-work.md",
+      "sha256": "544C463491D530977D3543D2ECF7079995DE0A010A827AD0F0B0BDAF222193B9"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/onboard.md",
+      "sha256": "4FCE915439CA9A4250FA8B074B286491CBEFF4CF7797682F95D39D7D7145B77E"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/operate.md",
+      "sha256": "C4B169AB7932329C833750971C53BC129D0385E16D0219B31F002792FCE939E8"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/optimize.md",
+      "sha256": "4FD6244DE42EE793F0D4484ED2D44A1C1FC644367CB4347E76B5692271AFAE81"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/overdrive.md",
+      "sha256": "A012553B97A809316A43BAD4B90800BAA0B45D18DF6B9F665054D876A7FD028B"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/polish.md",
+      "sha256": "DBC500EBA2BE3444A9DCAD1FEB5DECD29394FC5EF69DE360B3E0E893F34F6D07"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/quieter.md",
+      "sha256": "1C9199938FD1DA3364C78C5A285EB94CD5D4A9C0118305BF078617AC4C46A57C"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/region-map.md",
+      "sha256": "AF58FF0B02C6507BE860624F122F6D2F4F36BDDF18F143B2D5036962BEA932C6"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/routing.md",
+      "sha256": "3347CC1BF41D7B34E32617A468A7064FC1740EB7C1ABE4FF479BE07CFEBEC5B5"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/shape.md",
+      "sha256": "51960B514F8437BAF12484DD5BE824E0C2D0EE8802E29E7F511E431493A6C417"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/typeset.md",
+      "sha256": "0EF98EF25410E09E8F50847D67C010296BEE32BDFEA14BE33C256FA5BB00AA76"
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/visualize.md",
+      "sha256": "89DD72ACA888F6268AE12FDB2C4BDD77548DD306FD16CF560F8413AE478AEA68"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/command-metadata.json",
+      "sha256": "7B91B379CC594CB9E45945F7C29838324C531B04E27AB52713EB0A35F02C6479"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/data/font-index-failures.json",
+      "sha256": "7461DE9923357D70B1365647B0A85D181EAC1702F622CBF24465767F4BA99D06"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/data/font-index.json",
+      "sha256": "47EDBDFAF27073C47033D1AC7DFEE881BE49E2DCBDA7671D1157300481DDE6DA"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/engine-checksums.txt",
+      "sha256": "B763CBD99981EFF58C3D26BB0D55DD24589250F944F29895F5661CB9820F9C0E"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/impeccable",
+      "sha256": "2C0189437217E85870689CB31372A4EA63C01587EEC01852B1BA23FE9ACF89FD"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/impeccable.cmd",
+      "sha256": "34CE99F691C2380E27108915FE921E3C716BBE532D7A7CFCE3B7F0D5C68DCCDD"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser-dom.js",
+      "sha256": "0E8E243D4242D1AF8A710A548A85FE421A4FCF7787C6DBC11376EBE4C0F8F118"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser-ignores.js",
+      "sha256": "D5FB703E91293F5769BFA2376076C115823BE19EF8D8F1EAB57E8DD6E4283C4A"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser-session.js",
+      "sha256": "BD1580C0A32B88863B8BB014C6007054D496DE9CD18CEBD612E220F11F2C9474"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser.js",
+      "sha256": "0BDF3A1CEAC9D9D1D880A99CFAFA352DBB69DC475EFE01B9F3B80F7895208343"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/modern-screenshot.umd.js",
+      "sha256": "9B0DC34415466EDAC6E6802574006608B5E5C0DA9FDCB7B2651DBD1EA06713A6"
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/VERSION",
+      "sha256": "CDE9C06F9A372574E97F5BF0ABD8C277336F94F5F29141C87E1FC485F60680EE"
+    },
+    {
+      "path": ".agents/skills/impeccable/SKILL.md",
+      "sha256": "DD42CCC82A6CA4E2B1FEE0F98584451E232A5E8B388C2B2B4476E4AD480311EA"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/agents/openai.yaml",
+      "sha256": "752B402C013BA6F02BD827A7CC56D19E8FACB159B52E2E3CECAF2D0229FDEFB3"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-captions/agents/openai.yaml",
+      "sha256": "3B39A48BD00251CF124E80090FE1B792B73020BEE858C5D48B5629256CC5F045"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-captions/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-captions/display-captions.md",
+      "sha256": "97B9DF5DE1649BAC9DB15FEB407C353028FF889581C8306BDBF0DCB25CD13F13"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-captions/import-srt-captions.md",
+      "sha256": "E328B6845BABD08ED2A747F82C59796FD1D7B85140C8EB4D36E41639779473AD"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-captions/REFERENCE.md",
+      "sha256": "E91CCC755E5068A59E1FFD637D921E51BC49E7333C78BA003E0E1D6F496FC74C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-captions/transcribe-captions.md",
+      "sha256": "0830184ED1F634A6912536768A3AABC0092313DB22796C4455E8B46DAD874803"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-create/agents/openai.yaml",
+      "sha256": "FF3B357B492DA1791C672E18AE401A23C31BD1E6F1FA6F98C5EFABBB3124BD9C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-create/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-create/REFERENCE.md",
+      "sha256": "FDD18E418B0BCA14C67869B6CE06989840D1D1566BDE605A5AC4AF7458F37D2A"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-create/tailwind.md",
+      "sha256": "3EF07D3225D212AF6A5076E62797A04D22D394434DCDBE2C050DAB0D92806F36"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-create/video-layout.md",
+      "sha256": "7AD94C22E3AD87671292EBB9B22F234C544D6C7FED13F8CB112B84B0F7077D4C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-docs/agents/openai.yaml",
+      "sha256": "AB02CB3008E6FC0702D7A601BFDD2F332E1224FDA3C37DE0265C24311C00D456"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-docs/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-docs/REFERENCE.md",
+      "sha256": "1949949D20C8DE64F73ADB5A5451BFE5B32C398F846CFBA450002DD8C59DC431"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-elements/agents/openai.yaml",
+      "sha256": "773B99DCBEE346D76ECB7AD4BC4430B67E69879E5E01D65A70AB951332DCA20D"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-elements/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-elements/REFERENCE.md",
+      "sha256": "94600CE0BBBF6FCCDAF5D1A40C0CB690AEB435F76C864E419E50BD21A8CEA246"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml",
+      "sha256": "84CD86B0B10E1F8B5BE97BBD46677D5F618304303D922F1016CE0EA6A015D4B9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-interactivity/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-interactivity/inline-effects.md",
+      "sha256": "E2204691164855F195FFEFC88706785089153A1E97DAE06781841575892A30A6"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-interactivity/REFERENCE.md",
+      "sha256": "60462FC1EA3B722379B2511DB4113FF20579C02A952928C2B9FB313C0A4F6710"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-interactivity/timeline-structure.md",
+      "sha256": "E75A122D41F51F2F049A3C4C69653F3FD4BBD3E5540FFC117E16291ED1D30DFA"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-license/agents/openai.yaml",
+      "sha256": "4DEE64CA8039A03B64A64EC3430C2520990976391390BE2779659489C5AEC499"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-license/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-license/REFERENCE.md",
+      "sha256": "8A8CD18D2C8F2D25CDECDBDEF85CAF4C450F5F0B2A55E39E92BEAA50BB7D6DD0"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/agents/openai.yaml",
+      "sha256": "9C6C75DAEC6EABD78CF6FBC7169BE3F7DDE934DF1316E41DF6658052056B29EE"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/REFERENCE.md",
+      "sha256": "C2F762DF21CF0FAB80412138AA1918DDFCB4216DC7EF14C8C47D605A6BF19475"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/cesium-path.json",
+      "sha256": "329621928DF19D115F93C472A0B7DDBD2463CAD502A10722D3C23579A7441D44"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+      "sha256": "B4945C2C632CC9052D95AF0629B0FEDFF2277AE1DCE9DBFF3246B0CF72D92899"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/city-path.json",
+      "sha256": "3BB420736D196F726B856420B319E21A8D7FC24BCA7E626D67E8B00B0544E630"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/example-Root.tsx",
+      "sha256": "51C2DF109015ADC992B66B62F1FFC9801AD13F3DC47E4290DE40CBE1B8E7809E"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/flight-path.ts",
+      "sha256": "140F7CB81F42045616E75F9074922DE4A16EE543CABD82D67577BC78950D4F25"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/sample-river.geojson",
+      "sha256": "2C9F6DD35AC4AED56580078046941235ED7E1A5D432A6549DBF7FEA4E8D1E9BE"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md",
+      "sha256": "8BB1B1A4BB1236C9B1BE4DB165BE7C6F860DB3374BFF0ACE300BC6B48B7A5AB4"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+      "sha256": "EF5E639352EFFFFB6AE80764C5BFD885EF8E1697A6D5BC932C622DF12FA03459"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+      "sha256": "C803FE443F5BAB1A50408F1F6AA6ADED7913577EAEFCB586B320C5A96C391BF2"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+      "sha256": "6DBB4D1AE3F5FEF9F3F6EB23E2A6D58622750714BB847B088FF58A3533839463"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md",
+      "sha256": "352FE575545F72929E398ED5AF0E701D30124281059F2DBB4EB4DA34E492CA18"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/mapbox/references/render-stability.md",
+      "sha256": "96650329DF3A870743B6255123E93DBA866A37EB1AB1D07C8275EFFF0D4DEAD9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/mapbox/TECHNIQUE.md",
+      "sha256": "D16C8E0445E4DA4511D728D764C25F2818FB16F8952C138F01490206BE278268"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/maplibre/references/render-stability.md",
+      "sha256": "96650329DF3A870743B6255123E93DBA866A37EB1AB1D07C8275EFFF0D4DEAD9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/maplibre/TECHNIQUE.md",
+      "sha256": "8A13DEBCD2ABFCE415B5C8B7F323420EC77092D81CEB935853171CA9697B902C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+      "sha256": "25BB02194EF5F9E565F086814FE5C5F9123F5751B18E5171C7ACD7F8E818C8D9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/map-data-sources.md",
+      "sha256": "6E7C7E7666087287CE40398FB4D319816BF928A05FEA6A4ED939347BE04E32CA"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/render-stability.md",
+      "sha256": "96650329DF3A870743B6255123E93DBA866A37EB1AB1D07C8275EFFF0D4DEAD9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/TECHNIQUE.md",
+      "sha256": "ADB461C94C0102C9490316F144559071C43BCBAD3FCF427ABA3015C76D252634"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-maps/techniques/static-map/TECHNIQUE.md",
+      "sha256": "1D2B15F2E09CBB2B2BA0D5A6EC54ECF619B6696ACCED0B7BEC7E010FBE1F1F03"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/3d.md",
+      "sha256": "42CEF6D68FB4A266AB495D35DF0C60E03672B0D85C043F9B567F6AA7FF00DD0D"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/agents/openai.yaml",
+      "sha256": "79E440561B613ADF930F61B9F2ECECC3284DFD92D06C4C282B73B461FFD16CB6"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/arabic-text.md",
+      "sha256": "E062DC1E589275D98DD21D32AB08211CD85C2111B36A6FB522203A2AD1347922"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/audio-visualization.md",
+      "sha256": "0F4043DE86639B6390E5AB888EAA66A24A10A8BD540F1443327CB88107EAE1E9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/audio.md",
+      "sha256": "99013F3935BD96E8E9372583E1A2A39FF1F45160388EB412EA3C565D653A78D5"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/calculate-metadata.md",
+      "sha256": "711743642A475970DCADDDB71805939DD6EE8F348825818CC8897B6A01E1EEF0"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/color-correction.md",
+      "sha256": "D3CF205D54A75B8F484746B5049DD13461C1A6BAD5AFB15AAA0464402BA24B9D"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/compositions.md",
+      "sha256": "2B09427165C8708510153C83ADD50C0F03992BF968962BFD5E3C373860D3853C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/connected-compositions.md",
+      "sha256": "B3319698A63A9ECADB266D29820CDCA51A35C090214BD9C25C72E9CE4D6D3A8E"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/cropping.md",
+      "sha256": "E775C020C44261CEB11E8AEC83233B8D0DCC00517E512D30EB88FE955D6B64CD"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/effects.md",
+      "sha256": "02BA183684B9ACECC6E48CAE47C2E69C28BA132B3E2A1D0BC8716970F3F7FEA7"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/embedding-videos.md",
+      "sha256": "3B0484BC92CD1D54FD6C9A54BC75C4F837054C90BB35E5E8959701D320C6A551"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/ffmpeg.md",
+      "sha256": "1D83085DFB63724F374ACC5F01967F6C18F3AA7DF62146438262A4061A839770"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/gifs.md",
+      "sha256": "91E17126F7F0D57EFDBDBAF34E0C234F874BD6AA66EC7854B80F17B0E32C3B22"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/google-fonts.md",
+      "sha256": "FFF29CF692CCAB0CDA263CD85255CF634DBB4D1D2D99E8372B01D9FEDBD6CBFD"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/html-in-canvas.md",
+      "sha256": "28A0A7A794D67B105F7C2311EB02ECA99D8C607F2E74B954319ADC770A35EA1E"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/images.md",
+      "sha256": "0E6C2AF8AD73483EBBC761237F230C8C0DB1BD9DB6B60D01D48A24B8A4059284"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/light-leaks.md",
+      "sha256": "531514D4740C5A1A3798782300DB69EBFE8F61191FC7852960BC5BDF5B82200B"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/local-fonts.md",
+      "sha256": "D6725B548CC81C2D977A9EF27DEFA0992670AE533FE45BAA6CBEA7EF64EFB7F9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/lottie.md",
+      "sha256": "666268C8151D91042162F9EFE3F02FE8C62B4C45053614EB1A9325C169428826"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/measuring-dom-nodes.md",
+      "sha256": "A677B976EAF1CBC3CDD29CF29A3FD546C557B9A31E6B1FD70E473FDE7E828733"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/measuring-text.md",
+      "sha256": "4BED81D1EA818DB3975F878152DC24ECBC17E163117DCAB10761DC8690C33F0C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/motion-blur.md",
+      "sha256": "40791D4E59E6BB2F4F46DA1E8FD7B29DEF211333688F852351F9A881AC7D20C9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/multi-scene-video.md",
+      "sha256": "9D4ABE6B0C22E86F378871B34539ED15F4F16D3D8814FAFEFBC672BD8D3CE3CF"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/parameters.md",
+      "sha256": "EFE6F4565519D2D33112D500C69A1794794C3EBA981D8B559A700A4FE3F9F7EC"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/REFERENCE.md",
+      "sha256": "0E0C16D29661B0FB78A756FF371E6C86955534D6821194546D6AB32B0347CFA9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml",
+      "sha256": "9C6C75DAEC6EABD78CF6FBC7169BE3F7DDE934DF1316E41DF6658052056B29EE"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md",
+      "sha256": "C2F762DF21CF0FAB80412138AA1918DDFCB4216DC7EF14C8C47D605A6BF19475"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json",
+      "sha256": "329621928DF19D115F93C472A0B7DDBD2463CAD502A10722D3C23579A7441D44"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+      "sha256": "B4945C2C632CC9052D95AF0629B0FEDFF2277AE1DCE9DBFF3246B0CF72D92899"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json",
+      "sha256": "3BB420736D196F726B856420B319E21A8D7FC24BCA7E626D67E8B00B0544E630"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx",
+      "sha256": "51C2DF109015ADC992B66B62F1FFC9801AD13F3DC47E4290DE40CBE1B8E7809E"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts",
+      "sha256": "140F7CB81F42045616E75F9074922DE4A16EE543CABD82D67577BC78950D4F25"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/sample-river.geojson",
+      "sha256": "2C9F6DD35AC4AED56580078046941235ED7E1A5D432A6549DBF7FEA4E8D1E9BE"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md",
+      "sha256": "8BB1B1A4BB1236C9B1BE4DB165BE7C6F860DB3374BFF0ACE300BC6B48B7A5AB4"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+      "sha256": "EF5E639352EFFFFB6AE80764C5BFD885EF8E1697A6D5BC932C622DF12FA03459"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+      "sha256": "C803FE443F5BAB1A50408F1F6AA6ADED7913577EAEFCB586B320C5A96C391BF2"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+      "sha256": "6DBB4D1AE3F5FEF9F3F6EB23E2A6D58622750714BB847B088FF58A3533839463"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md",
+      "sha256": "352FE575545F72929E398ED5AF0E701D30124281059F2DBB4EB4DA34E492CA18"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/mapbox/references/render-stability.md",
+      "sha256": "96650329DF3A870743B6255123E93DBA866A37EB1AB1D07C8275EFFF0D4DEAD9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md",
+      "sha256": "D16C8E0445E4DA4511D728D764C25F2818FB16F8952C138F01490206BE278268"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maplibre/references/render-stability.md",
+      "sha256": "96650329DF3A870743B6255123E93DBA866A37EB1AB1D07C8275EFFF0D4DEAD9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md",
+      "sha256": "8A13DEBCD2ABFCE415B5C8B7F323420EC77092D81CEB935853171CA9697B902C"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+      "sha256": "25BB02194EF5F9E565F086814FE5C5F9123F5751B18E5171C7ACD7F8E818C8D9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md",
+      "sha256": "6E7C7E7666087287CE40398FB4D319816BF928A05FEA6A4ED939347BE04E32CA"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md",
+      "sha256": "96650329DF3A870743B6255123E93DBA866A37EB1AB1D07C8275EFFF0D4DEAD9"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md",
+      "sha256": "ADB461C94C0102C9490316F144559071C43BCBAD3FCF427ABA3015C76D252634"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md",
+      "sha256": "6FCB61A66084F4037A2FA0DEB988500DD18E4AE7FA3C6923FB1142C1E521E9BE"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/sequencing.md",
+      "sha256": "59F2349B125314188506CCA8EA8D1386DB0FA5031594569577BF1B4A555696C8"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/sfx.md",
+      "sha256": "1F72E2D8858505AE2D31FA89231432714F8BC34C36164D3C0CC43A290B3F826A"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/silence-detection.md",
+      "sha256": "7E777B141E339ADE03BBDC1D002390E849781EBD3059183F60E1B24A91210F14"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/text-highlights.md",
+      "sha256": "70773952286E1AEC2BA02F2F54D2D776DAD7799D87744DF03B0C75637EBFB21F"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/timing-props.md",
+      "sha256": "9401CB2BB5754AF3C4868CB4E5C02A98F19BFCF7D8E74802377BE8C9686894BA"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/timing.md",
+      "sha256": "48047E758B96AEA519916479EDE62B832BF51F982924978E091C37F569AB4BAC"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/transitions.md",
+      "sha256": "2234C4F2F38288F0232B852527820C0484E586509CFB7857E86735456E482C2B"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/video-editing.md",
+      "sha256": "0A53C43004570FB9727F6092B9EE39CC77C9C76690975BFF94D078CDDEA29A58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-markup/video-matting.md",
+      "sha256": "B90D95DEBE27AB99B1D678D0236C2CABF5A4E19865CDAB2DD0B6F27349E00415"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml",
+      "sha256": "74E07A383BBF02808320EDE199873D00A5FC976CB99D407056456B9ABDFB0CB7"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-multimedia/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-multimedia/get-audio-duration.md",
+      "sha256": "53B2E2FF232CAE14FF9C0F7BB3DDF95C6137F7F1804CDAF50F7FE742BEFE0FD0"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-multimedia/get-video-dimensions.md",
+      "sha256": "9D4CD07F11CE8FABDA258B4D826E7C9B3D6827E87EE036A2C4C8A7A5ACA7DB76"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-multimedia/get-video-duration.md",
+      "sha256": "6DF955602CF7FB591ECB3F529FA9740D26EC1A4893A816AA08EA9B780379A8A0"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-multimedia/REFERENCE.md",
+      "sha256": "DC195EE6E8CBCB6AFF814248709D4331038DB1A713CD2EE611A6E5689343CC9E"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-render/agents/openai.yaml",
+      "sha256": "386699C32FDC63840CE7FF7412953831095DC4CDF60368648378C32895281290"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-render/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-render/opentimeline.md",
+      "sha256": "7789018B51381F0F0AD188937B681FA8B414D71AE9AE6F2FD4F6A4AB51E0F9A6"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-render/REFERENCE.md",
+      "sha256": "8BC3359748EDFEB27C7A04700F4D85CE046E666AF20CC73B60E5E69E1E43127A"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-render/transparent-videos.md",
+      "sha256": "394CCDA476E084522D544471FEE92D7C65672E2CBAF2201A785C3DD5C74F31A4"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-saas/agents/openai.yaml",
+      "sha256": "66BE5403B3D10194C99E886372BBC1F4BDB2994FE560278BC7A39B4FBE7753A2"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-saas/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-saas/framework.md",
+      "sha256": "5E35CA3306AC15AD1DF189789642CEFBC62C59F4929372FFC10A67165D7B04B5"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-saas/player.md",
+      "sha256": "CC2F2944F1158D6FF1DDFC421A6A790F99AE86F54BBE0F0B18EF8BC7485E1B05"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-saas/REFERENCE.md",
+      "sha256": "C8AB1DE21645E4068A29AC679AE2F409DC0FF6511957765510C191E3C699B49A"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-saas/rendering.md",
+      "sha256": "BDC43FC571887F1200B062AC7D132623FD7E559A3246C5790E8A9481F759B70F"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-studio/agents/openai.yaml",
+      "sha256": "43AFBA3C8088614ECE62949E33A7C8350092E76436BAD87AD41E1A1CCAEBEA5D"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-studio/REFERENCE.md",
+      "sha256": "B6FFE3B9B7266F2FB1136DB4EF37A11B512964E1333A4199D336ECBA874B45EF"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml",
+      "sha256": "3F3BC995D3531CFB5A714FD8F951954E118909B749217CC8418A235326D003CB"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg",
+      "sha256": "5007669BD0555B0F4565B4E7176FA191310AB0039B2ED09D867A9270F5B0CE58"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md",
+      "sha256": "0B72207A71A90000FC88ED4F38397E9E013305A8C441EEEA5A391412581A1CA4"
+    },
+    {
+      "path": ".agents/skills/remotion-best-practices/SKILL.md",
+      "sha256": "B65EC262485151A7D105DD73E4ECEA9E27E058C2D2D97BE0F68531FBDA75CB29"
+    },
+    {
+      "path": ".agents/skills/tailwind-design-system/references/advanced-patterns.md",
+      "sha256": "3115A12DA147A0BB8924DD0AE85B01A6BB2A26A852E6F7146B131E23D5117F13"
+    },
+    {
+      "path": ".agents/skills/tailwind-design-system/references/details.md",
+      "sha256": "00A10769EBD9F6A61746B1F9AEDF672662162DCD57F3C09CAD8AA3F3E1C46058"
+    },
+    {
+      "path": ".agents/skills/tailwind-design-system/SKILL.md",
+      "sha256": "DC3723EF5DB351FF9BD725F121789A4B30C7E73109C6546D7787D7563474D4D6"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/AGENTS.md",
+      "sha256": "89E3DDD58FCF99A53A50E25DFD21B8CDE1BE5F10B7DF6BACD3DFA6796932F516"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/README.md",
+      "sha256": "85915A43A6F0B4EFE525E3CF6398DD866166DA2025837C4460468A24A940DA94"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/_sections.md",
+      "sha256": "A174213B87E6911E2B766995A2CBAF8D1534057076E82FB79FE3F0ECB38047DF"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/_template.md",
+      "sha256": "587F7D16B0660EB61FEE4A4D3D7DF2B3077D6835DE170602C7D6E60BEE559131"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/architecture-avoid-boolean-props.md",
+      "sha256": "007555EBB020F4D552582A2C4DB194DB71A1FD33094012E5187BCFA4F8C392D5"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/architecture-compound-components.md",
+      "sha256": "F246AF13DC269B521CF20EB8AD99A0CB645BEAC381C8C9B117262C34612C8457"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/patterns-children-over-render-props.md",
+      "sha256": "7C45A0D21B3C4126A32CBA916EE31ADEAE195386AD1DBBE6634AEDB7457AA0AD"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/patterns-explicit-variants.md",
+      "sha256": "8C19E596E61807549D01CE8C6954C6358199F97A8511C0C02C625EC0EFDA8C0E"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/react19-no-forwardref.md",
+      "sha256": "881830ADB7534C4B2D70DB426556646AD9837F5478F744F35641F635ADA22227"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/state-context-interface.md",
+      "sha256": "09E73AFBF9285FA416679CC864A287B9E8B821D0969272AB784295386D8C9BC3"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/state-decouple-implementation.md",
+      "sha256": "76A8C1EB29A70D8996AB3F71260345AF2F7BC89DEAB815A421D6C87C6591A9C3"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/rules/state-lift-state.md",
+      "sha256": "74C54038A6C554C748FE31CEC673B80861B5D920B7553CF78CDF10D18B4B759B"
+    },
+    {
+      "path": ".agents/skills/vercel-composition-patterns/SKILL.md",
+      "sha256": "E38E0EAA609316B10423A9A138ED95E35099ACCD3F735585295C8A8F165C28A3"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/AGENTS.md",
+      "sha256": "FC93E7421177BBF869CCE892BC60A6C83A4517D974BC3BF65C4E2C1E58A6CCF6"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/README.md",
+      "sha256": "9EAFB2123D3B8B2AEF41FBA0DB2648A3F4F49996F8C7C8BB2C86263BEFD8B48A"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/_sections.md",
+      "sha256": "01C59969E4E867F0708C8F8EF9C6D87FAB9A07D0586244F429FF84013DB8A115"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/_template.md",
+      "sha256": "99DF2A3EA088C6C22DE2484DDC7E964D0E9923846F44C63380343ECC64455442"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/advanced-effect-event-deps.md",
+      "sha256": "55ED8F9F27A1BFF803D6FA55828176207714B02123CBB97DDB8A90D88024A723"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/advanced-event-handler-refs.md",
+      "sha256": "A3097EDEECFB2FF6851CD66ED8CDF0617C3C88180504BEE824AA6E75A215BBBC"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/advanced-init-once.md",
+      "sha256": "3E4DC22173EB0E2B6DCF583E3BABD862B8696328F8F59AEE7C4D746C5BC05F6C"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/advanced-use-latest.md",
+      "sha256": "8A3F64DFE5A77D1564248FAF17FE662AE75B55D497A243CB30B38EB07CCBBF9A"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/async-api-routes.md",
+      "sha256": "523338540D73427DC14C0CBB19F2741EBCCDF8B105A7B2C1B33D2905CF237A42"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/async-cheap-condition-before-await.md",
+      "sha256": "03107C1F70A293CD58A8ABC5474C5548E20EA4EFDF01B6D45AAE7AD0AC1CB32C"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/async-defer-await.md",
+      "sha256": "F3C142D090615ABDCC99D31C123BE37B31F0F1ED8D9EC9F7789A3BC6883AE0FB"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/async-dependencies.md",
+      "sha256": "16EF469F877E30C6B8E1E1B4BC3E527312FA3C6318CB785A4ECA186EA236131A"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/async-parallel.md",
+      "sha256": "6D2F841896279E976DFCDC1AC89E70771AC188BAADFD43C096B5706CB838B961"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/async-suspense-boundaries.md",
+      "sha256": "DE05FEDAC2EB7AE563B887B5A424464EC3DFAF84E5B7797467EBE2A796AC8AFC"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/bundle-analyzable-paths.md",
+      "sha256": "62090B5C815FD71BF1133DCE754F51ABC16A9456D0CCD025FD627DE27726E92A"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/bundle-barrel-imports.md",
+      "sha256": "E648F6D54525F07A691357040CA5BFF6EA3424788A91FF63812ADB29622A671B"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/bundle-conditional.md",
+      "sha256": "09C8259C3EFB04FC0ABB8E412CCBDA217C222AE8118516283E571C995FE3A7D4"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/bundle-defer-third-party.md",
+      "sha256": "3719FB47B191E8DB4FE22686EC88448AD5AF9E6838585425ABBE103D0B642E37"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/bundle-dynamic-imports.md",
+      "sha256": "401817A7369F315FC5A68A1095742FF7D53D0461906880DC9D64A41495EE1986"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/bundle-preload.md",
+      "sha256": "D1F7CC28DA7CD5AB249ACD287EDC5B761AFCFB194E9CB62CD44C5F3543DB2DE2"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/client-event-listeners.md",
+      "sha256": "242A873349FEBC1CE685E85617994784DBAB92C2EAA68AED7FED5A83E7680E93"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/client-localstorage-schema.md",
+      "sha256": "0FB7CDF9DC93FDF22F87E3669F953FB9D4AC9B0BE42EEC4A29FE9A2560610B88"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/client-passive-event-listeners.md",
+      "sha256": "1F35016F9053DE69E884EE9BE00654E37979C2CA85F5E57764DC2626FF7ACB4B"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/client-swr-dedup.md",
+      "sha256": "644652C39C6CC00DE8D1C77A7273612E868DC3F7EDDA30764164C12EC0F764A3"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-batch-dom-css.md",
+      "sha256": "480B891B9EAF96E929DC1E964274A4828E3A78009B7D00CCD965A0D425215959"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-cache-function-results.md",
+      "sha256": "3DAAA11D24F4295CB6BE8BC6F407F2CE83CC7B5BD1F0E68891EA8AB835721DC7"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-cache-property-access.md",
+      "sha256": "73E47431E74878A927061BF0DDC7CD91A7556CB35D2573F3421E82300D9AE311"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-cache-storage.md",
+      "sha256": "11B826B0433898C1ECE2D3547010D8E77DB9FB240185748C45DB91493DE9B6CC"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-combine-iterations.md",
+      "sha256": "71ADD08AEEB43091D4FF4C0B2842CCE8B4BDEF8AD3E732CC034BB5A84827E746"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-early-exit.md",
+      "sha256": "925CE5CE87F3347186CA62212F29CC6BAA2B8C85A96D2720AD07C3D0ABF781C0"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-flatmap-filter.md",
+      "sha256": "9E5B166A41914D975BEF7635467F8FB32CD98B5C3126C0BC6F163490812FB5F0"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-hoist-regexp.md",
+      "sha256": "F9E9AEF2F7C2307DD7310F283DF85DCADA45FC43E9BB941B0C3AA414DEC21EC4"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-index-maps.md",
+      "sha256": "5DF1BDC2CFABB2C98ABD55D26762E5C18189535C2E686184F426082E62920391"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-length-check-first.md",
+      "sha256": "8B54A311C826B299272F29187FC58BC55772A04C4A72EEB29456EE96DC9FC624"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-min-max-loop.md",
+      "sha256": "87DFB67E2F39DF6AD8BCFB5B78C5FB364D3C07554AD188A202408D99F3763421"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-request-idle-callback.md",
+      "sha256": "EE08F83905B4011ABBC33D594033157D77561B5BBD9B36B04F0F409581FFEC32"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-set-map-lookups.md",
+      "sha256": "A7FD781A6BA9AD49065961B6F9A90EF486BF6B648390E1A08704025F98E1642B"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/js-tosorted-immutable.md",
+      "sha256": "D0A5E1B0FEC48A0A81397957E2F068E224329F7C42CB5FEEED8AAE6FA64025E8"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-activity.md",
+      "sha256": "1E5E7EAF3555E61D6A2E900089C676527D26259501DB5594F59544B6C664F85A"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-animate-svg-wrapper.md",
+      "sha256": "9C6AE0CA7A51434E803887C64CDED760956579A1452CCB80A461A03F9C937C77"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-conditional-render.md",
+      "sha256": "2EC2FA23C4148285144687050C52369ADBA3DA2FBE3D486F8D3E0AAD8F06F2BC"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-content-visibility.md",
+      "sha256": "64EEE6D5B916FE74DF33363994B27FC7F71BEA3BCEDC7EE04BDA23107CA3E6E4"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-hoist-jsx.md",
+      "sha256": "93B229560FAE92005ED9A2A829064607B39B2E984E92D221D05B2D41DF2B7C0E"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-no-flicker.md",
+      "sha256": "DC7AB358C67C177BCA6E6F360FBC935EBE4EFA928C0BA3EBD3F9F3D9E2000CA3"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-hydration-suppress-warning.md",
+      "sha256": "915BACB934E2927D84B37A3F3D225A47B309AC8F9E494ED2BCB66CE07C5676A2"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-resource-hints.md",
+      "sha256": "351B1095D641717B930F1B2253282B7120AF3023BC74E06C17675168D4286864"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-script-defer-async.md",
+      "sha256": "4CEA07B7875BA7FC2C7465FF23B63A2BB334F90AAF2D9293D38D67B05FDB32AB"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-svg-precision.md",
+      "sha256": "ED468533F6E95F622859C884B122CF21F9F593ED6BB3D500A54DE4B9F9BCB9FB"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rendering-usetransition-loading.md",
+      "sha256": "3A1249C3F13026B6F54AB5712C388DF219D6AF01B12AA542749ACD99A46F4BC1"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rerender-defer-reads.md",
+      "sha256": "234050A77FAF50CB306BE10A9E15BD4421134AB5907E75F13E6D78E2BD262DC9"
+    },
+    {
+      "path": ".agents/skills/vercel-react-best-practices/rules/rerender-dependencies.md",
+      "sha256": "17EB5830956FB56486FD3CFC7431F5849D39751730C05AD9E77DD4F0C27169C5"
+    },
+    {
+      "path": ".codex/hooks.json",
+      "sha256": "B4F30066E3787D304AD9A3C81803FD5B79114C23A41F02629A12794AC6B67A51"
+    },
+    {
+      "path": ".env.example",
+      "sha256": "7F2FA5A2AA4D6CC20554C4A5493833F06E717E843EF4AB6C2CF0B8F92407C03D"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "DB008F808F0148B518A227E48D2D416F78344988C1C29DEEF359680AD39C44D8"
+    },
+    {
+      "path": ".impeccable/config.json",
+      "sha256": "29F35C1AF71396B2845A0DE850779A0F55A482A274856985E34E1B0D99CA5971"
+    },
+    {
+      "path": "backend/django/.dockerignore",
+      "sha256": "5D61C5A730849CF37B1E70850E8F089EB67EB5DAEBFE7BD3515757ADEF1FE423"
+    },
+    {
+      "path": "backend/django/compallette/__init__.py",
+      "sha256": "10BE0EE72F7A5939BFAE45DF52C742EB768BF488D8F204A43BC9DD17B3B69EF8"
+    },
+    {
+      "path": "backend/django/compallette/asgi.py",
+      "sha256": "6CB5EDEE50FA82A25CFAE108A7353256850373D8228DAEBCB172755FF3EE2362"
+    },
+    {
+      "path": "backend/django/compallette/settings.py",
+      "sha256": "7553DD576B776DB49ABF7F276178B4BA7EA90BB9194580F8376FC29D6335102C"
+    },
+    {
+      "path": "backend/django/compallette/urls.py",
+      "sha256": "AFE3954679ED05A1D3D02D1318841347E82CFB6D8FD884A3252DA2476223859E"
+    },
+    {
+      "path": "backend/django/compallette/wsgi.py",
+      "sha256": "B30984AD8C15494DA4581E95F3F89CC4005350F972AD7931C4F6105B9CCD002A"
+    },
+    {
+      "path": "backend/django/Dockerfile",
+      "sha256": "AA375F4781FF57832DB1A011ACFDE3FFE224C2AF7B83C261E03B7EFFF478542C"
+    },
+    {
+      "path": "backend/django/manage.py",
+      "sha256": "0E2332DB6996D3D30345860E813F977C02D1A058D737095F6CA2F98F948C5ED6"
+    },
+    {
+      "path": "backend/django/mining_api/__init__.py",
+      "sha256": "BF1505B82C6067C5476E395C571EB89036D00DCC7CEEF6314A0F35B2AF9F7F69"
+    },
+    {
+      "path": "backend/django/mining_api/access.py",
+      "sha256": "05AE329483328878F2941FCC00C39B0DDF19D36CF2848EC065FEBBE51E2A1A00"
+    },
+    {
+      "path": "backend/django/mining_api/account_views.py",
+      "sha256": "917F6AD47618B4C4A3B72EBA4F3DA631887455D52C76670E64FC06A2E6020534"
+    },
+    {
+      "path": "backend/django/mining_api/admin.py",
+      "sha256": "1CD75091D3EA451711E82C5539AE4AFC0DB405BA0EA64C267A12CE1812EDB20C"
+    },
+    {
+      "path": "backend/django/mining_api/api_contract.py",
+      "sha256": "53F9D022936E233621E44E45431C7A875BE88A7208253ECAADAE8525AD836548"
+    },
+    {
+      "path": "backend/django/mining_api/apps.py",
+      "sha256": "611D65351EC62607DC7493736C165E635C27D11710C013D11F07670F3F6583FF"
+    },
+    {
+      "path": "backend/django/mining_api/assets.py",
+      "sha256": "86FFAF4C7E3454CE54864C484BE6AB708195BD1204201F41F5FEAA9A322546D1"
+    },
+    {
+      "path": "backend/django/mining_api/commands.py",
+      "sha256": "C738DA8F1932668B98325B6F7F3E4AE3EB3DFAE5B19E95159039B406EC48E7C0"
+    },
+    {
+      "path": "backend/django/mining_api/consumers.py",
+      "sha256": "FC2C07A74D395894406FC2D78C85C891B1A600E1C592A89B328D1CA952F059EC"
+    },
+    {
+      "path": "backend/django/mining_api/device_trust.py",
+      "sha256": "83EA22C79C12AA0047B30A89760631860BF8CE585E05BBC61D81D0D3B4E74AE4"
+    },
+    {
+      "path": "backend/django/mining_api/domain_models.py",
+      "sha256": "BE45CD61F69753A026139A8ABDA3E677D568F926FA3556CE9FFED081DBC62480"
+    },
+    {
+      "path": "backend/django/mining_api/gateway_views.py",
+      "sha256": "03ED79E2E343C7DEAB598C64BE6A5FA57767E83292207388EF596FF519BEE3A7"
+    },
+    {
+      "path": "backend/django/mining_api/ingestion.py",
+      "sha256": "88BADEA05D133377EA0E9299465FE962B414110CFA5949E3E92CAAEF1731F633"
+    },
+    {
+      "path": "backend/django/mining_api/installation.py",
+      "sha256": "EFFBFCE22BC3FAD9D64805AFE3236F954A9EFF9A774DDF3CD14036760DA9AA6F"
+    },
+    {
+      "path": "backend/django/mining_api/management/__init__.py",
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/__init__.py",
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/bootstrap_pilot.py",
+      "sha256": "044B1B8E063EC74A194301BF0782361BE3FF63F272441BF9C57A74EC4B941B36"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/check_deployment_readiness.py",
+      "sha256": "8D8FD4812D507AF305ED8348B38E747E57F47D92A3CE44B8FEE6084D968BE0C4"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/provision_device_trust.py",
+      "sha256": "39829F83324E49BC3387976AB9B0CDBE4A4BF453FABCEF4117020A731FBA42B0"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/provision_gateway_credentials.py",
+      "sha256": "1B83862D028BC2A8BE5B81F15EFC58DF22BB883ED156B01490F1D72AC86E34FE"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/run_mqtt.py",
+      "sha256": "CA2AB3D5E241BA8F307149CFA3A77610EE97F9AAD22AAA37ED70FAB1A4E9116B"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/run_watchdog.py",
+      "sha256": "C962CE44484C4C08F190205E2F0506FC17E7E4D37757AF3EA0997788598F12F6"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/verify_mqtt_integration.py",
+      "sha256": "C6DD447C3C7B40D9EA275A9B64B440D37E4A0FBDEEB131D5239E394571BC11D4"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/__init__.py",
+      "sha256": "685829C294D23BB1FD8D8287CD0250A89A512B63D605432084C38AB8234A1A47"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0001_initial.py",
+      "sha256": "6176A8398D34AD365E266D9F5659BFF1C4BBC5BDC7561F3FCDBB3790A8CF7E4E"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0002_provisioningrequest.py",
+      "sha256": "B86B91B5FD8DD16F1278E2409CE48970C114CE2B48C4CAE58822DBB6846AB643"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0003_industrial_platform.py",
+      "sha256": "93C14BE5FA7D8E1438309E63391F374C83333661DD78CEC4FBED8C0AB4EB9B65"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0004_assetcustody_deviceassignment_devicecommand_and_more.py",
+      "sha256": "63B040EFB908E3D8E0920EFE53DC4DB9710D3DCF7C53A5C381F8A537E2655DE6"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0005_devicecommand_request_digest_devicediscovery_version_and_more.py",
+      "sha256": "9EBC8ACC343612BD8E9F19BE4B2C07B246B6405346689061683CC905422765D8"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0006_node_latest_gas_resistance_node_latest_pressure_and_more.py",
+      "sha256": "62AEB6030415B01514334B62F6C879B300D3030B96C2927EA8E4ED62C9C4934B"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0007_personnel_operational_role.py",
+      "sha256": "C041727096BCDD26FC2B51371381FBD69B27460DC47A37AF07EF7B52D9B2CE96"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0008_measurement_validity.py",
+      "sha256": "074397768CF4ED4D1484B5AFE76493406FD353BF9B1FBD9F4DB3A6E4CE0D61B9"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0009_node_diagnostics.py",
+      "sha256": "4089952EE73D923BF58283540F8F73F261B5CCEAB2F4AB1F5A03245B2BAD7F1B"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0010_event_body_digest.py",
+      "sha256": "27CB5D79274D6FDD8139E52E61458EA2BC1AFCA56364522893DCC5CCCE96A597"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0011_observation_capture.py",
+      "sha256": "90BCCA0B6637B97F79B2631189C036FE31F7474059DB6E26C400F2CA34C366C8"
+    },
+    {
+      "path": "backend/django/mining_api/models.py",
+      "sha256": "EE6E9605F2605ACE3FC14CFD11AFC71177CEA445986190D742F631B1BFCA8E98"
+    },
+    {
+      "path": "backend/django/mining_api/operational_receipts.py",
+      "sha256": "412EFA502E1C08DFD68E4C400896AD0028E0E33897110CF9687FABAF8E15926C"
+    },
+    {
+      "path": "backend/django/mining_api/operational_wire.py",
+      "sha256": "26E8D1DA166C586E968E6F7D2E2EA3D19B9BBAD197A009672ADA4EB556472007"
+    },
+    {
+      "path": "backend/django/mining_api/operations.py",
+      "sha256": "E65BD90E69CF68683DA6EACBD619D736DFA83420FFC555BBB764F650E43D02A4"
+    },
+    {
+      "path": "backend/django/mining_api/personnel.py",
+      "sha256": "71063842190279A1C11F85A477C2C4A24C9419A17965D24D3A26442EFF5257FF"
+    },
+    {
+      "path": "backend/django/mining_api/platform_views.py",
+      "sha256": "F70183EB1C6C37A7678570A02733C278BEC4BE2A6D978FB4717B29A08B4B387B"
+    },
+    {
+      "path": "backend/django/mining_api/routing.py",
+      "sha256": "0F283EBF162D39131E75E59229D2F8922F69F9A61B6CC0594A689DCE761AF472"
+    },
+    {
+      "path": "backend/django/mining_api/serializers.py",
+      "sha256": "F4F5D7C2F17FFEC447BA01F3168B1FD6CCF030D3AD81F843333D12E26EF8CA9B"
+    },
+    {
+      "path": "backend/django/mining_api/test_assets.py",
+      "sha256": "56F7E26EC37E3E4FDC1B31DDDBAFA3A47F4AC55D9C94032395314741A8FC3494"
+    },
+    {
+      "path": "backend/django/mining_api/test_capture_time.py",
+      "sha256": "078FCC494B880C7F8A3A567184A0966A6479003AB07C19D1333FE09C527E33D5"
+    },
+    {
+      "path": "backend/django/mining_api/test_contract_integration.py",
+      "sha256": "13F6CD5C5C4E68853C587878F932884D45D193D9B9F5E95B20D30CCAC1CF40D2"
+    },
+    {
+      "path": "backend/django/mining_api/test_event_receipts.py",
+      "sha256": "DC6B45360460804F963E49A22F1D65BF37B85ED5224FE31E86F874545E945655"
+    },
+    {
+      "path": "backend/django/mining_api/test_personnel_migration.py",
+      "sha256": "342AB8077E2C97BC5AC5CA8E43BC28B7686CA2873E4F41CC31FC264AA3794FD2"
+    },
+    {
+      "path": "backend/django/mining_api/test_platform.py",
+      "sha256": "52F1412F9CDB59F113E2F362025C8811385FE3E39B6574641D0EFA52835F5620"
+    },
+    {
+      "path": "backend/django/mining_api/test_sensor_validity.py",
+      "sha256": "84D034AFBB411EFC2A12FE9EF6CB12E0443C877A546C379CD6EFEF389E7CC2AA"
+    },
+    {
+      "path": "backend/django/mining_api/test_v2_tracking.py",
+      "sha256": "1FAFBFE077A58F08E6B52BA1B0C961669E62304253A5DC43CCA02F8787706414"
+    },
+    {
+      "path": "backend/django/mining_api/test_wire_v3.py",
+      "sha256": "9B6A3D5CD23E150C7E2FBFC88E4EABB41F1B89F407C6EEE2A9E22E4AAFADBAA3"
+    },
+    {
+      "path": "backend/django/mining_api/tests.py",
+      "sha256": "AFD3CE5B45577A35930F01B3CDA8CBD5003593B51CB1CC3A1EEE1306385096FE"
+    },
+    {
+      "path": "backend/django/mining_api/time_policy.py",
+      "sha256": "F601C704991FFE0C94B7F2F0C9AF04F64F6F000E32F6D6698F047B44EF567717"
+    },
+    {
+      "path": "backend/django/mining_api/urls.py",
+      "sha256": "DC8E9764AB06BD2B2FB7781F07D7ED429BB15947967BDCBECDCBB74345DEE510"
+    },
+    {
+      "path": "backend/django/mining_api/views.py",
+      "sha256": "4A409AD70D9DCEA38529974A9047D4568C7B998E76370CC61196F385BE704DDB"
+    },
+    {
+      "path": "backend/django/mining_api/wire_validation.py",
+      "sha256": "9934791C4FED8244B88980EA3BB29789BFCADABEBCEDFA0F7E678F5267C84794"
+    },
+    {
+      "path": "backend/django/requirements.txt",
+      "sha256": "4BE44E472FB57A9C168F7B129D38734B82A5249EAA7D79F895B8596998582E23"
+    },
+    {
+      "path": "backend/rocket/Cargo.toml",
+      "sha256": "8072A9060F9111924E0EB4EA7C621855968C1812B987B8C1524A292A6DF67482"
+    },
+    {
+      "path": "backend/rocket/Dockerfile",
+      "sha256": "C40CC36BD6DA4018797F37BA2DAD4F033693AFBFDB601C39EEE381329D2093F3"
+    },
+    {
+      "path": "backend/rocket/README.md",
+      "sha256": "47E80C2E41860D5734BA2CE6FDBDD9BB1A57326EF0BF5096B3382501F505E696"
+    },
+    {
+      "path": "backend/rocket/src/auth.rs",
+      "sha256": "E745494FB5CDCC2DBBC42C61CFDDD1C63203EBDC3BC2B1D5FD31A56C201DDA84"
+    },
+    {
+      "path": "backend/rocket/src/cors.rs",
+      "sha256": "1B59A40104ECEDC0430932159E4F7D0271544F22F17605AFF11C995E3BAF81BA"
+    },
+    {
+      "path": "backend/rocket/src/db.rs",
+      "sha256": "6D0ECEA0EB9248BDE3BAA9B25D4F4B78DF29AE0B6F9126442E8B5262A4B3C86E"
+    },
+    {
+      "path": "backend/rocket/src/main.rs",
+      "sha256": "23E612B3FE16F5174AC7EBDAE273F34D1B98911E82C21B68B0817FF225F2D9C1"
+    },
+    {
+      "path": "backend/rocket/src/models.rs",
+      "sha256": "8215555E7CE2BEBBA6CA13880EE9431E00C338372AD733359A95B9485AA3C61C"
+    },
+    {
+      "path": "backend/rocket/src/routes/alert.rs",
+      "sha256": "A8BD8FF84E7928EF2E43F2B419455524B29C85154C7D7FA136F13D6F24A9FCDB"
+    },
+    {
+      "path": "backend/rocket/src/routes/audit.rs",
+      "sha256": "2A7FEE266558E7F0EEACB21F3EF1C530E83B69FEB51531AD2E4B61944F6FCAAC"
+    },
+    {
+      "path": "backend/rocket/src/routes/health.rs",
+      "sha256": "27E61AB0D76EE2700F51BC2428D306ADF2E8295F039B30D81C06A52D91DC4725"
+    },
+    {
+      "path": "backend/rocket/src/routes/heartbeat.rs",
+      "sha256": "C05EAE8E26C57A5B282534DE267A2483F18C9E95BE6C27F15097DC94C54C57E6"
+    },
+    {
+      "path": "backend/rocket/src/routes/mod.rs",
+      "sha256": "85BDE2BB365BDA07F27186F0D15914B58C05A359F04216F6FF9337C92239A871"
+    },
+    {
+      "path": "backend/rocket/src/routes/nodes.rs",
+      "sha256": "3E089030FEE7D52502A56E86A07D804F0489C1F8ACCD246198A5D823AAA86EE5"
+    },
+    {
+      "path": "backend/rocket/src/routes/provisioning.rs",
+      "sha256": "1275D7231260C9C8A7432CF21198BCC0CB32FA4FCC6F27CA9C3BEBA7BC4ED284"
+    },
+    {
+      "path": "backend/rocket/src/routes/summary.rs",
+      "sha256": "C61831F4447F93211BB03A24A17DE43702AFE9DEDC25DBDC22845EF31ECEE2E4"
+    },
+    {
+      "path": "backend/rocket/src/routes/telemetry.rs",
+      "sha256": "2AB415CCB2DA90BC1FDCA99FD45C79FF3951B9A82EFE74D4E3D19BAAEBDA0034"
+    },
+    {
+      "path": "backend/rocket/src/watchdog.rs",
+      "sha256": "3E6034E336A3867BD1CA105397D7E1AC207A8A1D0C615899D7B3EE7EF2DD5AC3"
+    },
+    {
+      "path": "ComPallete/.theia/launch.json",
+      "sha256": "9D3610570F0433F5FAC5961BB8C90FA5CA1B09B2D0B5324D2784F4039BBA0B38"
+    },
+    {
+      "path": "ComPallete/CaptivePortalManager.cpp",
+      "sha256": "A219D4A6B63661E57A0E750B24B1E86006DFE7C74AD5E3544AA2BC74BD7213D1"
+    },
+    {
+      "path": "ComPallete/CaptivePortalManager.h",
+      "sha256": "9595273E03D3A5B948075203BA5BB6FC590BCF3AA191E94158E7075161A07A61"
+    },
+    {
+      "path": "ComPallete/CaptureMetadata.h",
+      "sha256": "929D38758F963B48B3E65073D8795FE9825D506712F848406F56F097701467E7"
+    },
+    {
+      "path": "ComPallete/CommandHandler.h",
+      "sha256": "DCAACCDC3B8FB032FF08EBD8C27ACC328E4507F7FA73F0605BA6193BD0C45FF6"
+    },
+    {
+      "path": "ComPallete/ComPallete.ino",
+      "sha256": "79196AC43DEB07AAF8C4F207FFF959E8618868F99991D0E6A3A6650F5B5BF49D"
+    },
+    {
+      "path": "ComPallete/Config.h",
+      "sha256": "7C95FECF58EC88BBBC471311F1A9D927635C1D6423D4A2A3F4649ED52C361577"
+    },
+    {
+      "path": "ComPallete/DeviceTrust.cpp",
+      "sha256": "522EBF3A48B7B811F6B179FA05561DE8B06CD4278B6F0B63124AC2040E04F61E"
+    },
+    {
+      "path": "ComPallete/DeviceTrust.h",
+      "sha256": "065CA69E9A3DD15E81D0471A71570C29AC2516D3BF4E407CA1668A2F48E9D792"
+    },
+    {
+      "path": "ComPallete/GatewayManager.cpp",
+      "sha256": "C5E66F07EFDC6CFF553993414ECB92CCFBAFF5A052908064FA5DFF3DE6546BAE"
+    },
+    {
+      "path": "ComPallete/GatewayManager.h",
+      "sha256": "8B74F1C54A5B8F905B700580EB128C5AAD2BF8761A2B363B8EC0A6C954723E7F"
+    },
+    {
+      "path": "ComPallete/LocalAlarmStore.cpp",
+      "sha256": "7CE6833BCEACBC35CE298924FA2C7FF7F64A8FB994712623A2FA342E03D70180"
+    },
+    {
+      "path": "ComPallete/LocalAlarmStore.h",
+      "sha256": "D144338C88E6C71DBCD26FE09E62DC1D8E99DCF9D1A41BCB1FC8DCA058E1103F"
+    },
+    {
+      "path": "ComPallete/Logging.h",
+      "sha256": "B8D040F9C8EEC0C9D40720917B05C6E95A410B42C09F8DFFB900D2BD622E5550"
+    },
+    {
+      "path": "ComPallete/MqttUplink.cpp",
+      "sha256": "5C7887C6517BBF0F866A5D5F28539E6BCE9348608E52D8194FBA88A7DEF2008D"
+    },
+    {
+      "path": "ComPallete/MqttUplink.h",
+      "sha256": "278694AF01FE0E525D35257661D1329DA037275E609A087E11F58CD3396C7B60"
+    },
+    {
+      "path": "ComPallete/NodeConfigManager.cpp",
+      "sha256": "325CC2F547F9B035F5983368344F75B95A9901CD8E16D9D9AA3509D51DB95BA7"
+    },
+    {
+      "path": "ComPallete/NodeConfigManager.h",
+      "sha256": "AAE05A44A3A3E31341F15585593528078DBCC35CF2950A6FBE587A226DF7EA55"
+    },
+    {
+      "path": "ComPallete/OfflineBuffer.cpp",
+      "sha256": "8131F257210303FEBA007BBB9EA886A4A8F85CD907AC79EF519C095AB87C5E30"
+    },
+    {
+      "path": "ComPallete/OfflineBuffer.h",
+      "sha256": "729A028794560A00A0D7C389DE4AFDD6830F29DC6BABC4751F91739F0D87E06D"
+    },
+    {
+      "path": "ComPallete/Protocol.cpp",
+      "sha256": "09D4DE1481137D75D6C05D8A83A0D3F9C0C9CFA95B30783C84F31FB04F4121F3"
+    },
+    {
+      "path": "ComPallete/Protocol.h",
+      "sha256": "51DFF918573BDD8A423ECA917181B351D2C14D2CB69431A762925A400A42F74F"
+    },
+    {
+      "path": "ComPallete/RadioDiagnostics.cpp",
+      "sha256": "E39C4052E05041E6953D90980C085F717E26775C9E2FA4DD72EE3F26E30DFBAE"
+    },
+    {
+      "path": "ComPallete/RadioDiagnostics.h",
+      "sha256": "5725E109E6A6F4E285138E6E7F14D9F79B2BB88B2A33F2A6B814EA2B02B9E114"
+    },
+    {
+      "path": "ComPallete/ReceiptValidation.h",
+      "sha256": "79D0ED3FCC32FAD5D74074CA342860079A9E2E351D94D794F6A42D97540FC4D3"
+    },
+    {
+      "path": "ComPallete/SafetyLogic.h",
+      "sha256": "BD62145D999CECF75F8E53F04AAC5593146770B8DCD0628B6A0112BC661ACC8D"
+    },
+    {
+      "path": "ComPallete/SamplingSchedule.h",
+      "sha256": "FC317CB7CD0247E087F1D8EFF7FFCF0BF698F65C1D833A371F2BE8FDC689133A"
+    },
+    {
+      "path": "ComPallete/SensorHAL.cpp",
+      "sha256": "10FA728AEE11A32B250DD44F02BA6DC0184F35213051969C566BC08C73C152CA"
+    },
+    {
+      "path": "ComPallete/SensorHAL.h",
+      "sha256": "5E4AE1D9F544B3FC85CD1ECBBBB8EC7BBDEDF07C73483405D27EB19FC02AB26E"
+    },
+    {
+      "path": "ComPallete/SensorRuntime.cpp",
+      "sha256": "348D4F0D548A1F7F27E4ADC6A4F3DF5760F2723C18F5A41C35EA8C87AEF8D9D4"
+    },
+    {
+      "path": "ComPallete/SensorRuntime.h",
+      "sha256": "F62370E71F3F4B1B48CF9215DF425DECDD2C093CB443536781DFF43C3DB58512"
+    },
+    {
+      "path": "ComPallete/SensorWatchdog.cpp",
+      "sha256": "251A94E1A91ADB28829BE72AABBE0F86AE52CCFEE20056E08ED7D9DE8937231D"
+    },
+    {
+      "path": "ComPallete/SensorWatchdog.h",
+      "sha256": "E1891D2AE034B3EF1CAAF959B4BD8D60389EDE71899AEAFB6E799F25B1BF4CD8"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/bme68x_defs.h",
+      "sha256": "5F59C0BAFBCC416C091A1A1CC40BB7362F0B48EA02AC7FA5197813F491DE01AA"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/bme68x.c",
+      "sha256": "BAD525EA57FE57A5D7DDA19D287781BCBAB50FDBF2DEDEA737C16B206CBE0157"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/bme68x.h",
+      "sha256": "09ED6BABF92955CED360790958E2E2F03EFB85BC4F0A8A864A4151A905EAF0CA"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/LICENSE",
+      "sha256": "68F4FD203169BAC03CC4A0BE2958BB4E406A143D2EE9A111F70254C9D4EC859A"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/UPSTREAM.md",
+      "sha256": "7862BDF5A7658E4140A8979550EE34B542B6FFC39F80DAC2F40A134A97AA8DEB"
+    },
+    {
+      "path": "ComPallete/WireAuthentication.cpp",
+      "sha256": "8AC163A0A5389A72DE5DC71ED42C918BC62C8202F1910CDFB7B776A6FB83BBA0"
+    },
+    {
+      "path": "ComPallete/WireAuthentication.h",
+      "sha256": "6A5B856DE943F57DF2C2416AD0C00541C1661C613353E5B6EB363451EC260E61"
+    },
+    {
+      "path": "ComPallete/ZoneTracker.cpp",
+      "sha256": "B2ECC21968312F1ED9B355721642C6F7A429B771CE88F0B9BF6213E4D44F1B18"
+    },
+    {
+      "path": "ComPallete/ZoneTracker.h",
+      "sha256": "FC4F6C15E5998F8133A6DF4673DCDAA4C2A4BB1AA5C35C7DC117C204E2C26D61"
+    },
+    {
+      "path": "deploy/mosquitto/acl.example",
+      "sha256": "B51E94387D398B887ADC7582D244B2DB58CE022F3F4B4EDCAFE7FF82221D1EAB"
+    },
+    {
+      "path": "deploy/mosquitto/mosquitto.conf",
+      "sha256": "BF46A23CE82201D7FCB6AA43241D1D7E854EC02ACDC2827D2DAEA3E58390A512"
+    },
+    {
+      "path": "docker-compose.mqtt.yml",
+      "sha256": "8B29F08CD61E465DA76A25DE8774B1EE5DAFD5D34F99AB9EA01B3DB2275D5497"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "A1F939014C5F2B97E6462C112C5D2D22650FDC6216F463B5A61AB805F2BBAF8F"
+    },
+    {
+      "path": "docs/api-integration-repair.md",
+      "sha256": "10ACF05852EACD0CE82E8785FE48CED9989E3C71B92D16ABC36398F438CF2F28"
+    },
+    {
+      "path": "docs/firmware-logging.md",
+      "sha256": "84175CF9894AB1B0CBB9DDB91F495C8DB43FEED3C03AC88ED5BBFCA1B25E425E"
+    },
+    {
+      "path": "docs/pilot-goal-c-bench-checks.md",
+      "sha256": "AC55C20119A55EB3F7DD6E29116B8B8CE0BA74DC7B97CA69F6DEB7A9DB1F0826"
+    },
+    {
+      "path": "docs/pilot-hardening.md",
+      "sha256": "EAC734C7FD9DDD361E23E84189C0A98673E884395FDECD8A525D77320DB8CDFD"
+    },
+    {
+      "path": "docs/pilot-security-contract.md",
+      "sha256": "D33368E4E5C23E04FCA929C3572AAC242C78E41A186ECB784EDB9D788C489507"
+    },
+    {
+      "path": "docs/platform-implementation.md",
+      "sha256": "7F9FC507F796B978BD90BCBE75806174FE7BFE70E089CFA4B44FC70FCB98EA83"
+    },
+    {
+      "path": "docs/verification/mqtt-commands-2026-11-21.json",
+      "sha256": "B3076AD3B4939F8494230D07B2ECAEC00CE9E5F7450A0CE0C77A82409849223F"
+    },
+    {
+      "path": "docs/verification/mqtt-load-2026-11-21.json",
+      "sha256": "F004EFFEFCD3F4C33FD96F664D270D9ADBEA4E33CF685D2B532F4A223B9F390D"
+    },
+    {
+      "path": "docs/verification/mqtt-recovery-2026-11-21.json",
+      "sha256": "C1ACC836538A0277CD2EF452B4B527FBB724C33F5C0B361A6B2025E581B1A1FC"
+    },
+    {
+      "path": "docs/verification/mqtt-revocation-2026-11-21.json",
+      "sha256": "2214537D0DD5DB78859E3D70422F98A8B03DAA810A92C15EC44E25E924399DAB"
+    },
+    {
+      "path": "docs/verification/pilot-b1-2026-11-30.json",
+      "sha256": "088070B06029367652032FFBC8A358F250B756C0913945803DEEF47A72CAF287"
+    },
+    {
+      "path": "docs/verification/pilot-b2-2026-11-30.json",
+      "sha256": "1618A1E01FBB9C2009C9BE00E40D8BCED47A55E8B09E6DDE6348C01ACB46FD2E"
+    },
+    {
+      "path": "docs/verification/pilot-b3-2026-11-30.json",
+      "sha256": "41CD38B20E167EB700B15E756CBC5FABA2C58F3B97D0F701E886FD384989D1AE"
+    },
+    {
+      "path": "docs/verification/pilot-b4-2026-11-30.json",
+      "sha256": "A320D9EC3E6F1F27AA73936BDD350A37A4AB7B2820E3F2C4DF4A452F841C147C"
+    },
+    {
+      "path": "docs/verification/pilot-b5-2026-11-30.json",
+      "sha256": "A5B2601AF05F4C898EEBD789AD9EA92B6BD3A6C74CF93EEEA782E338D249281D"
+    },
+    {
+      "path": "docs/verification/pilot-baseline-2026-11-30.json",
+      "sha256": "0753F9215FB4F12F40A791C5AD7C44907C3AB5848A3C1497669BC81F45DD5649"
+    },
+    {
+      "path": "docs/verification/pilot-c1-2026-11-30.json",
+      "sha256": "1005D591C9CB28C896C3548C0DB9A7B511698DB836CB44045F4727AE05E3D283"
+    },
+    {
+      "path": "docs/verification/pilot-c2-2026-11-30.json",
+      "sha256": "F118F53DB8175E43EB0836D09F1D16C9C8547CAB79F3A1DC39C28A314AB93CEA"
+    },
+    {
+      "path": "docs/verification/pilot-c3-2026-11-30.json",
+      "sha256": "C5639387C06186EF3F79C754786884BC09F4BC97354E2D8FFE17268B8597D7E3"
+    },
+    {
+      "path": "docs/verification/pilot-c4-2026-11-30.json",
+      "sha256": "AADF05195DF537F830420E25CA01EE1F8A7D100BDFFCC286E57922874D821FE3"
+    },
+    {
+      "path": "frontend/react/.dockerignore",
+      "sha256": "9B940F20929727F7925FF53365BBD84ABA0A77328EE627031B92CF027B87281D"
+    },
+    {
+      "path": "frontend/react/.gitignore",
+      "sha256": "8669A075281AB3A9BC1C4CB8BB6FB43DCE0C0EBE40117219D16D5A7A8831F13B"
+    },
+    {
+      "path": "frontend/react/Dockerfile",
+      "sha256": "23F6EB321B8B1C2D67A92F2F254ED53A1112F22C8C6C01B197720950FC2710B7"
+    },
+    {
+      "path": "frontend/react/index.html",
+      "sha256": "A376355A504EC2F2FD3F62579345161F7A742AA3D4416666A21A4394C020601D"
+    },
+    {
+      "path": "frontend/react/nginx.conf",
+      "sha256": "2F6EDD8D2382AF7B73999B43CEA00689A1700E0D1CAF6949FF323B252347383B"
+    },
+    {
+      "path": "frontend/react/package-lock.json",
+      "sha256": "09E5A5AB8926DB39C704F5FF3118008E6CA14FFD8E8D435D7AF3A012045DC087"
+    },
+    {
+      "path": "frontend/react/package.json",
+      "sha256": "66D5BCAC69D565CE12856A8059FFBBB87544C207062A3DC2ECF2A7A46AD6FB37"
+    },
+    {
+      "path": "frontend/react/playwright.config.ts",
+      "sha256": "D067CD7557D1FBC588161E862057C33DA9AAEC203E09347DEB648A7A4B9CA6DC"
+    },
+    {
+      "path": "frontend/react/src/App.tsx",
+      "sha256": "49DBB3D96CB29F347A648409F15F6B12508D4591FCA12C6506143952F6DBBAEF"
+    },
+    {
+      "path": "frontend/react/src/buildInfo.ts",
+      "sha256": "5237C06D0004C42CE19B7BB59287D5C731F4FAA6DEE45A39E18EADFD32C961ED"
+    },
+    {
+      "path": "frontend/react/src/components/AuditFeed.tsx",
+      "sha256": "DCB9765E453270ECE966B6ABC79DA6F7C140C3011B9C767975579F61686D6028"
+    },
+    {
+      "path": "frontend/react/src/components/AuthGate.tsx",
+      "sha256": "25776AA5592CD17E72514AACA7EFF51756A110003760E062D0D60CAEFAF8BE6E"
+    },
+    {
+      "path": "frontend/react/src/components/CommissioningModal.tsx",
+      "sha256": "41FA0AB2668B4684044CA54CFC2A737A885921AFE0A7B26E7B1A135ECD48D1BC"
+    },
+    {
+      "path": "frontend/react/src/components/EmergencyBanner.tsx",
+      "sha256": "433A7D2D62EA80DE7F7566AE2D942486ABAE9E7D0AB590740DD933444553C293"
+    },
+    {
+      "path": "frontend/react/src/components/Header.tsx",
+      "sha256": "C2F602C6CCB3BCA00E6C3AA8B290920432F9857A25BD93E6B4F55FF9205A4414"
+    },
+    {
+      "path": "frontend/react/src/components/KpiMetrics.tsx",
+      "sha256": "F6D7C714847909E69FBBF1ABA3B22BC47BD1F8D6F8C655E31FF5E1A6F6BC577B"
+    },
+    {
+      "path": "frontend/react/src/components/MinerDetailsDrawer.tsx",
+      "sha256": "F6F1201187E1D4FD5173ACE5A4A2EF67BC453DB81EFF0A5422FD857861137CA0"
+    },
+    {
+      "path": "frontend/react/src/components/Modals.tsx",
+      "sha256": "5DED42107144B9F807599CB55C491BC8AA74E61604C7F2B7BC735A0568EC9FE0"
+    },
+    {
+      "path": "frontend/react/src/components/PersonnelMatrix.tsx",
+      "sha256": "C974D4F4F920DB8084A954B675A102DF0D4417D4307D0E93DB30028358D5C90B"
+    },
+    {
+      "path": "frontend/react/src/components/PrimaryTimelineChart.tsx",
+      "sha256": "4A91E3972649425E805241ED8C71C361048088991B4F819E7C50A1BE0D0AE57E"
+    },
+    {
+      "path": "frontend/react/src/components/SpatialZones.tsx",
+      "sha256": "09ED51E4F44170DDFF542DF88C3C3AEB150AE24C39C7B01EC38D9CC06567F0FB"
+    },
+    {
+      "path": "frontend/react/src/components/TelemetryChart.tsx",
+      "sha256": "EF5868648AFD7F226F665855C99C533F5DC3481FD7944921A3AC756582794491"
+    },
+    {
+      "path": "frontend/react/src/index.css",
+      "sha256": "82259003431062719D93EE5EE1867A28982B60D30D6FA8BC57021079B0BF3CE4"
+    },
+    {
+      "path": "frontend/react/src/main.tsx",
+      "sha256": "4A7ABF9A7F6AD5FD7D2737F5347F719B5A5AB0C2F8D8DF9A8944B89B811F2053"
+    },
+    {
+      "path": "frontend/react/src/pages/AdministrationPages.tsx",
+      "sha256": "3F9D368A8D69AF9ADDA5118F83CEAF56250D4C09D014BAC646A596EA752F503A"
+    },
+    {
+      "path": "frontend/react/src/pages/AlertsPage.tsx",
+      "sha256": "38B3D49116754BAB6813E54FC2016C05ECCC5AE85BD6BFEA967E58AB56FB61C6"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/AssetActionDialog.tsx",
+      "sha256": "6C36005D6BED0FF399BD01145B5A9C4A5236594B4A6835737C04932878CE1FAF"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/AssetDetailsPage.tsx",
+      "sha256": "B187B55B4C2570B1BE881279705F41D5057CB9034F03D2D6DEAFB315A74B2B99"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/assets.css",
+      "sha256": "AFD57E9B1FF0E29DED0C5CF54781FF11E75253FC3649E68B5E8EE3DC0578D6B3"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/AssetsPage.tsx",
+      "sha256": "A8D8957CB46F6383B2353C8098265F68C4E6FFC72AEFA561FC234FB69030CCA5"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/workflow.tsx",
+      "sha256": "76488093097E6BB3A609C05B2EC3F786936D3CAEAA9355E0D5B3282E1681998C"
+    },
+    {
+      "path": "frontend/react/src/pages/dashboard/dashboard.css",
+      "sha256": "847318DF3410025EC1CE105F65607C628716BD04267840280B113AB6517A416E"
+    },
+    {
+      "path": "frontend/react/src/pages/dashboard/dashboardModel.ts",
+      "sha256": "4A7B850309C8040D7637B0A5D6D5480A0DB72C3FB00EAEF786876A56962E08AE"
+    },
+    {
+      "path": "frontend/react/src/pages/dashboard/DashboardPanels.tsx",
+      "sha256": "8460DF383B691E9D1076363C9B89804645C32B2892C19FB0A61018DFE677F7B4"
+    },
+    {
+      "path": "frontend/react/src/pages/DashboardPage.tsx",
+      "sha256": "3B728B913CCE8063C28875DC7260CA6712031AEC32A604AF9715F66BE015EFFB"
+    },
+    {
+      "path": "frontend/react/src/pages/EntityDetailPage.tsx",
+      "sha256": "4D587853EACAFA7261898021BC6EA494A370FD189C965BBC4CF452FCAC6334F7"
+    },
+    {
+      "path": "frontend/react/src/pages/environment/environment.css",
+      "sha256": "A183FFBA24988DD73D89E87AF45AF709E5FBCED01146A73BE8C3FD89040BEF25"
+    },
+    {
+      "path": "frontend/react/src/pages/environment/EnvironmentalPage.tsx",
+      "sha256": "96E657CC1D9CD06B0EC75020DC4B8773E3D07610903C8638BCAA7E0E74413D76"
+    },
+    {
+      "path": "frontend/react/src/pages/GatewaysPage.tsx",
+      "sha256": "563FF740EC617EBB669A3F51B0570CA9136359425DE994643FEF43DD82475850"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/DeviceEvidence.tsx",
+      "sha256": "B87F936B17B0CD7DD85DD7F7885AD16097280762543B0488CD02ABAB4AE0AB2B"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/infrastructure.css",
+      "sha256": "26163E5CFB9B7984D30477BACA32573DF85B5F35F44A737765804B22035DFE55"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/registry.ts",
+      "sha256": "236FFDD0F7409689554EB13AF2E9C805E361E93954B60C560B882DDF25DA2E78"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/RegistryPages.tsx",
+      "sha256": "684DCE431CC9229B46782CB2C309AE3AF0911E60BAA4FA2E44D289EAFBC54CC9"
+    },
+    {
+      "path": "frontend/react/src/pages/MonitoringPages.tsx",
+      "sha256": "74463879EA27DFEBDD90BFB24701493F61EED12C1F9B40891EE7D4B3AF8B9D84"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/PersonDetailsPage.tsx",
+      "sha256": "518B33951802C5F94AB5DBBC843A95D69281A20220844E2CD9A583CF8DE6C46D"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/personnel.css",
+      "sha256": "2E95CC755BB492B424B92F7272FED752F89BC3E5FBA248966183090121302FD6"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/PersonnelPage.tsx",
+      "sha256": "AA86BAA7318007618825F25BA6B2A4FBCDFC0F4E5EFD8CCE837909FF1EDF5DBE"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/workflow.tsx",
+      "sha256": "138E6736820E6911978DB6CD5A4B602B074781EB28476BB3EEC48783EE88E831"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/audio.ts",
+      "sha256": "FCDFD9A50AC8FD22F0D632A80E7B4D5CEAB00C539A02BD1F6867DA7369CF5460"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/index.ts",
+      "sha256": "B00B26BE7E3309CB95EF5563D399D7A949637D07A50C9CC031AD611279031BE5"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/NetworkGatewayTab.tsx",
+      "sha256": "4EB681C06990C6F86A37F5DD17C0C53E98FF02FF758FC44140A8F6F8F6E5499C"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/OperatorPreferencesTab.tsx",
+      "sha256": "35AF471E151CDAAF3C18776AC053685FA2919BE8F2AFBDFE81A693CE9F9F4E00"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SafetyThresholdsTab.tsx",
+      "sha256": "3CF5F133B988D743C4FD1DDC958BA512BC5C38E208E293C1E88D788462EF06DD"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SettingsPage.tsx",
+      "sha256": "92FF6A25396D6BE1A87AFB74167834060D96831A65C6FDEC4924E8840215D2AD"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SiteProfileTab.tsx",
+      "sha256": "16A2C3AFBB07D541C4412D207C9D9326D760B0437701B15D9B10387E6A7A6957"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SystemIntegrationsTab.tsx",
+      "sha256": "464955C155EC5A67BE1687AFF726AEBC7CD07E8F7866C056A100AAC88DEC0674"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/model.ts",
+      "sha256": "D947A919FDAB4DED333136F06CDAF37EF331FEFE59945999354321F4E30BE58C"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/PlanMap.tsx",
+      "sha256": "877CDC7F094A6E937A6188127A5A306416AA603368871EF921311A767972AD66"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/SchematicMap.tsx",
+      "sha256": "A3A5CB7023204964E03F7ABCB26C7A6E687C9396DD404542DE8CBE4B91449484"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/twin.css",
+      "sha256": "E520CD3616F0E2DFE3AA29703746D7B3EB2CDFC9CA05145D7288ECC3B9CF76D2"
+    },
+    {
+      "path": "frontend/react/src/pages/TwinPage.tsx",
+      "sha256": "19DFC19639BFB84787A14789BB014FB90F6D35989562F601070BEAF6D6277E77"
+    },
+    {
+      "path": "frontend/react/src/platform/AlertSessionContext.tsx",
+      "sha256": "2B7A2917BA9760DA77493E0496BDA3515ADE9B2DB9B6340BB8C09D524A2AC5DF"
+    },
+    {
+      "path": "frontend/react/src/platform/AppShell.tsx",
+      "sha256": "8C5CF71B2E81BC99E35EAA245EE791EB092BEEE86A95666A867DCE73BCD63035"
+    },
+    {
+      "path": "frontend/react/src/platform/BackendConnection.tsx",
+      "sha256": "080D8AB3B2F776CB1EE6348622F3CC2FDA7D7FFAF0996BCBDA59FEEAE21F63B2"
+    },
+    {
+      "path": "frontend/react/src/platform/feed.tsx",
+      "sha256": "B748F999D74C7DC36218022610E8CD0222BE6E411A258D55ADA2A051A2644CB4"
+    },
+    {
+      "path": "frontend/react/src/platform/form/FileDropzone.tsx",
+      "sha256": "D80A9E97B4A7B83A90285F2D669BD241D1FA9E2202DCB31A6E97721B8B0F9586"
+    },
+    {
+      "path": "frontend/react/src/platform/form/FormField.tsx",
+      "sha256": "CF6D4AFB1B55F57EE5283D280516C1D049C3A2D982E42C5C38C95ED932BCC76D"
+    },
+    {
+      "path": "frontend/react/src/platform/form/index.ts",
+      "sha256": "07AD7A39287A9D1A4F28979F9BE2C692463C6B2D984C17387ABCFEA2DA380AE5"
+    },
+    {
+      "path": "frontend/react/src/platform/form/Input.tsx",
+      "sha256": "41CA4B626330A1273ACC6AF94C31AF74B709DB2AFEEEA94B2A53C004C0809BEF"
+    },
+    {
+      "path": "frontend/react/src/platform/form/PasswordInput.tsx",
+      "sha256": "0F6936B80BDD92A72A82771DF5A36FB2B9A6C509828043836E258515762AF963"
+    },
+    {
+      "path": "frontend/react/src/platform/form/SearchInput.tsx",
+      "sha256": "D79805F28A0B8BEE1E58ECFDF5FC73D41A45B055467B864064C7B9D354E3105F"
+    },
+    {
+      "path": "frontend/react/src/platform/form/Select.tsx",
+      "sha256": "0136C1A5B0C3ED599A8E52970169C8F50B2AEAF38A09A097BA3A7059724C124D"
+    },
+    {
+      "path": "frontend/react/src/platform/form/Textarea.tsx",
+      "sha256": "6321414821BF8851D85FD8A58A32DB8B9F0F3F965BD30A052D7DAA067607E1B6"
+    },
+    {
+      "path": "frontend/react/src/platform/index.ts",
+      "sha256": "299F2959C13B7A48F85AAF032948DA6E7DB417725D84A5B30956EFCE12DE7C32"
+    },
+    {
+      "path": "frontend/react/src/platform/loading.tsx",
+      "sha256": "79028FB102E8E57DDD56399CF4E10ED8276F0543B788F2E4CBD7A839A80A2922"
+    },
+    {
+      "path": "frontend/react/src/platform/Modal.tsx",
+      "sha256": "2A87C56FFB8D8F7A1F75485B3BCB7866B533697E77F2B2484BAC111CE584406B"
+    },
+    {
+      "path": "frontend/react/src/platform/motion.ts",
+      "sha256": "1406A3D3C9EB4F23CB8F7FB5A4F5DD7E959F6E55A833023A5D8F14076AE2DDCF"
+    },
+    {
+      "path": "frontend/react/src/platform/Navbar.tsx",
+      "sha256": "6B8B6B912D1368BDAA916E3ED6D8C0381996A2354C8CB2D596CB6BB1A8BA12AE"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/config.ts",
+      "sha256": "B4C7888AA0E8F4A093DCADDDD8F0E4D94477CC8AD0729AFE86003192F9FC5249"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/GlobalSearch.tsx",
+      "sha256": "670D29692FD0D2F93DBEC7B6C558E9AF7CA6824B1D4869B4CBC0E369C512AE36"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/navigation.css",
+      "sha256": "B643EA885ACD1D79F4C0D637970EE04B7E06A7AB23922BF37A541B2D71DA5A71"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/NavigationDialog.tsx",
+      "sha256": "EAA45174C8C2185947F89563F3BA2ADFAF8A9A2B01DAEB73E2310591433DC603"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/NavigationList.tsx",
+      "sha256": "BB748B6950FBD9E522B2379DC77FF9228667F0FF3E615C44020E945EBBFB1B7D"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/ResponsiveNavigation.tsx",
+      "sha256": "1AF7390B7A109A8E0FCA53DEADC1BDB7FCBC89A6CF29FE4F86255DDB87A2BE93"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/styles.ts",
+      "sha256": "BB0305DC8B3E9039B406C15C1233FF69485117074E94473B6A6DD65D8E5C5F20"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/useNavigationLayout.ts",
+      "sha256": "397C7E54B551E7D0375AC637806C977033630DC4D595FE5E262BD4B59DFCBC91"
+    },
+    {
+      "path": "frontend/react/src/platform/OperatorDataSession.tsx",
+      "sha256": "00046191D7307BD05ED47C2A8620C57C0F5F8A0F6039E4F7A17C060AFF8F583C"
+    },
+    {
+      "path": "frontend/react/src/platform/pagination.tsx",
+      "sha256": "48A77628541BEA855DF80CE3824A1A8671E35481A7A39D6B69F0424013AE12C7"
+    },
+    {
+      "path": "frontend/react/src/platform/PlatformContext.tsx",
+      "sha256": "ACBBEC7C983A2F1741C1733A0375139658EC591D3417713BEC66BE7ED0E091AB"
+    },
+    {
+      "path": "frontend/react/src/platform/queryKeys.ts",
+      "sha256": "ACE3CDDFC9F3A939ECF4492BFB27DC352007D06F0DDE951A8199DE9B5A30A78F"
+    },
+    {
+      "path": "frontend/react/src/platform/rbac/AccessDeniedPage.tsx",
+      "sha256": "36EA40FF7F231423BCC85A7BCB6EE10AF27841B77EB48E293A52A85C639C1B5E"
+    },
+    {
+      "path": "frontend/react/src/platform/rbac/index.ts",
+      "sha256": "9AC0F64CD4057AAF8800127A39AF98F700CB444418532D10B4AD0DE9C064EC95"
+    },
+    {
+      "path": "frontend/react/src/platform/rbac/ProtectedRoute.tsx",
+      "sha256": "FA2C5A18F369FC31E1AA2B9450A22ACC454A4367DF69D0CEE48E1CC901E4FC03"
+    },
+    {
+      "path": "frontend/react/src/platform/table/DataTable.tsx",
+      "sha256": "85909BC095D45A01030DC7BAB1E1ECEC2B338CA19D023879A75865EB08DEA919"
+    },
+    {
+      "path": "frontend/react/src/platform/table/index.ts",
+      "sha256": "024A47A77AA1106274766CF03D796A4537EF1B153DD8D67C8DFC3953585EDFF7"
+    },
+    {
+      "path": "frontend/react/src/platform/table/types.ts",
+      "sha256": "7FDFEEB4EF1B779EF0A3E9756F3BA2674069E8A5EAC4C250263DE39C1E83A52E"
+    },
+    {
+      "path": "frontend/react/src/platform/ui.tsx",
+      "sha256": "C58787EAF700CBC984DDA73C56B4BC2E747B589B28752F249888CB9948636AD8"
+    },
+    {
+      "path": "frontend/react/src/services/api.ts",
+      "sha256": "EE6A9AD47F8E539D9A6D27B91A2DB27754BA22B2AEB05BCC988D705247CD690F"
+    },
+    {
+      "path": "frontend/react/src/services/platformContracts.ts",
+      "sha256": "FEB28219AC4DBFB06FA8946B98A5058E9E704802CD0BA8279D479E925490BE5C"
+    },
+    {
+      "path": "frontend/react/src/types.ts",
+      "sha256": "DDF3D4901B40C9C69EF9BF6872796461B9B07CDE65C043A73ADF5711BB5418BD"
+    },
+    {
+      "path": "frontend/react/src/utils/measurement.ts",
+      "sha256": "C37F692A024F3BFFC8837F7FB1B1D0B48536DB0CE3FAD73FD45985F073ACCBD6"
+    },
+    {
+      "path": "frontend/react/src/utils/observation.tsx",
+      "sha256": "26363B745BBD01A8E73FD54B24CCA57247B439B339FF42DEABC370F6F9C36905"
+    },
+    {
+      "path": "frontend/react/src/vite-env.d.ts",
+      "sha256": "65996936FBB042915F7B74A200FCDDE7E410F32A669B1AB9597CFAA4B0FADDB5"
+    },
+    {
+      "path": "frontend/react/tests/api-contract.test.ts",
+      "sha256": "4A79F9DEBD4EE506418C227915238F298BE821EC247B69FFCBA12FD046F75C69"
+    },
+    {
+      "path": "frontend/react/tests/assets/assets.spec.ts",
+      "sha256": "B0B6EBCA658B38ADC3DBA38653408EE954E354A56EB9CB57184708333A7AD794"
+    },
+    {
+      "path": "frontend/react/tests/assets/fixture.ts",
+      "sha256": "7E033D96406EB2E93BC2DB5C59228957C9DEA09BF86599A57F9693579AD68A85"
+    },
+    {
+      "path": "frontend/react/tests/browser-fixture.html",
+      "sha256": "A506778F700D982C5334F9DECAACF604D7C58DDC299E82FE00606F267BC8F0DF"
+    },
+    {
+      "path": "frontend/react/tests/browser-fixture.tsx",
+      "sha256": "AD62CBFB0F0802FA3D87D1C7486A3257FCBD60DEA840FE5A70DEE8566BBBF589"
+    },
+    {
+      "path": "frontend/react/tests/commissioning-modal.test.tsx",
+      "sha256": "027E67875875A4ACD33E6ADB5E402CFC17059D16ECEABE707D24BA0711010890"
+    },
+    {
+      "path": "frontend/react/tests/DASHBOARD_VERIFICATION.md",
+      "sha256": "EE2A1A941A07F614BFD65C14279F7BA0BBCE5037C09F40E4C6D9B8D196759C04"
+    },
+    {
+      "path": "frontend/react/tests/dashboard-model.test.ts",
+      "sha256": "2B7CBAB780DFEA1D035B2DC14409D2EF9B0DCBE63C9F8A9B24C497A5D5C27613"
+    },
+    {
+      "path": "frontend/react/tests/dashboard/dashboard.spec.ts",
+      "sha256": "790D2526DF3D7AE0EBAE3E3FE3EC1A3A6DC358814F87043C3FDB0E9F453A2652"
+    },
+    {
+      "path": "frontend/react/tests/entity-workflows.test.tsx",
+      "sha256": "E29907005465A6BBFF2446530AFCCE44B9E9E1C53126206292DC5989858ED19E"
+    },
+    {
+      "path": "frontend/react/tests/environment/environment.spec.ts",
+      "sha256": "2D821F9907134C61E16C9D37DAF97BED7039224D67CAD3318595A607D1467032"
+    },
+    {
+      "path": "frontend/react/tests/environment/VERIFICATION.md",
+      "sha256": "DD2A6F04ED803E1A646FF054A4539716233313A7CDA40A54FE3293C103A4234F"
+    },
+    {
+      "path": "frontend/react/tests/gateway-workflows.test.tsx",
+      "sha256": "FF8D61F5DFD5986AADED045C40E53BF2CE4B38F1EF1D898374F0ECA226C78DB5"
+    },
+    {
+      "path": "frontend/react/tests/infrastructure/fixture.ts",
+      "sha256": "F01DBFD8BC940D33E7786D51B5318CE4E879614B6C5A8001A74498080787B7BC"
+    },
+    {
+      "path": "frontend/react/tests/infrastructure/infrastructure.spec.ts",
+      "sha256": "557B176652C6337026B9879F42517573C639D5B55A49F2F3B43A63F0B6D2D04E"
+    },
+    {
+      "path": "frontend/react/tests/infrastructure/VERIFICATION.md",
+      "sha256": "D81558B89A7E4C75B7CF91B61F92E425D42332AB16F95E2D533C81ECDD1C74CE"
+    },
+    {
+      "path": "frontend/react/tests/NAVIGATION_VERIFICATION.md",
+      "sha256": "F8528B8E83C8FCB394CF836A12A54A00D53ADA87277335C21E49CADFD4C4842D"
+    },
+    {
+      "path": "frontend/react/tests/navigation/navigation.spec.ts",
+      "sha256": "4169E03F212A986B79B42E99CFCAE6AF6BD1B7AEE5D5E973CEB06174A717B11A"
+    },
+    {
+      "path": "frontend/react/tests/observation-evidence.test.tsx",
+      "sha256": "FA16A248C360E2243602C234BAE55FBE2D3091CDBA73C3779F763D11EBC268F9"
+    },
+    {
+      "path": "frontend/react/tests/personnel/fixture.ts",
+      "sha256": "F6A68430DBA2D66891E6A64763BB30EEA050FB4E8163414F21DE7456D1557DE6"
+    },
+    {
+      "path": "frontend/react/tests/personnel/personnel.spec.ts",
+      "sha256": "3B8131061E1F9D81AF07348375DB73214DD434C04190DB8B7B2B5048E0417D43"
+    },
+    {
+      "path": "frontend/react/tests/platform-settings.test.tsx",
+      "sha256": "FD39BDD11DAE02C3208F47F91D677D2259E13BEB89BBA3C8A00816F7FB893BA4"
+    },
+    {
+      "path": "frontend/react/tests/remediation.test.tsx",
+      "sha256": "0AAF28ACA1F2EFE0A740C15EA0106E3CE88E20A473CACBF13DD1D79BC21362F6"
+    },
+    {
+      "path": "frontend/react/tests/sensor-validity.test.tsx",
+      "sha256": "666FEF8CEFB5E797924A7861E9ABAACF4BB92FBC60F62009C9153CE1D50671BB"
+    },
+    {
+      "path": "frontend/react/tests/setup.ts",
+      "sha256": "4775A0F673D9A787F8E9175932AD3910BA3FC44F685759C69F3BE6B351319049"
+    },
+    {
+      "path": "frontend/react/tests/twin/fixture.ts",
+      "sha256": "193C9C388A7DCAEBCFD32C75C998AEBC1169E0EFB33D8FD74B18D6533F7C3EE5"
+    },
+    {
+      "path": "frontend/react/tests/twin/twin.spec.ts",
+      "sha256": "E17E6652513B11DF016DAB58A0B024F012EE2895B206210004007D3B18FF2683"
+    },
+    {
+      "path": "frontend/react/tests/twin/VERIFICATION.md",
+      "sha256": "7213DB41216DB72340B48524E3A128141BAC2EC3A232E5A144099B5ABCC76238"
+    },
+    {
+      "path": "frontend/react/tests/VERIFICATION.md",
+      "sha256": "97A726E678A13A47C2C652859418DCCD2C946DB0B8352162C67C00685B8041FA"
+    },
+    {
+      "path": "frontend/react/tests/vite.fixture.config.ts",
+      "sha256": "2F87B86E2FB4CCB569DAC31738C26F4296B19BA0AAA730065203449BACEAB9B1"
+    },
+    {
+      "path": "frontend/react/tsconfig.json",
+      "sha256": "83672D2660DE080F79E2F9DB04811760BC2B1AE475C3C6DA33662E6B0DE5A94C"
+    },
+    {
+      "path": "frontend/react/vite.config.ts",
+      "sha256": "F32BB930BA27083DF45EE653B01704756257BD56F9537341519A1C7654C64B07"
+    },
+    {
+      "path": "frontend/react/vitest.config.ts",
+      "sha256": "77EFCCFCF37C43D416164F31046F8843A3E60A85036361F1904F9A8EC07FF406"
+    },
+    {
+      "path": "README.md",
+      "sha256": "469BEDD042D79B013B55D893683C314ABCAD3B0085646C179F50C371D0D85862"
+    },
+    {
+      "path": "server/__init__.py",
+      "sha256": "3246F901883AB09A07407365CD4E8338007E437EDE32E14E2904234DB2946500"
+    },
+    {
+      "path": "server/config.py",
+      "sha256": "C3C77E88A6088BBD91EA6E49B925A8E08C0DFF34BEB501E4E82524210F757285"
+    },
+    {
+      "path": "server/dashboard.html",
+      "sha256": "F9592154C5198753DCFA28962B560073FAD1784906BB82F7935A297F1953FCAB"
+    },
+    {
+      "path": "server/database.py",
+      "sha256": "DF1B05D33493F4EE7EA836B96B64F268A4103FE08E31BB109FED00363333ED4A"
+    },
+    {
+      "path": "server/server.py",
+      "sha256": "C1B07248B4CF03812A9C5DD2767E2A3B0DE81EB133FC0EEF6F4E70FDD4A09D3C"
+    },
+    {
+      "path": "server/watchdog.py",
+      "sha256": "8F06FD6926871664AB1FBE5E6CD2B3907C53F00A42D1A717184FF1830CE3E9B1"
+    },
+    {
+      "path": "skills-lock.json",
+      "sha256": "C57A5DC91D1400E7D3D41803C95ACA5662C65EFE7F7447D28B5726AA5370A5A7"
+    },
+    {
+      "path": "tests/firmware/LoggingProbe/LoggingProbe.ino",
+      "sha256": "4A199E522EAE097657355879C156ED67EF1BA0AC9EEE07BC321573C71A9533B3"
+    },
+    {
+      "path": "tests/fixtures/operational-v3.json",
+      "sha256": "32F0C032E5CCADFD747D1BD7EACFEF29F8ACBD29A207F8CBA2989D51B2CF522B"
+    },
+    {
+      "path": "tests/native/Arduino.h",
+      "sha256": "9718AFA269A334801E86F0AD8594B345FE3749D52462E63E9D71A31607CA9444"
+    },
+    {
+      "path": "tests/native/esp_log.h",
+      "sha256": "12095E402A51C338F3DCE21159D6C84A3FCE51B7AA7C25935C59ED293695424B"
+    },
+    {
+      "path": "tests/native/runtime_stubs/Arduino.h",
+      "sha256": "45B3F54ED4F0EC80301EF787861E5827B653A0C9A07EDEE5E827C2C472996323"
+    },
+    {
+      "path": "tests/native/runtime_stubs/ArduinoJson.h",
+      "sha256": "C060ED45383FEA300D252313B158528C62493E861A719EADE36DA24896C04B19"
+    },
+    {
+      "path": "tests/native/runtime_stubs/esp_task_wdt.h",
+      "sha256": "5DC07636CA0935D95F62FEC731E94CCBC1655DA23D6A25F3C0151FCD83BFB00C"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/FreeRTOS.h",
+      "sha256": "FB236210B8937BDBAEAC806B1031506907C2A3BF5B62E7A3EA7385656829186A"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/queue.h",
+      "sha256": "BD43DD46FA9C1045EB72FE98836C52F9CAD0E9F41D31109DEED6253668A11711"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/semphr.h",
+      "sha256": "ED7EE4E70CA7365109A6D4B1C42C2DBF97AC0531B8FE260367750A773F096224"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/task.h",
+      "sha256": "4E07019E3F3F93A4A971EBC07FE3ACE957BA8F7F55DD9AE9D1DD94A1A3E9E77A"
+    },
+    {
+      "path": "tests/native/runtime_stubs/mbedtls/md.h",
+      "sha256": "94F77C54B13A1F4D6C37B3E0C3069F242D72E1C4575212F84DB3C373E40A9F05"
+    },
+    {
+      "path": "tests/native/runtime_stubs/Preferences.h",
+      "sha256": "7151078428A2D972A78027F54F7C85FDE7EA1026117AEC6F34EDC8F3BB29F591"
+    },
+    {
+      "path": "tests/native/runtime_stubs/sdkconfig.h",
+      "sha256": "5EAF99332D333AAFC6EE49D9A2A67FCE31599BB3D3EF2021F3D880D63588A8F1"
+    },
+    {
+      "path": "tests/native/runtime_stubs/Wire.h",
+      "sha256": "DA0999FABF597E028ADFF9D3D24D9731AA06C9A395733454E67E3DB2053F024A"
+    },
+    {
+      "path": "tests/native/test_bme68x_vendor.cpp",
+      "sha256": "062EF9B4478C5ABAE4949E1DF283E47A825AA3C40AA10F384600BA9485D4D0AC"
+    },
+    {
+      "path": "tests/native/test_capture_metadata.cpp",
+      "sha256": "4C4F45F26AC36A3AAFDE7998951D38617EE7ABDF03BCC4A59252B649840B7DD6"
+    },
+    {
+      "path": "tests/native/test_diagnostic_interval.cpp",
+      "sha256": "976C49DBA80EB0FD6C0AAA495859CBD58175FE5B90223669C821958647AF05A1"
+    },
+    {
+      "path": "tests/native/test_local_alarm_store.cpp",
+      "sha256": "7D8F69DF297FDE66759EE66DCAD0F0393F1DC03A2353D2EA3AF3122A14BAD7B4"
+    },
+    {
+      "path": "tests/native/test_receipt_validation.cpp",
+      "sha256": "51C2507406064207F09BADA19EF8F26E000A45AB66E66A8D2D954C7B1F3B2F05"
+    },
+    {
+      "path": "tests/native/test_safety_logic.cpp",
+      "sha256": "31355D2D38E37A19BA74CD6A04B5EF27A9640234FA37A9A919BC51E8ABDEDD4D"
+    },
+    {
+      "path": "tests/native/test_sampling_schedule.cpp",
+      "sha256": "D2D6FDA34E63D5917130801270D0A8C66720FFA100CE06B34C30217B4994B24D"
+    },
+    {
+      "path": "tests/native/test_sensor_hal_native.cpp",
+      "sha256": "C6C6B73B5C2B2BE40F33DA077410BE871C59EAC0BC71B0E7340D7041FFF597A7"
+    },
+    {
+      "path": "tests/native/test_sensor_runtime.cpp",
+      "sha256": "0E3018B657E89E5B9A3090CDEC1E86976C71BB9CDBDA1F4F582742F0DBB656F7"
+    },
+    {
+      "path": "tests/native/test_sensor_watchdog.cpp",
+      "sha256": "5AB4CB17D12F465F7F358F19ADCBC58D972A82A5830679667634F3E1EB1F5EC4"
+    },
+    {
+      "path": "tests/native/test_wire_authentication.cpp",
+      "sha256": "18D7CDE80DCC2F8812CB02C6914E3FE891107EA8070530542E75DEFE05573EFE"
+    },
+    {
+      "path": "tests/native/test_zone_tracker.cpp",
+      "sha256": "BAAF23D6D5A51954DF49FBC708893D570711635757176DE12E630D37E3038361"
+    },
+    {
+      "path": "tests/test_api_contract.py",
+      "sha256": "197CBF07E46A28B3E6D5D6919C0C006192430487FBEE93B12865A0D0428EF565"
+    },
+    {
+      "path": "tests/test_backend.py",
+      "sha256": "43C6CEFBC2C3DE9C0BA5FD2FAA68332462DBAF194F9B04902C76B9C344447028"
+    },
+    {
+      "path": "tests/test_broker_credentials.py",
+      "sha256": "0882D1CF1AED35AB24FC93C05CBFB6E19DC4FB2B75398C7D48512A701AEDC03C"
+    },
+    {
+      "path": "tests/test_gateway_e2e.py",
+      "sha256": "D76D7E88F78A59961BBA2F0AD899C8C6A5BA5613DAA8C8F3A413F84802DE7967"
+    },
+    {
+      "path": "tests/test_offline_buffer.py",
+      "sha256": "C52CEAD5F1FB0C7B8437BAB5EC05B0474E2EE5674D37B0908208451B11425C3F"
+    },
+    {
+      "path": "tests/test_protocol.py",
+      "sha256": "C6113F51F8C0B7FFA6BEF2F0C17F6381AE2B76B5C3BAFF2E95DD6536B69B5B7F"
+    },
+    {
+      "path": "tests/test_provisioning_protocol.py",
+      "sha256": "705B671CB7885104F054BAC4AC845732B0EBE0AC29C76646EEC4C6A9B7617961"
+    },
+    {
+      "path": "tests/test_sensor_hal.py",
+      "sha256": "FBBED08150903F28EB8EC3A83E63B09472A6C64BA85999B461E6F0B42DCEAD62"
+    },
+    {
+      "path": "tools/benchmark_load.py",
+      "sha256": "F339D2FE15AE510462D10727A4688904DB1BA4CCF442557C7C08449134B26EE8"
+    },
+    {
+      "path": "tools/install_gateway_broker_password.py",
+      "sha256": "C33CE191B67018608E1CC182E84F9DAEA5AB5F3C63A7F06550E1D42519A9FFCD"
+    },
+    {
+      "path": "tools/mock_backend.py",
+      "sha256": "19547914D0E857544E10366427E5B42F331B8199C40FD81767E4D7204E3CDBFC"
+    },
+    {
+      "path": "tools/mqtt_command_probe.py",
+      "sha256": "81BB89D01C2A3486545858B81586A54B85A833752794315A20436DADC577B86E"
+    },
+    {
+      "path": "tools/mqtt_recovery_probe.py",
+      "sha256": "F1FEC67CCA7D03B50B9C42233EBFCE193CF9D403B6F89D34C7C86DBD8ACCD56C"
+    },
+    {
+      "path": "tools/run_native_tests.py",
+      "sha256": "BE5E02B352C53E14BD1A1777AA80E0FD38F9D67A5B733527E14A35A865D55E48"
+    },
+    {
+      "path": "tools/simulate_mesh.py",
+      "sha256": "BEFB2CB39B587375FE85D47F6A7BB0853B14E88369A4FEF6B600F4DB70E2CEE5"
+    },
+    {
+      "path": "tools/usb_ppp_probe/CMakeLists.txt",
+      "sha256": "40D59DDEB38D29ED42EA5CB58104D2C6C7207A133579E21E686A83A1E03A8B7F"
+    },
+    {
+      "path": "tools/usb_ppp_probe/main/CMakeLists.txt",
+      "sha256": "48BD8F569816D099D8E13E9D7DE5E2B8DD894D7417F5B0655D74309D21CD01DC"
+    },
+    {
+      "path": "tools/usb_ppp_probe/main/Kconfig.projbuild",
+      "sha256": "7659C63B062E67CB17E157A33237A6DB0D0566EFF50A3D8B71849C163D46CE9C"
+    },
+    {
+      "path": "tools/usb_ppp_probe/main/probe.c",
+      "sha256": "A73C8F86F016F2619FFD10A5C89E39F1238641988157D3BD4A2DFC6E672C62B4"
+    },
+    {
+      "path": "tools/usb_ppp_probe/README.md",
+      "sha256": "B276875174686340CECE96D1DD414B5CFBD9D9633C7AFEA150E0223C94CCFCD7"
+    },
+    {
+      "path": "tools/usb_ppp_probe/sdkconfig.defaults",
+      "sha256": "4BB80AA0A9F6E806203BD0309193CD82B20967D4968F43AE1C3F15433F2EBE32"
+    },
+    {
+      "path": "tools/verify_firmware.ps1",
+      "sha256": "ED7707A65E97903A8BEF79D266C929436441BDAA36DDA3E6B3FC61BF54BE7359"
+    }
+  ],
+  "board_builds": [
+    {
+      "profile": "esp32",
+      "manifest": "build/pilot-c4-esp32.json",
+      "sha256": "0EB86819344858C7FBA33F66C3BA9A21DE6AF6D0CE00C8DB07CF8D94D7C5609F",
+      "status": "PASS",
+      "source_stable": true,
+      "exit_code": 0,
+      "fqbn": "esp32:esp32:esp32:PartitionScheme=huge_app,DebugLevel=info"
+    },
+    {
+      "profile": "s3",
+      "manifest": "build/pilot-c4-s3.json",
+      "sha256": "3D474C4F5A854B494F3D1CA0AE403C623DB61DA0C9397B533100E42E9CAB0231",
+      "status": "PASS",
+      "source_stable": true,
+      "exit_code": 0,
+      "fqbn": "esp32:esp32:esp32s3:PartitionScheme=huge_app,CDCOnBoot=cdc,DebugLevel=info"
+    },
+    {
+      "profile": "feather",
+      "manifest": "build/pilot-c4-feather.json",
+      "sha256": "A72905A302D70BD180EB991ECE91723252E449B37998256E46E14416F8A03067",
+      "status": "PASS",
+      "source_stable": true,
+      "exit_code": 0,
+      "fqbn": "esp32:esp32:adafruit_feather_esp32s3:DebugLevel=info"
+    }
+  ],
+  "tests": {
+    "postgresql": 148,
+    "frontend": 65,
+    "native_suites": 12,
+    "board_builds": 3
+  },
+  "physical_verified": false,
+  "release_ready": false,
+  "next": "Pause for user bench feedback before Goal D"
+}

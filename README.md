@@ -2,7 +2,7 @@
 
 ComPallette is an on-site, industrial safety platform for **personnel and asset zone tracking, truthful environmental monitoring, and resilient store-and-forward telemetry** in subterranean and GPS-denied environments. Mining is the initial production context.
 
-The system operates under a strict physical principle: **local sensing, safety alarms, and autonomous store-and-forward queuing operate continuously without internet connectivity or surface backend availability**.
+The design target is independent local sensing/alarming and bounded retained safety delivery during communication failure. Current software evidence and open physical gates are recorded in [the pilot register](docs/pilot-hardening.md); compilation alone does not establish outage, power-loss or safety performance.
 
 ---
 
@@ -17,7 +17,7 @@ The system operates under a strict physical principle: **local sensing, safety a
    $$\text{Wearable} \longrightarrow \text{Directly connected stationary anchor (hop } = 1\text{)} \longrightarrow \text{Anchor's registered physical zone}$$
    - Wearables actively associate with qualified stationary infrastructure.
    - When stationary infrastructure is unreachable, nearby wearables may relay traffic across the mesh; **a relay node carries messages, but its location is never inherited by the originating wearable**.
-   - Location observations are classified with explicit evidence badges: `DIRECT_ANCHOR`, `STATIONARY`, `LAST_KNOWN`, `SIMULATED`, `MANUAL_OVERRIDE`, or `UNKNOWN`.
+   - Location evidence distinguishes `CURRENT`, `CONFIRMED`, `TRANSITIONING`, `AMBIGUOUS`, `LAST_KNOWN`, `ESTIMATED` and `UNKNOWN`; source and simulation metadata remain separate. Current wearable location requires qualified direct infrastructure and trustworthy capture age of at most 45 seconds.
 
 2. **Truthful Sensing**:
    - Environmental channels preserve canonical physical units and provenance throughout the entire pipeline:
@@ -26,13 +26,13 @@ The system operates under a strict physical principle: **local sensing, safety a
      - Barometric Pressure: Pascals (Pa)
      - Gas Resistance: Ohms (Ω)
      - Carbon Monoxide: Parts per million (ppm) — *legacy MQ-7 hardware only*
-   - **Zero Fabricated Readings**: Carbon monoxide (CO) values are **never** estimated, derived, or fabricated from BME688 gas resistance. BME688 devices report `has_co: false`.
+   - BME688 gas resistance does not populate CO ppm. Invalid/missing channels are omitted on the wire and represented as unavailable in current API/UI summaries; valid zero readings remain measurements.
 
-3. **Crash-Resilient Store-and-Forward (LittleFS)**:
-   - Gateways and nodes buffer packets in flash-backed persistent storage (`/compallette_buffer.jsonl`) via LittleFS.
-   - Two-tier priority queue ensures life-safety alerts (`MAN_DOWN`, `PANIC_SOS`, `GAS_CRITICAL`) preempt routine periodic telemetry.
-   - Packets are preserved through brownouts and power restarts until the surface database issues a matching persistence receipt (`status: "ok"`).
-   - Fails-closed retention policy: rejects new packets when full rather than overwriting unacknowledged safety records.
+3. **Bounded Safety-Event Retention (LittleFS)**:
+   - Priority events use versioned files under `/priority/`; old snapshot queues remain protected for explicit archival. Routine telemetry/heartbeats use coalesced, bounded RAM and counted loss.
+   - Pilot targets are 120 retained priority events per gateway, 12 per originating wearable, a 2,048-byte maximum frame and at least 128 KiB free filesystem reserve.
+   - Exact signed bytes retry until a matching database-persistence proof arrives. Originating devices verify its HMAC and complete event identity; mesh/broker acceptance does not authorize deletion.
+   - Full/failed storage reports degradation and preserves retained files. Actual flash allocation and power-loss behavior require bench evidence. The current Feather profile's `ffat`/requested `spiffs` mismatch blocks its storage release gate; no implicit format or partition conversion is performed.
 
 4. **Cryptographic Device Trust**:
    - Gateways and nodes validate local enrollment through `/device-trust.json` and `/gateway-credentials.json` on LittleFS.
@@ -43,14 +43,14 @@ The system operates under a strict physical principle: **local sensing, safety a
 
 ## 2. Current Status & Verification Evidence
 
-All test suites and hardware targets pass verification:
+Verification is revision- and environment-specific. The table below records historical results, not acceptance of the current working tree. Current bounded-pilot progress and evidence are indexed in [the implementation register](docs/pilot-hardening.md). Physical safety, storage, battery, radio and site gates remain open until separately recorded.
 
 | Layer | Test Suite | Result | Details |
 |---|---|---|---|
 | **Backend API** | Django REST Framework (`manage.py test`) | **60 / 60 Passed** | Auth, wire v2 validation, gateway registration, direct-anchor ingestion, alert remediation, multi-site isolation. |
 | **Frontend UI** | Vitest (`npm test`) | **35 / 35 Passed** | Session isolation, 5s live polling, direct-anchor evidence badges, alert resolution drafts, keyboard navigation. |
 | **ESP32 Firmware** | Arduino CLI (`adafruit_feather_esp32s3`) | **Clean Build (Code 0)** | 1,441,879 B (50%) Program Flash, 87,900 B (26%) Dynamic RAM. Zero warnings. |
-| **Hardware Link** | Physical ESP32-S3 Gateway + Wearable | **Verified** | Wi-Fi Station connected to `Innov_Hub`, mDNS resolved `innovation-hub03.local` -> `192.168.1.176`, LittleFS mounted, live telemetry flowing. |
+| **Hardware Link** | Historical ESP32-S3 Gateway + Wearable run | **Historical log only** | Previously reported Wi-Fi, mDNS, LittleFS and telemetry connectivity. Does not establish the current firmware's timing, retention or delivery gates. |
 
 ---
 
@@ -61,10 +61,13 @@ ComPallete/
 ├── ComPallete/                 # ESP32 / ESP32-S3 C++ Firmware (Arduino IDE / Arduino CLI)
 │   ├── ComPallete.ino         # Main firmware entrypoint, scheduling, CLI, and dual-mode dispatch
 │   ├── Config.h               # Central configuration: hardware profiles, pinouts, intervals, thresholds
-│   ├── Protocol.h / .cpp      # Wire v2 message envelopes, canonical BME688 codecs, serialization
+│   ├── Protocol.h / .cpp      # Signed operational v3; separate discovery/control codecs
 │   ├── NodeConfigManager.h/.cpp # NVS persistent storage, sequence numbering, runtime commissioning
-│   ├── DeviceTrust.h / .cpp   # LittleFS enrollment bundle, HMAC signing, and self-healing trust
-│   ├── OfflineBuffer.h / .cpp # Flash-backed store-and-forward queue (LittleFS), priority preempting
+│   ├── DeviceTrust.h / .cpp   # Protected enrollment, event/control/receipt HMAC validation
+│   ├── OfflineBuffer.h / .cpp # Durable priority adapter and bounded volatile stream admission
+│   ├── PriorityStore.*       # Per-event commit/recovery policy and bounded metadata
+│   ├── PriorityReplay.*      # Origin retries; no deletion on mesh acceptance
+│   ├── RoutineStore.*        # Coalescing, stable tokens and boot-scoped loss counters
 │   ├── GatewayManager.h / .cpp# Wi-Fi STA management, mDNS resolver, HTTP REST & WebSocket uplink
 │   ├── MqttUplink.h / .cpp    # TLS/MQTT gateway transport
 │   ├── SensorHAL.h / .cpp     # Hardware Abstraction Layer (BME688, MQ-7, MPU6050, Battery ADC)
@@ -73,7 +76,7 @@ ComPallete/
 │
 ├── backend/
 │   ├── django/                # Production Backend: Django REST Framework & PostgreSQL
-│   │   ├── mining_api/        # Wire v2 ingestion, device trust, models, and operator endpoints
+│   │   ├── mining_api/        # Signed v3 ingestion, idempotent receipts and scoped operator APIs
 │   │   ├── Dockerfile         # Python 3.12 production container
 │   │   └── manage.py          # Django administrative and maintenance entrypoint
 │   └── rocket/                # Experimental Rust Rocket backend (retained for comparison)

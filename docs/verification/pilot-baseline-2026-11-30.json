@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-30",
+  "source_revision": "9c7f93eaca3c869927417b80a13f4b5613d03a9f",
+  "baseline_dirty_paths": [
+    "frontend/react/src/App.tsx", "frontend/react/src/components/CommissioningModal.tsx",
+    "frontend/react/src/index.css", "frontend/react/src/pages/EntityDetailPage.tsx",
+    "frontend/react/src/pages/GatewaysPage.tsx", "frontend/react/src/pages/MonitoringPages.tsx",
+    "frontend/react/src/platform/navigation/config.ts", "frontend/react/src/services/api.ts",
+    "frontend/react/src/types.ts", "frontend/react/tests/api-contract.test.ts",
+    "frontend/react/tests/browser-fixture.tsx", "frontend/react/tests/commissioning-modal.test.tsx",
+    "frontend/react/tests/gateway-workflows.test.tsx", "frontend/react/tests/navigation/navigation.spec.ts",
+    "frontend/react/tests/remediation.test.tsx", "frontend/react/src/pages/environment/",
+    "frontend/react/src/pages/infrastructure/", "frontend/react/tests/environment/",
+    "frontend/react/tests/infrastructure/"
+  ],
+  "checks": [
+    {"name":"frontend unit", "command":"npm test -- --reporter=dot", "cwd":"frontend/react", "status":"PASS", "exit_code":0, "tests":49, "type":"unit"},
+    {"name":"frontend production build", "command":"npm run build", "cwd":"frontend/react", "status":"PASS", "exit_code":0, "warning":"Existing large JavaScript chunks", "type":"compile"},
+    {"name":"Django PostgreSQL", "command":"python manage.py test --noinput", "cwd":"backend/django", "status":"PASS", "exit_code":0, "tests":91, "type":"isolated database integration", "environment":"compallete-platform-test:latest; PostgreSQL 16; internal compallete-pilot-verification network; no host port or operational volume; source mounted read-only"},
+    {"name":"native firmware", "command":"g++ -std=c++17 -Wall -Wextra -Werror -Itests/native <test source> -o /tmp/<suite>; /tmp/<suite>", "status":"PASS", "exit_code":0, "suites":["test_safety_logic.cpp", "test_zone_tracker.cpp with ComPallete/ZoneTracker.cpp", "test_diagnostic_interval.cpp"], "type":"native C++", "environment":"compallete-platform-test:latest; network none; source read-only; executable tmpfs"},
+    {"name":"generic ESP32 compile", "status":"PASS", "exit_code":0, "type":"compile", "command":"arduino-cli compile --warnings all --fqbn esp32:esp32:esp32:PartitionScheme=huge_app,DebugLevel=info --build-path build/pilot-baseline-esp32 ComPallete"},
+    {"name":"generic ESP32-S3 compile", "status":"PASS", "exit_code":0, "type":"compile", "command":"arduino-cli compile --warnings all --fqbn esp32:esp32:esp32s3:PartitionScheme=huge_app,CDCOnBoot=cdc,DebugLevel=info --build-property compiler.cpp.extra_flags=-DACTIVE_HARDWARE_PROFILE=PROFILE_GENERIC_ESP32S3 --build-path build/pilot-baseline-s3 ComPallete"},
+    {"name":"Feather ESP32-S3 compile", "status":"PASS", "exit_code":0, "type":"compile", "command":"arduino-cli compile --warnings all --fqbn esp32:esp32:adafruit_feather_esp32s3:DebugLevel=info --build-path build/pilot-baseline-feather ComPallete"},
+    {"name":"physical acceptance", "status":"NOT RUN", "reason":"No physical testing or operational flashing authorized in this implementation run"}
+  ],
+  "resolved_test_tools": {
+    "python":"3.12.16", "g++":"Debian 14.2.0-19", "Django":"6.1.3", "djangorestframework":"3.18.3",
+    "psycopg2-binary":"2.9.13", "channels":"4.3.2", "daphne":"4.2.3", "paho-mqtt":"2.2.0",
+    "arduino_cli":"1.1.1", "arduino_esp32":"3.3.12", "React":"18.3.1", "Vite":"5.4.21", "Vitest":"4.1.12"
+  },
+  "setup_failures": [
+    "Sandbox Docker named-pipe access denied; subsequent Docker calls used approved escalation.",
+    "The running backend container's old image was no longer available locally; reused local compallete-platform-test image instead.",
+    "Default tmpfs was non-executable; native tests rerun successfully with /tmp:exec.",
+    "Sandbox Arduino profile redirected package storage; used approved installed host toolchain."
+  ],
+  "isolated_resources_cleaned_up": true,
+  "cleanup": "Removed only compallete-pilot-verification-db, its inspected anonymous test volume, and compallete-pilot-verification network after tests. Operational containers and volumes were not modified.",
+  "operational_services_changed": false,
+  "release_ready": false
+}

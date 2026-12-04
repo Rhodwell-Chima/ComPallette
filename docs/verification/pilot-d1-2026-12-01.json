@@ -1,0 +1,36 @@
+{
+  "task": "D1",
+  "software_status": "PASS",
+  "capacity_release_gate": "BLOCKED",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved prior working tree and Goal D increments; uncommitted",
+  "problem_addressed": "Snapshot rewriting, payload-sized RAM indexes and format-on-mount-failure could lose retained events; there was no independent bounded priority capacity.",
+  "behavior_implemented": [
+    "Production portable PriorityStore with bounded metadata index and one versioned checksummed file per priority event",
+    "Exact bytes and installation/logical identity/body digest retained; 2048-byte frame bound, 120 gateway/12 wearable supported capacities and 128KiB free-space reserve",
+    "Checked write/fflush/fsync/fclose, bounded readback, then non-replacing rename into committed namespace; successful admission requires committed readback; checked directory EOF/error and esp_littlefs_info space readings",
+    "Duplicate recovery reconciles uncertain commits into the delivery index; conflicts preserve originals",
+    "Incomplete temp, corrupt committed and foreign-installation files remain preserved; valid unrelated committed events remain deliverable; transient reads/enumeration recover with bounded metadata and retry, orphan temp counts/known bytes are diagnosed",
+    "Exact conditional removal revalidates current contents before deletion; generic clear does not erase priority files",
+    "All three format-on-mount-failure fallbacks removed, including both trust paths that run before the buffer",
+    "Legacy snapshots remain protected for separately authorized archival; no queue migration, formatting or partition change executed"
+  ],
+  "interfaces_changed": ["PriorityStore/Storage portable production boundary", "LittleFsPriorityStorage checked VFS adapter", "OfflineBuffer stable retained identity and removeExact", "BUFFER_MAX_FLASH_ITEMS=120"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "docker run --rm --network none --read-only --tmpfs /tmp:exec -v <repository>:/workspace:ro -w /workspace compallete-platform-test:latest python tools/run_native_tests.py", "exit_status": 0, "environment": "Isolated gcc/g++14.2 image with fixture storage/RTOS/HAL and OpenSSL crypto port", "result": "14 native suites; PriorityStore 26 fault/identity/capacity/recovery groups plus five production retention/real-SHA integration groups. Complete 2048-byte frames accepted with production storage hash. Wire hash/HMAC limit remains2048; storage checksum has a separate4096-byte bound. Tests do not establish actual LittleFS or physical flash behavior."},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task d1-final", "exit_status": 0, "environment": "Installed Arduino CLI1.1.1, ESP32 core3.3.12/IDF5.5.5; original documented profiles/partitions", "result": "All three board builds PASS, source_stable=true; checkpoint source hashes match. Compilation does not close Feather mount or physical capacity gates."},
+    {"status": "PASS", "type": "source/partition artifact inspection", "result": "Installed core3.3.12 and generated partition binaries: generic ESP32/S3 spiffs=917504 bytes; Feather ffat=983040 bytes with no spiffs label"},
+    {"status": "BLOCKED", "type": "Feather filesystem compatibility", "result": "Current Feather default tinyuf2_noota profile defines ffat, while firmware requests default spiffs. No compatible mount is established. No implicit conversion or partition modification permitted."},
+    {"status": "NOT RUN", "type": "physical capacity/power loss", "result": "Actual allocation, full-capacity reserve, fragmentation, repeated fill/drain and hardware interruption measurements on each supported profile remain mandatory"}
+  ],
+  "superseded_checks": [
+    {"status": "FAIL", "result": "First storage fault suite passed13/16 groups; fixed invalid-initialization admission, uncertain-commit indexing and stale-index corrupt deletion; expanded suite then passed19/19"},
+    {"status": "NOT RUN", "result": "Initial d1 ESP32 compile stopped before completion to fix faults found by native tests"},
+    {"status": "PASS", "result": "Intermediate d1-verified ESP32 build completed with stable sources before the final review fixes; S3/Feather processes stopped. This intermediate build does not verify final D1 sources."},
+    {"status": "FAIL", "type": "source/integration review", "result": "Found wire-SHA helper rejected metadata-plus-2048-byte storage inputs, enumeration/space-query errors were hidden, and transient I/O could strand retained events. Corrected and covered by expanded production-policy/crypto tests."}
+  ],
+  "evidence_artifacts": ["tests/native/test_priority_store.cpp", "tests/native/test_priority_store_crypto.cpp", "tests/native/priority_store_test_support.h", "docs/pilot-goal-d-bench-checks.md", "build/pilot-d1-final-esp32.json", "build/pilot-d1-final-s3.json", "build/pilot-d1-final-feather.json"],
+  "known_limits": ["Capacity arithmetic is screening only, not measured acceptance", "Feather release is blocked by existing filesystem-label incompatibility", "No automatic erase/format or partition remediation is included", "Wearable enqueue/replay and gateway inflight/receipt forwarding remain D3/D4", "Priority storage can still be exhausted outside the bounded workload; degraded admission must remain visible"],
+  "rollback_or_compatibility_notes": "New CPQ1 records are intentionally not imported into the old snapshot format. Preserve old snapshots, temp/foreign/corrupt records and coherent installation/trust material for authorized maintenance. No operational device or queue touched.",
+  "next_eligible_task": "D2 software; physical capacity and Feather-dependent release claims remain blocked",
+  "release_ready": false
+}

@@ -1,5 +1,7 @@
 # API integration and local provisioning
 
+Current bounded-pilot work is tracked in [the pilot register](pilot-hardening.md). Its C2 signed operational v3 contract supersedes the unsigned event-wire statements in this historical handoff. Older broker/load results apply only to their recorded source and workload; they do not qualify the current bounded pilot.
+
 Updated 21 November 2026. These changes are not deployed. The operational database,
 Firefox session, gateway and mesh devices were not mutated or flashed during verification.
 

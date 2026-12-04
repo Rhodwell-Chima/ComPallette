@@ -1,0 +1,22 @@
+{
+  "type": "ISOLATED_REAL_DOCKER_POSTGRESQL_WATCHDOG",
+  "status": "PASS",
+  "containers": 2,
+  "evaluator_locks": 1,
+  "initial_process_id": "ce7e4064-0f8f-473d-91ec-55fed9a5599c",
+  "recovered_process_id": "e9694d74-3a1f-4540-944d-900780669bc6",
+  "owner_container": "compallete-e4-watchdog-b",
+  "owner_restart_count": 1,
+  "kill_exec_exit": 0,
+  "incidents_before": 1,
+  "incidents_after": 1,
+  "crash_injection": "Lab-only SIGUSR1 handler calls os._exit(137) around the unmodified production command",
+  "limits": [
+    "Only disposable PostgreSQL/watchdog processes; no physical device test",
+    "Loop recovery tests separately cover database and MQTT failures"
+  ],
+  "cleaned_containers": [
+    "compallete-e4-watchdog-a",
+    "compallete-e4-watchdog-b"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task": "C3",
+  "source_revision_and_working_tree": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user changes and sequential pilot increments; backend and firmware slices implemented with disjoint ownership",
+  "problem_addressed": "Duplicate identity did not distinguish changed content, and priority receipts were not device-verifiable or bound to exact event bytes",
+  "behavior_implemented": [
+    "Verified signed-body SHA-256 stored on IngestedEvent; same identity/digest returns original successful identity, changed digest returns 409 IDENTITY_CONFLICT without altering original",
+    "Exact old C2 signed bytes may acquire a missing digest on replay; unknown legacy records cannot become signed acceptance",
+    "Alerts/local acknowledgements return deterministic per-device signed persistence receipts with installation/hardware/sender/type/sequence/digest; no boot/expiry requirement for retained events",
+    "Origin-device firmware verifies purpose, MAC, identity and digest; gateway transport matching also checks the body digest and priority proof",
+    "HTTP firmware recovery now validates a protected CA and certificate hostname; plaintext requires explicit isolated-development override",
+    "Publication remains after outer transaction commit; failed commit emits no success publication or broker acknowledgement"
+  ],
+  "interfaces_changed": ["IngestedEvent.body_digest and nullable migration0010", "409 IDENTITY_CONFLICT", "body_digest and persistence_receipt result fields", "DeviceTrust::verifyPersistenceReceipt", "Shared receipt identity/digest matcher", "Protected /http-ca.pem for HTTPS firmware recovery"],
+  "checks": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "environment": "isolated gcc/g++14.2 with OpenSSL test port", "exit_code": 0, "result": "11 production-module suites, including exact body SHA-256 and receipt identity/digest mismatch cases"},
+    {"status": "PASS", "command": "python manage.py test mining_api.test_wire_v3 mining_api.test_event_receipts --noinput", "environment": "disposable PostgreSQL16; backend agent", "exit_code": 0, "result": "26 focused tests; two-gateway concurrency and real mocked-transport worker commit/publication checks"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "environment": "disposable PostgreSQL16, read-only source mount; parent integration", "exit_code": 0, "result": "127 tests"},
+    {"status": "PASS", "command": "python manage.py makemigrations --check --dry-run; python manage.py sqlmigrate mining_api 0010", "environment": "isolated backend checks", "exit_code": 0, "result": "Model/migration consistency and nullable ADD COLUMN SQL reviewed; no data rewrite/default"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task c3-verified", "exit_code": 0, "result": "Three stable-source board builds", "artifacts": ["build/pilot-c3-verified-esp32.json", "build/pilot-c3-verified-s3.json", "build/pilot-c3-verified-feather.json"]},
+    {"status": "NOT RUN", "type": "physical", "result": "ESP32 receipt verification, certificate distribution/handshake and actual reboot delivery require authorized lab devices"},
+    {"status": "NOT RUN", "type": "full broker integration", "result": "Worker publication logic exercised with a mocked transport and real PostgreSQL; no live-broker end-to-end claim"}
+  ],
+  "superseded_checks": [
+    {"status": "NOT RUN", "result": "Initial c3 compile processes stopped before completion to correct HTTPS client/CA object lifetime ordering; replaced by stable-source c3-verified builds"}
+  ],
+  "evidence_artifacts": ["backend/django/mining_api/test_event_receipts.py", "tests/native/test_receipt_validation.cpp", "tests/native/test_wire_authentication.cpp", "docs/pilot-hardening.md"],
+  "known_limits": ["Receipt forwarding and wearable queue deletion remain Goal D", "Forwarders depend on authenticated backend transport; they do not hold peer device keys", "Native cryptographic port is OpenSSL, not an ESP32 hardware execution result", "Physical TLS/flash/radio evidence and deployment hardening remain open"],
+  "rollback_or_compatibility": "Additive nullable digest column, existing uniqueness intact. Restore coherent source/schema/enrollment if rollback is needed; do not discard queues or original signed payloads. HTTPS trust installation requires separately authorized maintenance.",
+  "next_eligible_task": "C4",
+  "release_ready": false
+}

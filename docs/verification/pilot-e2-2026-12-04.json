@@ -1,0 +1,33 @@
+{
+  "task": "E2",
+  "software_status": "PASS",
+  "production_deployment_status": "NOT RUN",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user changes and sequential pilot working tree; uncommitted",
+  "problem_addressed": "Production configuration exposed backend/database ports, lacked a complete HTTPS boundary, ran application containers as root and performed migrations at web startup with floating dependency/image resolutions.",
+  "behavior_implemented": [
+    "Explicit PostgreSQL password required; SQLite only with DEBUG and explicit local opt-in",
+    "Production requires explicit hosts and HTTPS trusted origins; JSON-only rendering, secure session/CSRF cookies and HTTPS redirect; HSTS remains explicit opt-in",
+    "Nginx terminates HTTPS, overwrites forwarding headers, serves cockpit/admin assets and is the sole public HTTP/API proxy; production backend and PostgreSQL publish no host ports",
+    "Separate explicit loopback-only HTTP development compose configuration",
+    "Non-root Django/Nginx application containers, read-only runtime filesystems, restricted networks and privileges; existing WSGI deployment retained",
+    "Migrations and public static refresh moved to an explicit maintenance-profile operation; ordinary startup does not migrate",
+    "Enrollment secrets read-only for worker/watchdog/maintenance; existing authorized web commissioning retains a protected writable key-directory mount",
+    "Exact resolved Python dependency lock and pinned base/broker/database image digests; npm ci preserves the existing frontend lock",
+    "POST-specific per-IP login limit covers API and admin routes without throttling session GET polling or DELETE logout"
+  ],
+  "interfaces_changed": ["Production versus explicit development compose configuration", "Mandatory runtime configuration/certificate/UID prerequisites", "Non-root Dockerfiles and dependency resolution", "Production settings and proxy trust opt-in", "Maintenance readiness command"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "python -m unittest mining_api.test_deployment_settings -v", "environment": "Read-only isolated test image, network none; real Django middleware subprocesses", "exit_status": 0, "result": "10 tests in2.092s; secure settings, database/password/local opt-in, origin/host guards, renderer, HSTS and spoofed-scheme handling"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "environment": "Exact disposable PostgreSQL16 test connection on internal compallete-pilot-verification network", "exit_status": 0, "result": "181 tests in53.187s; current E1/E2 baseline and authorization/commissioning/incident/receipt contracts pass"},
+    {"status": "PASS", "command": "python manage.py check --deploy", "environment": "DEBUG=0, explicit HTTPS hosts/origins, secure fixture secret, PostgreSQL configuration, controlled-proxy opt-in; no network", "exit_status": 0, "result": "Only security.W004 remains: HSTS duration0 intentionally deferred until HTTPS/certificate distribution acceptance. Warning was not silenced."},
+    {"status": "PASS", "type": "actual isolated Docker builds", "result": "Backend and frontend verification images built successfully using pinned dependencies/base images; no operational image tag or service replaced", "artifacts": ["build/goal-e2/backend-build.log", "build/goal-e2/frontend-build.log"]},
+    {"status": "PASS", "type": "isolated real Nginx/Gunicorn/Django TLS probe", "result": "Fourteen checks pass: non-root backend, HTTP redirect, validated TLS cockpit, read-only admin assets, forwarding header replacement, Secure/SameSite CSRF cookie, no early HSTS, JSON unauthenticated API, admin reachability, bounded POST bursts, GET session/admin and DELETE logout outside limiter", "artifact": "docs/verification/pilot-e2-proxy-2026-12-04.json"},
+    {"status": "NOT RUN", "type": "production acceptance", "result": "Real certificates, trust distribution, UID/ACL ownership on installation mounts, authorized deployment and live HTTP/device cutover not performed. Probe did not authenticate against a database."}
+  ],
+  "evidence_artifacts": ["backend/django/mining_api/test_deployment_settings.py", "backend/django/requirements.lock", "docker-compose.yml", "docker-compose.dev.yml", "docker-compose.mqtt.yml", "docs/verification/pilot-e2-proxy-2026-12-04.json", "build/goal-e2"],
+  "known_limits": ["Process/image build evidence is not installation deployment evidence", "HSTS must be staged only after trusted certificate distribution; W004 remains visible", "Web commissioning requires write access to protected enrollment storage; workers do not", "Configured service UID10001 and Nginx UID101 need installation-specific file ACL review", "The proxy test uses disposable self-signed TLS and no database; shared account cooldown is E3", "Readiness/bootstrap and migrations remain explicit controlled operations, not automatic startup fixes"],
+  "rollback_or_compatibility_notes": "Do not run compose up against existing operational volumes as a verification shortcut. Preserve the coherent previous application/database/enrollment set. Production .env now requires explicit values; local HTTP uses the separate development compose file. No live deployment, credential rotation, migration or operational volume deletion performed.",
+  "references": ["https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/", "https://nginx.org/en/docs/http/ngx_http_limit_req_module.html"],
+  "next_eligible_task": "E3",
+  "release_ready": false
+}

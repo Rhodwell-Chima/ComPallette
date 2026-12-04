@@ -1,0 +1,20 @@
+{
+  "task": "C1",
+  "source_revision_and_working_tree": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus A/B pilot increments and preserved frontend user changes",
+  "problem_addressed": "Prevent incompatible identity, replay and receipt schemes before operational signing changes",
+  "behavior_implemented": "Published the security/identity contract; retained existing sequence reservation, node-based uniqueness, per-device keys and separate control semantics without changing runtime code",
+  "interfaces_changed": ["Authoritative C2–D4 security/identity contract"],
+  "checks": [
+    {"status": "PASS", "type": "source inspection", "command": "Inspect NodeConfigManager.cpp nextSequence/begin/clear", "result": "256-value persisted reservations, zero on failure, separate sequence NVS unaffected by configuration clear"},
+    {"status": "PASS", "type": "source inspection", "command": "Inspect domain_models.IngestedEvent and ingestion.ingest", "result": "Unique node/type/sequence and node locking; gateway and boot excluded"},
+    {"status": "PASS", "type": "source inspection", "command": "Inspect device_trust.py device_key and control functions", "result": "Per-hardware/site/installation key context and separate boot-bound control validation"},
+    {"status": "PASS", "type": "primary-source review", "artifact": "https://csrc.nist.gov/pubs/ir/8259/a/final", "result": "Reviewed capability framework and mapped it to scoped project tasks without certification claims"},
+    {"status": "NOT RUN", "type": "new automated tests", "result": "Documentation-only task; no runtime behavior changed. B5 software suites/builds remain evidence for their recorded sources only."},
+    {"status": "NOT RUN", "type": "physical", "result": "Physical sequence/NVS persistence and field security remain release gates"}
+  ],
+  "evidence_artifacts": ["docs/pilot-security-contract.md", "docs/verification/pilot-b5-2026-11-30.json"],
+  "known_limits": ["Operational HMAC and digest receipts remain pending C2/C3", "Symmetric HMAC does not protect against compromise of the originating device key", "Authenticated reporter identity does not prove adversarial RF location", "Bounded storage cannot prevent an unlimited event storm"],
+  "rollback_or_compatibility": "No runtime/schema/key/queue change. Preserve this contract when implementing subsequent tasks.",
+  "next_eligible_task": "C2",
+  "release_ready": false
+}

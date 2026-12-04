@@ -1,0 +1,29 @@
+{
+  "task": "B5",
+  "source_revision_and_working_tree": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus sequential pilot increments; original frontend work preserved",
+  "problem_addressed": "The sensor owner lacked explicit task-watchdog supervision and persisted reset/sampling evidence",
+  "behavior_implemented": [
+    "ESP-IDF configuration-structure watchdog initialization/reconfiguration with checked results; retain installed five-second timeout and configured idle subscriptions, enable panic",
+    "Explicit sensor-task subscription and feed only after a completed input/acquisition/decision/publication cycle; no independent feed timer",
+    "Configuration, subscription and reset errors remain observable while local sensing continues in degraded mode",
+    "Heartbeat carries reset reason, boot identity, task-watchdog state and bounded since-boot counters",
+    "Newer heartbeat diagnostics persist on the node and appear as stored boot-scoped evidence in device detail"
+  ],
+  "interfaces_changed": ["SensorWatchdog SDK boundary", "Heartbeat diagnostics", "Node.diagnostics and migration 0009", "FirmwareDiagnostics frontend type and stored device evidence"],
+  "checks": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "environment": "isolated gcc/g++ 14.2", "exit_code": 0, "result": "Nine production-module suites; blocked acquisition does not reach feed; init/reconfigure/subscription/feed failure paths tested"},
+    {"status": "PASS", "command": "python manage.py test mining_api.test_sensor_validity --noinput", "environment": "disposable PostgreSQL 16", "exit_code": 0, "result": "10 tests"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "environment": "disposable PostgreSQL 16; read-only source mount", "exit_code": 0, "result": "101 tests"},
+    {"status": "PASS", "command": "python manage.py makemigrations --check --dry-run", "environment": "isolated test image", "exit_code": 0, "result": "No changes detected; one permission-review timeout retried once successfully"},
+    {"status": "PASS", "command": "python manage.py sqlmigrate mining_api 0009", "environment": "isolated PostgreSQL configuration", "exit_code": 0, "result": "Reviewed nullable ADD COLUMN without DB default; Python step sets two-second transaction-local lock timeout"},
+    {"status": "PASS", "command": "npm test -- --reporter=dot", "environment": "Windows resolved frontend dependencies", "exit_code": 0, "result": "51 tests in eight files"},
+    {"status": "PASS", "command": "npm run build", "environment": "Windows", "exit_code": 0, "result": "Production build; existing bundle-size warnings remain"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task b5", "exit_code": 0, "result": "All three profiles compile with source_stable=true", "artifacts": ["build/pilot-b5-esp32.json", "build/pilot-b5-s3.json", "build/pilot-b5-feather.json"]},
+    {"status": "NOT RUN", "type": "physical", "result": "Deliberate sensor-task stall/reset, latch restoration, normal-workload reset-loop exclusion require authorized lab hardware"}
+  ],
+  "evidence_artifacts": ["tests/native/test_sensor_watchdog.cpp", "tests/native/test_sensor_runtime.cpp", "backend/django/mining_api/test_sensor_validity.py", "frontend/react/tests/sensor-validity.test.tsx", "docs/pilot-hardening.md"],
+  "known_limits": ["SDK fixture tests establish call ordering and error handling, not physical watchdog reset behavior", "Physical timing, flash, RF delivery and battery gates remain open", "Signed operational frames and durable event delivery remain C/D work"],
+  "rollback_or_compatibility": "Coherent firmware/API/frontend release. Migration 0009 is nullable/additive; removing the diagnostics column discards evidence and is not an approved operational rollback.",
+  "next_eligible_task": "C1",
+  "release_ready": false
+}

@@ -1,0 +1,93 @@
+{
+  "task": "E5",
+  "status": "PASS",
+  "recorded_at": "2026-12-04T13:06:14.4733831Z",
+  "source_revision": "9c7f93eaca3c869927417b80a13f4b5613d03a9f",
+  "working_tree": "Uncommitted implementation; existing user changes preserved",
+  "environment": {
+    "node": "24.21.0",
+    "fixture": "Local navigation-test on 127.0.0.1:3111; all API fetches intercepted",
+    "browser": "Installed Edge, Playwright chromium project",
+    "edge": "158.0.4370.45",
+    "npm": "11.19.0"
+  },
+  "checks": [
+    {
+      "tests": 19,
+      "duration_seconds": 2.05,
+      "command": "npm.cmd test -- tests/pilot-cockpit.test.tsx tests/operator-scope.test.tsx",
+      "files": 2,
+      "kind": "JSDOM focused automated",
+      "status": "PASS"
+    },
+    {
+      "tests": 91,
+      "duration_seconds": 5.77,
+      "command": "npm.cmd test",
+      "files": 12,
+      "kind": "JSDOM full automated",
+      "status": "PASS"
+    },
+    {
+      "kind": "TypeScript and Vite production build",
+      "status": "PASS",
+      "warnings": [
+        "Existing Vite large-chunk warning; no bundle redesign under E5"
+      ],
+      "command": "npm.cmd run build"
+    },
+    {
+      "tests": 5,
+      "duration_seconds": 5.0,
+      "command": "COMPALLETTE_PLAYWRIGHT_CHANNEL=msedge npx.cmd playwright test tests/pilot/goal-e.spec.ts --project chromium --reporter list",
+      "kind": "Real installed Edge, isolated synthetic fixtures",
+      "status": "PASS",
+      "viewports": [
+        "1440x1000",
+        "390x844"
+      ]
+    },
+    {
+      "kind": "Whitespace check",
+      "status": "PASS",
+      "command": "git diff --check -- scoped tracked E5 files"
+    }
+  ],
+  "earlier_attempts": [
+    "One focused assertion failed because the test reused an unchanged JSX element across a mocked site switch; corrected test rerender and reran successfully",
+    "Sandboxed Edge launch failed before assertions with crashpad pipe error; authorized unsandboxed isolated Edge run passed"
+  ],
+  "screenshots_inspected": [
+    "test-results/playwright/pilot-goal-e-foreground-po-aa374--repeating-on-reorder-retry-chromium/goal-e-desktop.png",
+    "test-results/playwright/pilot-goal-e-revoked-site--8fcef--keyboard-workflow-at-390px-chromium/goal-e-390.png"
+  ],
+  "source_sha256": {
+    "src/pages/GatewaysPage.tsx": "e9cb72224558b47382cdf2a97068a965cffa8fa13bc8c3db0be915e00271a876",
+    "tests/operator-scope.test.tsx": "57a6d99f4fc643ed71cbd2bec771744f2d1541a8c7450475433a7fe2ecfe93e5",
+    "src/platform/PlatformContext.tsx": "d0321f9f82c8cb1a868331ee186f36b03c0ac1d94884e357879e983aa727683d",
+    "src/pages/DashboardPage.tsx": "51ea271c45c52ef22589faa24e6fa73c5f42ffa55e0e52cb31a4ab7abafcc3f0",
+    "src/pages/AlertsPage.tsx": "bfabd5674f8e01fc4650f3c838cd08bac25132576238516ba9de075b5704d697",
+    "tests/pilot-cockpit.test.tsx": "185e753cdd42c0884c8304102bfca069ebbff998cb80f9ba40fb497faddc2922",
+    "tests/pilot/goal-e.spec.ts": "b6ed41e0032caf164854f560ae4cdb9ab7f7322c5b16b3d14e578517c2adbc9e",
+    "src/services/platformContracts.ts": "5446a29bcb0bc88edd6664676c07f0b85559595d7667ed3446d0703be64b38b8",
+    "tests/browser-fixture.tsx": "5ba025489cbb873aace4563dc7f1e7c73d5b30a70f02dc0e9122db38e8bc2d05",
+    "src/pages/infrastructure/DeviceEvidence.tsx": "fe624f60881d4539387c9a466f71a4918438fd098af8c65a8cce1edb5f399017",
+    "src/services/api.ts": "69ac397718c23cf7a493682647080f4ea131f8413bdd1c1581ca1df305a8ced1",
+    "src/platform/AlertSessionContext.tsx": "33c63368a0bcffce53b47ff29b2f2b10fcff5b5d503d3dc00030b7d8e8b94594",
+    "src/platform/Navbar.tsx": "e220bbde05a372ca2c0de65a6aeab984f1871bb4eac2635de7c2b689a76daf41"
+  },
+  "limits": [
+    "Browser uses synthetic intercepted API responses, not operational services",
+    "No manual screen-reader assessment",
+    "No physical device or deployment verification",
+    "Foreground five-second polling tested; production commit-to-browser latency requires integration evidence",
+    "Only E5 implemented here; no backend or E6 edits"
+  ],
+  "compatibility": [
+    "Optional AbortSignal parameters preserve existing callers",
+    "Optional worker_health remains backward compatible",
+    "Per-site draft preservation retained for authorized navigation; revoked-site drafts are removed",
+    "Server may complete an already submitted action; late client reconciliation is suppressed"
+  ],
+  "next_eligible_task": "Parent review then E6; frontend frozen"
+}

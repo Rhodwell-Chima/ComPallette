@@ -1,0 +1,86 @@
+{
+  "task": "C4",
+  "status": "PASS",
+  "scope": "Software checkpoint only; mandatory physical evidence NOT RUN",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus sequential pilot increments and preserved pre-existing frontend changes; uncommitted. Exact current file hashes and dirty paths are in pilot-goal-c-source-2026-11-30.json.",
+  "problem_addressed": "Signed delayed or unknown-clock packets could refresh receipt-based communication/location and overwrite newer measurements; UI lacked explicit capture provenance.",
+  "behavior_implemented": [
+    "Operational capture metadata freezes at creation, including sensor-owner alarm notifications; existing 90-second trusted-clock policy and command fail-closed behavior retained",
+    "Authenticated observation time, uptime, boot identity and quality persist independently from server receipt; legacy rows are not backfilled",
+    "Unsynchronized and more-than-five-second-future captures remain historical; delayed higher-sequence events do not overwrite newer projections",
+    "Communication uses 60/120-second stale/offline defaults; sensor/battery summaries expire independently at 60 seconds and location at 45",
+    "Current wearable location requires direct registered physical same-site/organisation anchor and fresh authenticated anchor capture; assignment eligibility is shared across personnel, assets, dashboard and Twin",
+    "Fresh heartbeat restores communication without rejuvenating sensor/location evidence; historical SOS incidents remain NEW and actionable",
+    "UI separates capture and receipt, qualifies age as of last refresh, labels unknown/historical observations, bounds current ages and keeps nullable measurements unavailable",
+    "Transfer clears projection timestamps/reference and provision confirmation does not fabricate online evidence"
+  ],
+  "interfaces_changed": [
+    "Observation::Capture and DeviceTrust::captureEventNow; operational envelope and local safety notification capture context",
+    "Nullable migration 0011: IngestedEvent and MeasurementReading capture/authentication/quality fields, event boot_nonce, Node independent capture timestamps and anchor references",
+    "Common API: captured_at_ms, capture_uptime_ms, clock_quality, observation_age_ms, time_quality, authenticated, is_current",
+    "Node API: communication/telemetry/battery observation timestamps and ages, location capture timestamp/age, telemetry/battery/location current flags",
+    "Entity-detail location receipt/capture legacy milliseconds and site_id preserved; standalone DateTime responses retain ISO contract",
+    "Shared frontend observation metadata and current-location qualification"
+  ],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS", "command": "python manage.py test --noinput", "exit_status": 0,
+      "environment": "Disposable postgres:16-alpine container compallete-pilot-verification-db, internal isolated network, test_compallete_pilot_verification; compallete-platform-test:latest Python3.12.16/Django6.1.3/DRF3.18.3; read-only repository mount; no operational database",
+      "result": "148 tests; real PostgreSQL ingestion, duplicate/concurrent receipt/rollback tests, 21 capture-time/assignment/location/API regressions, site isolation and existing workflows pass"
+    },
+    {
+      "status": "PASS", "command": "npm test -- --reporter=dot", "exit_status": 0,
+      "environment": "Windows local frontend/react dependencies; Vitest4.1.12 with jsdom",
+      "result": "65 tests in nine files, including 14 observation freshness/presentation cases; React Router/deprecated build-option warnings remain informational"
+    },
+    {
+      "status": "PASS", "command": "npm run build", "exit_status": 0,
+      "environment": "Windows local frontend/react; TypeScript and Vite5.4.21",
+      "result": "Production build passes; existing large-chunk advisory remains, no bundle-size remediation added"
+    },
+    {
+      "status": "PASS", "command": "python tools/run_native_tests.py", "exit_status": 0,
+      "environment": "Isolated compallete-platform-test:latest; gcc/g++14.2, OpenSSL cryptographic test port, fixture HAL/RTOS/NVS ports; network disabled, read-only source",
+      "result": "12 production-module native suites; frozen capture, unknown-to-synchronized delayed notification, strict 90-second expiry, wide uptime/rollover and arithmetic bounds pass"
+    },
+    {
+      "status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task c4", "exit_status": 0,
+      "environment": "Installed arduino-cli1.1.1, ESP32 core3.3.12/ESP-IDF5.5.5; documented original board/partition profiles; no upload",
+      "result": "All three compiles PASS, source_stable=true, all completed source hashes match checkpoint sources",
+      "artifacts": ["build/pilot-c4-esp32.json", "build/pilot-c4-s3.json", "build/pilot-c4-feather.json"]
+    },
+    {
+      "status": "PASS", "command": "python manage.py makemigrations --check --dry-run", "exit_status": 0,
+      "environment": "Same isolated backend image and disposable PostgreSQL connection",
+      "result": "No changes detected"
+    },
+    {
+      "status": "PASS", "command": "python manage.py sqlmigrate mining_api 0011", "exit_status": 0,
+      "environment": "Same isolated backend image and disposable PostgreSQL connection; SQL inspected without operational migration",
+      "result": "Nullable additive columns without default or data rewrite. Existing transaction-local two-second PostgreSQL lock timeout retained. Brief DDL locks still require controlled release; no zero-downtime claim. Test runner successfully applies current migrations."
+    },
+    {"status": "PASS", "command": "git diff --check", "exit_status": 0, "result": "No whitespace errors; Windows line-ending advisories only"},
+    {"status": "NOT RUN", "type": "physical", "result": "ESP32 wall-clock synchronization/expiry, reboot/radio replay and actual UI bench observations require representative authorized isolated hardware"},
+    {"status": "NOT RUN", "type": "end-to-end broker/physical integration", "result": "PostgreSQL and HTTP test clients plus worker mocked transport are exercised; no live broker/TLS/radio/flash acceptance claim"}
+  ],
+  "superseded_failed_checks": [
+    {"status": "FAIL", "command": "python manage.py test --noinput", "exit_status": 1, "result": "First integration: 148 tests, nine failures and one error; old receipt-based fixture assumptions, auto_now_add assignment timestamps and new capture policy needed alignment"},
+    {"status": "FAIL", "command": "python manage.py test mining_api.test_capture_time mining_api.test_platform mining_api.test_assets mining_api.tests mining_api.test_contract_integration --noinput", "exit_status": 1, "result": "106 tests: one error from new test using nonexistent /api/v1/twin route; corrected to existing /api/v1/digital-twin"}
+  ],
+  "evidence_artifacts": [
+    "backend/django/mining_api/test_capture_time.py", "tests/native/test_capture_metadata.cpp",
+    "tests/native/test_sensor_runtime.cpp", "frontend/react/tests/observation-evidence.test.tsx",
+    "docs/pilot-hardening.md", "docs/pilot-goal-c-bench-checks.md", "docs/verification/pilot-goal-c-source-2026-11-30.json"
+  ],
+  "known_limits": [
+    "Physical evidence and field release remain open; builds and native substitutes are not hardware validation",
+    "Goal D retained queues, signed receipt forwarding/deletion and 30-minute outage workload remain unimplemented",
+    "Broader disconnected polling/accessibility, credentials, deployment and worker supervision remain Goal E",
+    "Symmetric signing authenticates a reporter, not adversarial RF ranging; anchor coverage still requires site evidence",
+    "Existing legacy fixtures are explicitly selected for tests; production pilot still requires signed v3",
+    "Both parallel agents reached their usage limit during C4; parent reviewed and completed their partial work, fixed integration issues and ran final checks"
+  ],
+  "rollback_or_compatibility_notes": "Coordinated pilot source/API/firmware/schema change. Preserve old signed queues and coherent application/database/enrollment materials. No operational migrations, deployment or flashing performed. Rolling downgrade/backfill is not claimed; use separately authorized maintenance/rollback procedure.",
+  "next_eligible_task": "D1, only after user bench feedback and explicit continuation at Goal C checkpoint",
+  "release_ready": false
+}

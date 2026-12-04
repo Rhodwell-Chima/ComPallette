@@ -1,0 +1,81 @@
+{
+  "status": "PASS",
+  "type": "ISOLATED_REAL_NGINX_GUNICORN_DJANGO_NO_DATABASE",
+  "checks": [
+    {
+      "name": "backend_non_root",
+      "status": "PASS"
+    },
+    {
+      "name": "http_redirects_to_https",
+      "status": "PASS"
+    },
+    {
+      "name": "tls_validated_cockpit",
+      "status": "PASS"
+    },
+    {
+      "name": "shared_read_only_admin_static",
+      "status": "PASS"
+    },
+    {
+      "name": "proxy_overwrites_scheme_and_ignores_forwarded_host",
+      "status": "PASS"
+    },
+    {
+      "name": "csrf_cookie_secure_samesite",
+      "status": "PASS"
+    },
+    {
+      "name": "hsts_not_activated_before_acceptance",
+      "status": "PASS"
+    },
+    {
+      "name": "anonymous_api_is_json",
+      "status": "PASS"
+    },
+    {
+      "name": "admin_login_get_reachable",
+      "status": "PASS"
+    },
+    {
+      "name": "login_post_burst_bounded_for_api_and_admin",
+      "status": "PASS"
+    },
+    {
+      "name": "get_not_limited_/api/v1/auth/session",
+      "status": "PASS"
+    },
+    {
+      "name": "get_not_limited_/api/v1/auth/session/",
+      "status": "PASS"
+    },
+    {
+      "name": "get_not_limited_/admin/login/",
+      "status": "PASS"
+    },
+    {
+      "name": "logout_not_ip_limited",
+      "status": "PASS"
+    }
+  ],
+  "login_post_statuses": [
+    403,
+    403,
+    403,
+    403,
+    403,
+    403,
+    429,
+    429,
+    429,
+    429,
+    429,
+    429
+  ],
+  "limits": [
+    "No login/database integration exercised",
+    "Disposable self-signed TLS fixture; production certificate distribution NOT RUN",
+    "No production deployment or operational resource changes"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "task": "E3",
+  "software_status": "PASS",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user changes and sequential pilot work; E3 checkpoint before E4; uncommitted",
+  "problem_addressed": "Unlimited credential failures were possible, including through Django admin. Session errors disclosed valid accounts lacking site access.",
+  "behavior_implemented": [
+    "Shared ModelBackend subclass applies the same account-based five-failure/five-minute PostgreSQL cooldown to cockpit and Django admin login",
+    "Known user row locked before first state creation and hashing/counter updates; at most one state row per real account, no rows for unknown usernames",
+    "Locked attempts cannot log in or extend the deadline; exact expiry starts a new cycle, valid credentials reset failures",
+    "Generic API401 for invalid, inactive, locked or operational-access-denied accounts; existing CSRF and protected-resource403 behavior preserved",
+    "Unknown/inactive/locked requests retain real password-hashing work; bounded credential types/lengths and no truncation",
+    "Explicit active-superuser-only admin cooldown reset, serialized with login, audited without credentials and without granting account/site access",
+    "Nginx POST-specific IP limit complements account protection on API and admin routes; GET session polling/logout unaffected"
+  ],
+  "interfaces_changed": ["AUTHENTICATION_BACKENDS shared cooldown", "LoginAttemptState and additive migration0012", "Generic unauthorized operator-login response", "Separate restricted account-security admin action"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "python manage.py test mining_api.test_login_security --noinput", "environment": "Disposable PostgreSQL16 internal network, read-only source/test image", "exit_status": 0, "result": "14 tests in13.691s; actual API/admin routes, cooldown/non-extension/exact expiry, generic responses, CSRF, protected403, audit/admin permissions, five parallel requests on separate PostgreSQL sessions and reset/login serialization"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "environment": "Same isolated PostgreSQL16 fixture; no operational database", "exit_status": 0, "result": "195 tests in65.636s; no system-check issues, existing site isolation/commissioning/incident/receipt behavior preserved"},
+    {"status": "PASS", "command": "python manage.py makemigrations --check --dry-run", "exit_status": 0, "result": "No changes detected; no migration applied by this command"},
+    {"status": "PASS", "type": "migration source review", "result": "New small table only, swappable-user dependency and database constraint failure_count<=5; PostgreSQL local lock_timeout2s. No existing-row data rewrite/backfill. Applied only by isolated test database setup."},
+    {"status": "NOT RUN", "type": "installation login acceptance", "result": "No production migration or account failures/recovery tests against live operators. Proxy/account controls were tested separately; real installation go-live remains authorized maintenance."}
+  ],
+  "evidence_artifacts": ["backend/django/mining_api/login_security.py", "backend/django/mining_api/test_login_security.py", "backend/django/mining_api/migrations/0012_login_attempt_state.py", "docs/verification/pilot-e2-proxy-2026-12-04.json"],
+  "known_limits": ["Account lockout has a denial-of-service tradeoff; five-minute expiry and authorized superuser reset bound recovery", "Unknown-user abuse is handled by hashing plus complementary IP throttling, not unbounded database username records", "Credential failures and operational site denial are distinct internally while sharing a generic API response", "Security audit records have global/account scope and are not exposed through ordinary site audit views", "MFA remains deferred"],
+  "rollback_or_compatibility_notes": "Additive schema; no reset of users, passwords, memberships, installation identity or event sequences. Keep the backend setting and application/schema release coherent; do not enable a second authentication backend that bypasses cooldown. No operational deployment or migration.",
+  "references": ["https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html", "https://docs.djangoproject.com/en/6.1/topics/auth/customizing/"],
+  "next_eligible_task": "E4",
+  "release_ready": false
+}

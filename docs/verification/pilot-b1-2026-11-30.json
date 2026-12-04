@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-30",
+  "task": "B1",
+  "base_revision": "9c7f93eaca3c869927417b80a13f4b5613d03a9f",
+  "source_state": "Uncommitted firmware increment plus preserved pre-existing frontend work; see pilot-baseline-2026-11-30.json",
+  "problem": "Motion and fall detection advanced from telemetry reads rather than a guaranteed high-rate owner; UI/portal/CLI reads performed sensor I/O.",
+  "behavior": [
+    "A priority-2 FreeRTOS task uses vTaskDelayUntil with a 20 ms period and an 8192-byte stack allocation.",
+    "The task owns motion sampling, SOS/debounced acknowledgement, gas decisions and indication; slow environment/MQ/battery phases occupy separate sampling slots.",
+    "Application, portal, heartbeat and CLI consumers copy snapshots; active I2C scanning is refused.",
+    "A bounded 16-entry notification queue transfers alarm transitions to application-side serialization and networking.",
+    "Sample gaps over 40 ms invalidate the current motion sequence; late cycles, missed deadlines, queue overflow, snapshot-publication contention and stack headroom are observed.",
+    "Local detection remains active when the normal application/network consumer is stalled."
+  ],
+  "interfaces_changed": [
+    "SensorHAL::read replaced by sampleMotion and readEnvironmentStep, called only by SensorRuntime after initialization.",
+    "SensorRuntime::snapshot/status/nextEvent provide copied values and queued notifications to the Arduino task.",
+    "No wire/API/schema change in B1."
+  ],
+  "checks": [
+    {"name":"portable firmware modules", "command":"docker run --rm --network none --read-only --tmpfs /tmp:exec -v <workspace>:/workspace:ro -w /workspace compallete-platform-test:latest python tools/run_native_tests.py", "status":"PASS", "exit_code":0, "suites":6, "type":"native C++"},
+    {"name":"production SensorHAL.cpp with MPU register and GPIO fixtures", "status":"PASS", "scenarios":["20 ms motion samples confirm a fall", "physical acknowledgement clears the latch and resets the detector", "short I2C sample cannot complete a fall", "debounced SOS raises local indication"], "limitation":"Fixtures do not measure physical I2C latency or actuator response"},
+    {"name":"production SensorRuntime.cpp with deterministic HAL/RTOS ports", "status":"PASS", "scenarios":["500 motion samples over ten seconds with no application consumer", "separate five-second environmental phases", "single SOS and fall notifications", "bounded queue overflow", "sensor stall produces a missed-deadline counter"], "limitation":"Does not establish physical I2C latency, task preemption or real RF/power behavior"},
+    {"name":"generic ESP32 board build", "status":"PASS", "exit_code":0, "artifact":"build/pilot-b1-esp32-verified.log", "type":"compile"},
+    {"name":"generic ESP32-S3 board build", "status":"PASS", "exit_code":0, "artifact":"build/pilot-b1-s3-verified.log", "type":"compile"},
+    {"name":"Feather ESP32-S3 board build", "status":"PASS", "exit_code":0, "artifact":"build/pilot-b1-feather-verified.log", "type":"compile"},
+    {"name":"physical 40 ms gap and local latency acceptance", "status":"NOT RUN", "reason":"Requires representative authorized lab hardware; no operational flashing performed"}
+  ],
+  "failed_checks": [
+    {"name":"initial B1 board compiles", "status":"FAIL", "reason":"Two captive portal consumers still called removed SensorHAL::read; both were corrected to snapshots before final builds"}
+  ],
+  "known_limits": [
+    "B1 physical completion gate remains open; scheduler mocks are not evidence of real-time device guarantees.",
+    "Existing BME compensation/substitutes, sensor-fault policy and simulation cleanup remain B2/B3 work.",
+    "Durable alarm episodes, restart restoration and gas hysteresis remain B4 work.",
+    "Task watchdog supervision remains B5 work.",
+    "Priority flash storage, signed receipts, capture provenance and wearable retry retention remain C/D work."
+  ],
+  "rollback": "Revert this complete firmware increment together; the HAL caller migration must not be split. No database migration, deployment, operational flash or cutover has occurred.",
+  "source_sha256": {
+    "ComPallete/SensorRuntime.cpp": "D22664EFE1BDA5C3ACA121EC8E95764A2FE53821D0880EC83281B7572680AA37",
+    "ComPallete/SensorHAL.cpp": "F3E3EA6089B41BD3065A16DD1C7070D32BFFDC014908D6CB936CC6C2D37FF6BF",
+    "ComPallete/ComPallete.ino": "F74F34344EB0F214545E20CDDCBB94BB49061C8400B4F9A7B8FFCA9E7D75FE70"
+  },
+  "next_eligible_task": "B2 software implementation; physical B1 evidence remains a mandatory release gate, not a software success claim.",
+  "release_ready": false
+}

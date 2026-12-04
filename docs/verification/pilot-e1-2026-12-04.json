@@ -1,0 +1,28 @@
+{
+  "task": "E1",
+  "software_status": "PASS",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user changes and pilot working tree; uncommitted",
+  "problem_addressed": "Compiled fallback credentials could silently enroll devices; CLI printed a gateway key; backend helper replaced damaged or mismatched enrollment files.",
+  "behavior_implemented": [
+    "Removed chip-specific key fallback and boot-time provisioning; missing enrollment disables authenticated traffic while the independent sensor/safety task still starts",
+    "Removed compiled uplink/mesh passwords and gateway key defaults; absent mesh password cannot start an open production mesh",
+    "Exact64-hex key and UUID validation, explicit bounded gateway credential, no input truncation accepted as a valid key",
+    "Gateway bundle must match installation/hardware/site/node; missing/mismatched bundle is refused rather than generated or rewritten",
+    "Local trust-init refuses existing material, including damaged files; exclusive checked write/flush/fsync/close, no automatic formatting or queue removal",
+    "CLI gateway-key updates and unknown-command errors do not echo supplied secrets; documentation no longer reproduces known deployment fallback credentials",
+    "Backend key lookup strictly validates context and exact hex; helper preserves invalid/mismatched existing files, atomically publishes a private new file without replacement and handles concurrent creation"
+  ],
+  "interfaces_changed": ["EnrollmentValidation production helper", "DeviceTrust begin/provision refusal semantics", "NodeConfig mesh/credential guards", "CLI trust-init requires explicit key", "ensure_device_key refuses implicit replacement"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "environment": "Isolated read-only source container with gcc/g++14.2; executed3December2026", "exit_status": 0, "result": "18 suites including actual production enrollment validator, key length/hex/no partial output, UUID and credential boundaries; existing safety/storage/receipt suites pass"},
+    {"status": "PASS", "command": "python manage.py test mining_api.test_enrollment_security mining_api.test_contract_integration --noinput", "environment": "Disposable PostgreSQL16 on internal compallete-pilot-verification network; executed3December2026", "exit_status": 0, "result": "39 tests in18.747s; context/secret mismatch preserves original bytes, corrupt file preserved, malformed input, concurrent exclusive publication and existing commissioning/API contracts pass"},
+    {"status": "PASS", "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify_firmware.ps1 -Profile <esp32|s3|feather> -Task e1", "exit_status": 0, "result": "All three builds completed3December2026; source_stable=true and current firmware hashes match on4December2026. Compilation only; Feather LittleFS release limitation remains BLOCKED."},
+    {"status": "PASS", "type": "credential-reference source audit", "result": "Known baseline deployment fallback values absent from production source and README after sanitization. A historical Python provisioning model retains a fixture mesh-password string; it is not a production path or proof of firmware enrollment."},
+    {"status": "NOT RUN", "type": "physical commissioning", "result": "Unprovisioned hardware local alarm, flash enrollment interruption and physical re-enrollment still require authorized lab devices. No live credential rotation performed."}
+  ],
+  "evidence_artifacts": ["tests/native/test_enrollment_validation.cpp", "backend/django/mining_api/test_enrollment_security.py", "build/pilot-e1-esp32.json", "build/pilot-e1-s3.json", "build/pilot-e1-feather.json"],
+  "known_limits": ["Historical Git revisions may contain exposed credentials; authorized maintenance must rotate real credentials separately", "Existing invalid trust files remain protected; manual repair/re-enrollment is required rather than silent replacement", "A partial new local enrollment write is preserved and fails closed; this is not an atomic two-file enrollment transaction or physical power-loss verification", "Temporary SoftAP setup access remains a deliberate local serial commissioning channel, separate from device enrollment and gateway secret echo"],
+  "rollback_or_compatibility_notes": "Coordinated commissioning behavior change: use valid protected bundles or explicit new local trust-init. Keep sequence allocation and retained queues unchanged. Do not use credential rollback as permission to restore exposed keys. No deployment, flash, live rotation, operational database reset or queue deletion.",
+  "next_eligible_task": "E2",
+  "release_ready": false
+}

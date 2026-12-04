@@ -1,0 +1,31 @@
+{
+  "task": "D2",
+  "software_status": "PASS",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user changes, completed A-C/D1 and sequential D2 work; uncommitted",
+  "problem_addressed": "Routine traffic shared persistence capacity and could neither coalesce by stream nor explain its losses across reboot; queue-head selection was unsafe for later asynchronous receipt removal.",
+  "behavior_implemented": [
+    "Separate volatile RoutineStore reserves telemetry/heartbeat slots for ten wearable and fifteen infrastructure identities including the gateway; controls have a separate eight-entry RAM FIFO",
+    "Routine payload budget32KiB and control payload bound16KiB, maximum2048 bytes per frame; additional runtime heap/contiguous-block headroom guard rejects and counts routine/control pressure",
+    "Newest capture/sequence replaces an older stream snapshot; duplicate bytes retain their token; stale snapshots and conflicting/malformed identities are counted without overwriting newer data",
+    "Each insertion/replacement receives a stable owned token; a receipt for A cannot remove a coalesced newer A-prime",
+    "Alerts/local acknowledgements always use durable priority storage regardless of caller classification; routine/control entries never consume priority files",
+    "Optional complete diagnostics.queue contract flows through firmware, strict backend validation, existing Node JSON persistence/API and existing device detail",
+    "Routine loss/rejection counters are bounded/saturating and explicitly scoped to reported boot; prior-boot history and absent data remain unavailable",
+    "Filesystem allocation and retained/recovery counts are stored snapshots, separate from volatile counters; unknown filesystem measurements are null"
+  ],
+  "interfaces_changed": ["RoutineStore/Item/Token portable production policy", "BufferedItem.routineToken and OfflineBuffer.containsRoutine/removeExact", "HeartbeatData.queue and diagnostics.queue", "QueueDiagnosticsSerializer and frontend QueueDiagnostics interface", "Existing device diagnostic/detail presentation"],
+  "tests_executed_and_observed_results": [
+    {"status": "PASS", "command": "python tools/run_native_tests.py", "exit_status": 0, "environment": "Isolated gcc/g++14.2 container, network disabled, read-only source and executable temporary directory", "result": "15 native suites; ten routine-policy groups cover reservations, coalescing/exact tokens,32KiB budget, separate controls, ordering, malformed/priority rejection, counter/token clear/exhaustion/saturation"},
+    {"status": "PASS", "command": "python manage.py test mining_api.test_queue_diagnostics --noinput", "exit_status": 0, "environment": "Agent; disposable PostgreSQL16 on internal compallete-pilot-verification network; no operational DB", "result": "Ten focused validation/persistence/boot/replay/frame-bound tests"},
+    {"status": "PASS", "command": "python manage.py test --noinput", "exit_status": 0, "environment": "Parent; disposable PostgreSQL16, compallete-platform-test:latest Python3.12.16/Django6.1.3/DRF3.18.3, read-only source mount", "result": "158 tests, including prior signing/receipt/concurrency/rollback, site isolation and capture-time regressions"},
+    {"status": "PASS", "command": "npm test -- --reporter=dot", "exit_status": 0, "environment": "Frontend agent; Windows/Vitest4.1.12/jsdom", "result": "72 tests:65 existing and seven queue-evidence cases; unavailable/malformed values do not become zero, reported zero remains boot-scoped"},
+    {"status": "PASS", "command": "npm run build", "exit_status": 0, "environment": "Parent; Windows TypeScript/Vite5.4.21", "result": "Production build passes; existing large-chunk advisory remains"},
+    {"status": "PASS", "command": "./tools/verify_firmware.ps1 -Profile esp32 -Task d2", "exit_status": 0, "environment": "Arduino CLI1.1.1, ESP32 core3.3.12, original huge_app profile", "result": "Production firmware build passes, source_stable=true and checkpoint source hashes match"},
+    {"status": "NOT RUN", "type": "physical", "result": "MCU heap/fragmentation headroom, live diagnostics and traffic pressure need bench measurement; firmware compilation and host tests cannot establish these"}
+  ],
+  "evidence_artifacts": ["ComPallete/RoutineStore.h", "tests/native/test_routine_store.cpp", "backend/django/mining_api/test_queue_diagnostics.py", "frontend/react/tests/queue-diagnostics.test.tsx", "build/pilot-d2-esp32.json", "docs/pilot-goal-d-bench-checks.md"],
+  "known_limits": ["Volatile loss history does not survive restart; it is not presented as lifetime history", "Fifteen infrastructure identities include the gateway; pilot inventory must fit reservations before release, additional traffic is explicitly rejected/counted", "Routine payload/heap pressure may cause counted loss even before entry quota fills", "No S3/Feather D2-specific compile claimed yet; final Goal D profiles will recheck current sources", "D1 physical capacity/Feather release gates remain open; D3/D4 originating retention and receipt flow remain pending"],
+  "rollback_or_compatibility_notes": "No database migration: existing nullable diagnostics JSON stores the optional nested object. Older firmware can omit queue and the cockpit shows unavailable history. Present queue objects require every agreed field and cannot override scope. Retained priority files are unchanged by routine/control operations.",
+  "next_eligible_task": "D3",
+  "release_ready": false
+}

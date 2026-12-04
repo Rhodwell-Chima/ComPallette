@@ -1,0 +1,92 @@
+{
+  "task": "D5",
+  "software_status": "PASS",
+  "physical_status": "NOT RUN",
+  "capacity_release_status": "BLOCKED",
+  "source_revision_and_relevant_working_tree_state": "9c7f93eaca3c869927417b80a13f4b5613d03a9f plus preserved user changes and sequential pilot work; uncommitted",
+  "problem_addressed": "The one-inflight delivery policy had no measured pilot-workload throughput evidence. A five-second retry interval must not be mistaken for a mandatory inter-event delay.",
+  "behavior_implemented": [
+    "Opt-in guarded management command drives a host gateway model through a real TLS Mosquitto broker, unmodified run_mqtt worker and isolated PostgreSQL 16",
+    "Exactly one shared application event inflight across routine and priority traffic; at most 22 routine streams coalesce before publication",
+    "Ten wearable streams and one anchor use five-second telemetry and 30-second heartbeat generation, with synthetic signed capture times and normal production projection paths",
+    "Ten-alert connected burst followed by 120 pre-staged historical priority frames, twelve per wearable, each exactly 2048 complete wire bytes",
+    "Discard one application persistence receipt and withhold one forwarded device proof; retry identical bytes and verify original event/incident/digest/HMAC proof on duplicate receipt",
+    "Reconcile only distinct published events, separately account for unpublished coalescing, and require local acknowledgements to leave all 70 operator incidents NEW",
+    "Refuse unexpected database vendor/host/name/user/port, installation, TLS/key context, pending migrations and reused fixture identities; never migrate/reset inside the benchmark",
+    "Bounded worker teardown and JSON evidence; no arbitrary worker text, keys or raw payloads in report",
+    "Guarded PowerShell rerun launcher consumes separately prepared fixtures; default invocation does not start a workload"
+  ],
+  "interfaces_changed": [
+    "New verify_pilot_delivery Django management command; no production wire/API/schema change in D5",
+    "tools/verify_pilot_delivery.ps1 opt-in launcher and mining_api.test_pilot_delivery safety/protocol tests"
+  ],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "type": "isolated integration with host gateway model",
+      "command": "docker run --rm --name compallete-d5-runner --network container:compallete-d5-mqtt --read-only --tmpfs /tmp:rw,exec -v C:/Users/innovation_hub/Developer/Embedded/ComPallete:/workspace:ro -v C:/Users/innovation_hub/Developer/Embedded/ComPallete/build/goal-d5:/verification:ro -v C:/Users/innovation_hub/Developer/Embedded/ComPallete/build/goal-d5/results:/tmp/results:rw --env-file build/goal-d5/fixture.env -w /workspace/backend/django compallete-platform-test:latest python manage.py verify_pilot_delivery --expected-installation 689e0e2c-4909-455c-94ef-0f23a6eaddee --output /tmp/results/benchmark-1.json",
+      "environment": "Internal compallete-pilot-verification network; no host ports; TLS hostname/CA validation enabled; disposable database compallete_pilot_verification at compallete-pilot-verification-db:5432 as pilot_test",
+      "exit_status": 0,
+      "result": "All five host integration cases PASS. Burst nearest-rank p95=0.9791314819885883s; gateway backlog drain=15.882586528983666s; host wearable-model clearance=15.970564293995267s. 232 distinct published/persisted events, 70 NEW incidents, 31 coalesced unpublished routine replacements, max application inflight 1, pending streams 22, zero remaining host-model copies. Worker exit 0 and no output/errors.",
+      "artifact": "docs/verification/pilot-d5-benchmark-2026-12-03.json"
+    },
+    {
+      "status": "PASS",
+      "type": "PostgreSQL regression suite",
+      "command": "python manage.py test --noinput",
+      "environment": "compallete-platform-test:latest, read-only source, temporary runtime; exact disposable PostgreSQL16 connection; Django-created test_compallete_pilot_verification created/destroyed by runner; no operational database",
+      "exit_status": 0,
+      "result": "167 tests in 50.957s; system check reports no issues. Includes nine new D5 tests covering isolation guards, missing-migration refusal, actual v3/HMAC validators, 2048-byte frames, one shared inflight slot, bounded coalescing/accounting and stable-byte lost-proof replay. Existing 158 ingestion, incident, permission, capture and contract tests also pass."
+    },
+    {
+      "status": "PASS",
+      "type": "launcher syntax and default no-run behavior",
+      "command": "PowerShell Parser.ParseFile(tools/verify_pilot_delivery.ps1); powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify_pilot_delivery.ps1",
+      "exit_status": 0,
+      "result": "Syntax valid; default launcher prints prepared-only message and starts no service/workload. Process-scoped execution policy required on this host; no global policy was changed. Docker mount source uses forward slashes; launcher normalizes Windows path spelling before exact comparison. Launcher -Run end-to-end was NOT RUN; integration above used the explicit Docker command."
+    },
+    {
+      "status": "PASS",
+      "type": "parallel source review",
+      "result": "Independent agent reviewed final harness after correcting shared-inflight, normal projection and published-only reconciliation semantics; no further material findings. Parent reviewed command/tests/launcher and corrected Windows mount comparison through agent. This is source review, not physical execution."
+    },
+    {
+      "status": "NOT RUN",
+      "type": "physical acceptance",
+      "result": "Actual ESP32 driver, radio, flash allocation/power loss, device clock synchronization, real thirty-minute wall outage, battery and browser commit-to-visible latency remain unperformed. Feather filesystem gate remains BLOCKED."
+    }
+  ],
+  "environment_identities": {
+    "runner_image": "sha256:32110cba05fba8ccd1cf553a5e3b5bf95a398c646124e9c5ad5c7d4f076096f5",
+    "broker_image": "eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4",
+    "postgresql_image": "postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+    "network_internal": true,
+    "installation_id": "689e0e2c-4909-455c-94ef-0f23a6eaddee",
+    "certificate_valid_utc": "2026-12-03T06:24:57 through 2026-12-17T06:24:57; localhost and 127.0.0.1 SAN; fresh isolated self-signed fixture only",
+    "command_sha256": "a927736e895cba562d43e79fa41d14bc450434d16b9d465b91faa2de919ce3c6"
+  },
+  "evidence_artifacts": [
+    "docs/verification/pilot-d5-benchmark-2026-12-03.json",
+    "docs/verification/pilot-goal-d-source-2026-12-03.json",
+    "backend/django/mining_api/test_pilot_delivery.py",
+    "docs/pilot-goal-d-bench-checks.md",
+    "build/goal-d5/results/benchmark-1.json"
+  ],
+  "known_limits": [
+    "One host measurement, not a statistical campaign or a hardware benchmark; p95 includes serial queue wait and post-commit receipt delivery, not a directly observed database commit timestamp",
+    "Backlog was pre-staged with thirty-minute-old signed capture metadata; no thirty-minute wall-clock communication outage occurred",
+    "Host gateway coalescing, inflight ownership and wearable copies are reference models; separate native suites execute actual portable firmware policy, while hardware adapters remain compiled/source-reviewed",
+    "Fixture is_simulated=False exercises normal projection writes but represents emulated devices; no physical location or real clock synchronization proof",
+    "Gateway self-telemetry and foreground browser visibility not included in this benchmark",
+    "Run requires prepared isolated broker credentials/ACL/certificate and externally reviewed fixture migration; launcher does not provision services or refresh certificates",
+    "No measured need for a larger inflight window; keep concurrency unchanged",
+    "All physical capacity gates remain open; current Feather ffat profile cannot satisfy requested spiffs mount without a separate reviewed change"
+  ],
+  "rollback_or_compatibility_notes": "D5 adds opt-in verification tooling only. No production API/schema change, deployment, device flashing, operational key rotation, database reset or queue removal. Fixture rows/temporary secrets are confined to disposable services. Original operational databases/volumes retained.",
+  "fixture_cleanup": {
+    "status": "PASS",
+    "result": "After results were preserved, checked exact container/network/anonymous-volume identities and removed only the session-created broker, disposable PostgreSQL container/volume and internal verification network. No active verification agents remain. Fixture files and published evidence retained; operational services/volumes were not targeted. A rerun requires separately prepared isolated services."
+  },
+  "next_eligible_task": "Pause for user Goal D bench testing and feedback. Goal E only after user chooses to continue. Keep physical release claims open until evidence exists.",
+  "release_ready": false
+}

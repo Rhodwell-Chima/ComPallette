@@ -1,0 +1,189 @@
+{
+  "task": "E2",
+  "date": "2026-12-04",
+  "source_revision": "9c7f93eaca3c869927417b80a13f4b5613d03a9f",
+  "working_tree": "shared dirty checkout; no commits or unrelated resets",
+  "status": "PASS",
+  "release_ready": false,
+  "source_sha256": {
+    ".env.example": "63500e18e7b8f588fbc2637fa3c6c9bd21a2d55c65b9e0244fe3b9ecb1f731c3",
+    "docker-compose.yml": "e7e8c390d656101322a84f2c5eaa88fbf0d5a9f51ae53bc7c57e40a42d9ddda8",
+    "docker-compose.mqtt.yml": "2c27cf4ede2d509d94fe519a3279aa53e8de7b06a659acf43d735bde52aa829f",
+    "docker-compose.dev.yml": "dc9b0fa44e1e93fb3b7692ade3476a318375bec2857165b33009b31aab180a3b",
+    "backend/django/Dockerfile": "7e514df02b5fd618973a23dc93c56aceb64862dba9e865900c29e047593a5be4",
+    "backend/django/.dockerignore": "865dbc9c3f37f71cf49ede3d2a378fd0edc0836473aa440dd3bc93aca40a13fd",
+    "backend/django/requirements.txt": "4b838478fac50f282284a607d1adcc8878203956ecf1d79b055c0e87410a1840",
+    "backend/django/requirements.lock": "65c20bd349da791a2cea4321513ebb6dcd0c75c485a505f1c4ab6b0971626026",
+    "backend/django/compallette/settings.py": "fbd24280a20c2e9c4384b9615a88d8de6e5222f1e3d64c144332c65592a5e491",
+    "backend/django/mining_api/test_deployment_settings.py": "e3dcca11d115115d1c06fbcf7df00dc9a9586fe6cae9a079905f145e40cb17e2",
+    "frontend/react/Dockerfile": "8ab82847c37d89f9b0f1a214e989c9cc9f43aae9c3032ea9f1a11be5b43d269d",
+    "frontend/react/.dockerignore": "694e2cf090e2f4e796761e7fc1062d97c0f80c2899332c80f98d042d0c0c0f83",
+    "frontend/react/nginx.conf": "861d371bb15d60f32e5441f19b467966b551bc1efadc65ac6e3ed2c8ec381c9f",
+    "frontend/react/nginx.dev.conf": "c3b8ae2468e247672720229af6e0b5cc0ece88fd08dcb692e8e16fda4f6e0c04"
+  },
+  "tests": [
+    {
+      "name": "database-free settings and actual middleware",
+      "status": "PASS",
+      "count": 10,
+      "command": "docker run --rm --network none --read-only --tmpfs /tmp -v <repository>:/workspace:ro -w /workspace/backend/django compallete-platform-test:latest python -m unittest mining_api.test_deployment_settings -v"
+    },
+    {
+      "name": "production + MQTT Compose config",
+      "status": "PASS",
+      "command": "docker compose --env-file build/goal-e2/fixture.env -f docker-compose.yml -f docker-compose.mqtt.yml config --quiet"
+    },
+    {
+      "name": "standalone development Compose config",
+      "status": "PASS",
+      "command": "docker compose --env-file build/goal-e2/fixture.env -f docker-compose.dev.yml config --quiet"
+    },
+    {
+      "name": "standalone backend image build",
+      "status": "PASS",
+      "image_digest": "sha256:9290befddd0b76aaed6ea02446185d0b9d73e3e961522dfbb8dd33356bf427c7",
+      "artifact": "build/goal-e2/backend-build.log"
+    },
+    {
+      "name": "standalone frontend image build",
+      "status": "PASS",
+      "image_digest": "sha256:961110f0dec3dc741e3471feeb63a1295e5b911ad0b8ef40ca6e99f8945a8091",
+      "artifact": "build/goal-e2/frontend-build.log"
+    },
+    {
+      "name": "nginx production and development syntax",
+      "status": "PASS"
+    },
+    {
+      "name": "controlled non-root static refresh",
+      "status": "PASS",
+      "result": "157 deleted, 157 copied in disposable E2 volume only"
+    },
+    {
+      "name": "manage.py check --deploy initial HTTPS profile",
+      "status": "PASS",
+      "exit_status": 0,
+      "expected_warning": "security.W004: HSTS intentionally deferred"
+    },
+    {
+      "name": "actual proxy HTTP/TLS behavior",
+      "status": "PASS",
+      "artifact": "build/goal-e2/proxy-result.json",
+      "count": 14
+    },
+    {
+      "name": "production deployment and certificate distribution",
+      "status": "NOT RUN"
+    }
+  ],
+  "additional_diagnostics": [
+    {
+      "name": "HSTS 300-second fixture with --fail-level WARNING",
+      "exit_status": 1,
+      "warnings": [
+        "security.W005",
+        "security.W021"
+      ],
+      "meaning": "Subdomains and preload intentionally remain disabled; this diagnostic does not authorize their rollout."
+    },
+    {
+      "name": "Windows host middleware test",
+      "status": "NOT RUN",
+      "reason": "Host Python 3.14 lacks Daphne; supported Linux Python 3.12.16 image passed all ten tests."
+    },
+    {
+      "name": "first disposable TLS syntax attempt",
+      "status": "FAIL",
+      "reason": "Fresh fixture key owned by root and unreadable to UID 101; fixture-only ownership corrected, successful rerun."
+    }
+  ],
+  "limits": [
+    "No PostgreSQL tests or operational database access by E2 agent",
+    "No operational deployment/restart/migrations/volumes or credentials changed",
+    "Web commissioning retains protected enrollment-directory write mount; worker/watchdog read-only",
+    "MQTT overlay targets local TLS broker; external broker egress requires separately reviewed network configuration",
+    "Dependencies resolved from existing installed image; no package upgrades; lock is exact versions, not wheel hashes",
+    "Only Linux amd64 images exercised; physical and site verification remain open"
+  ],
+  "proxy_result": {
+    "status": "PASS",
+    "type": "ISOLATED_REAL_NGINX_GUNICORN_DJANGO_NO_DATABASE",
+    "checks": [
+      {
+        "name": "backend_non_root",
+        "status": "PASS"
+      },
+      {
+        "name": "http_redirects_to_https",
+        "status": "PASS"
+      },
+      {
+        "name": "tls_validated_cockpit",
+        "status": "PASS"
+      },
+      {
+        "name": "shared_read_only_admin_static",
+        "status": "PASS"
+      },
+      {
+        "name": "proxy_overwrites_scheme_and_ignores_forwarded_host",
+        "status": "PASS"
+      },
+      {
+        "name": "csrf_cookie_secure_samesite",
+        "status": "PASS"
+      },
+      {
+        "name": "hsts_not_activated_before_acceptance",
+        "status": "PASS"
+      },
+      {
+        "name": "anonymous_api_is_json",
+        "status": "PASS"
+      },
+      {
+        "name": "admin_login_get_reachable",
+        "status": "PASS"
+      },
+      {
+        "name": "login_post_burst_bounded_for_api_and_admin",
+        "status": "PASS"
+      },
+      {
+        "name": "get_not_limited_/api/v1/auth/session",
+        "status": "PASS"
+      },
+      {
+        "name": "get_not_limited_/api/v1/auth/session/",
+        "status": "PASS"
+      },
+      {
+        "name": "get_not_limited_/admin/login/",
+        "status": "PASS"
+      },
+      {
+        "name": "logout_not_ip_limited",
+        "status": "PASS"
+      }
+    ],
+    "login_post_statuses": [
+      403,
+      403,
+      403,
+      403,
+      403,
+      403,
+      429,
+      429,
+      429,
+      429,
+      429,
+      429
+    ],
+    "limits": [
+      "No login/database integration exercised",
+      "Disposable self-signed TLS fixture; production certificate distribution NOT RUN",
+      "No production deployment or operational resource changes"
+    ]
+  }
+}
