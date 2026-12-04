@@ -76,8 +76,7 @@ it('renders Commission Device button and filters by role in DevicesPage', async 
   expect(screen.getByText('ANCHOR-201')).toBeInTheDocument();
 
   // Test role filter
-  const anchorFilterBtn = screen.getByRole('button', { name: 'ANCHOR' });
-  await userEvent.click(anchorFilterBtn);
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Role' }), 'ANCHOR');
 
   expect(screen.getByText('ANCHOR-201')).toBeInTheDocument();
   expect(screen.queryByText('TAG-101')).not.toBeInTheDocument();

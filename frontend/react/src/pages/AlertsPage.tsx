@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ClipboardCheck, ShieldAlert, UserRoundCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { platformApi } from '../services/api';
+import { ApiError, platformApi } from '../services/api';
 import { AlertStatus } from '../types';
 import { usePlatform } from '../platform/PlatformContext';
 import { useAlertSession } from '../platform/AlertSessionContext';
 import { Modal } from '../platform/Modal';
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusPill, formatTimestamp, severityClass } from '../platform/ui';
 import { POLL_TRACKING_MS, queryKeys } from '../platform/queryKeys';
+import { ObservationText } from '../utils/observation';
 
 const filters: Array<'ALL' | AlertStatus> = ['ALL', 'NEW', 'ACKNOWLEDGED', 'INVESTIGATING', 'RESOLVED'];
 
@@ -27,9 +28,10 @@ export function AlertsPage() {
 
   const alerts = useQuery({
     queryKey: queryKeys.alerts(selectedSiteId, filter),
-    queryFn: () => platformApi.alerts(selectedSiteId, filter === 'ALL' ? undefined : filter),
+    queryFn: ({ signal }) => platformApi.alerts(selectedSiteId, filter === 'ALL' ? undefined : filter, 100, signal),
     enabled: Boolean(selectedSiteId),
-    refetchInterval: POLL_TRACKING_MS,
+    refetchInterval: query => query.state.error instanceof ApiError && query.state.error.status === 403 ? false : POLL_TRACKING_MS,
+    refetchIntervalInBackground: false,
   });
 
   const listed = alerts.data?.alerts.find(alert => alert.id === requestedId);
@@ -38,9 +40,12 @@ export function AlertsPage() {
     queryKey: queryKeys.alertDetail(selectedSiteId, requestedId ?? undefined),
     queryFn: ({ signal }) => platformApi.alertDetail(selectedSiteId!, requestedId!, signal),
     enabled: Boolean(selectedSiteId && directReview && !listed && !alerts.isPending),
-    refetchInterval: POLL_TRACKING_MS,
+    refetchInterval: query => query.state.error instanceof ApiError && [403, 404].includes(query.state.error.status) ? false : POLL_TRACKING_MS,
+    refetchIntervalInBackground: false,
   });
-  const selected = directReview ? listed ?? detail.data : listed ?? alerts.data?.alerts[0];
+  const denied = alerts.error instanceof ApiError && alerts.error.status === 403;
+  const detailDenied = detail.error instanceof ApiError && [401, 403, 404].includes(detail.error.status);
+  const selected = denied ? undefined : directReview ? listed ?? (detailDenied ? undefined : detail.data) : listed ?? alerts.data?.alerts[0];
   useEffect(() => {
     if (!alerts.isSuccess || directReview) return;
     if (selected?.id === requestedId || (!selected && !params.has('alert'))) return;
@@ -66,6 +71,7 @@ export function AlertsPage() {
   }, [selectedSiteId]);
 
   if (!selectedSiteId) return <EmptyState title="No site selected" detail="Select a permitted site to review its alerts." />;
+  if (denied) return <ErrorState message="Incident data is outside your access. Select a permitted site." />;
   const notices = Object.entries(session.feedback).filter(([key]) => key.startsWith(`${selectedSiteId}:`));
   const feedback = <div aria-label="Alert action feedback">{notices.map(([key, notice]) => <div key={key} className={notice.error ? 'form-error' : 'muted'} role={notice.error ? 'alert' : 'status'}>
     <p>{notice.message}</p>
@@ -87,16 +93,21 @@ export function AlertsPage() {
   return <>
     <PageHeader eyebrow="OPERATIONS" title="Alerts & incidents" description="Review alerts, record investigation notes, and confirm operational actions." />
     {feedback}
+    <p className="muted">Last successful incident refresh: {alerts.dataUpdatedAt > 0
+      ? <time dateTime={new Date(alerts.dataUpdatedAt).toISOString()}>{formatTimestamp(alerts.dataUpdatedAt)}</time> : 'No successful response yet'}</p>
+    {directReview && !listed && detail.dataUpdatedAt > 0 && !detailDenied && <p className="muted">Selected incident last refreshed: {formatTimestamp(detail.dataUpdatedAt)}</p>}
+    {alerts.isPaused && <p role="status">Connection unavailable. Incident polling is paused; showing the last received information.</p>}
     {alerts.isError && <ErrorState message="Refresh failed. Showing previously loaded alerts; refresh before taking action." retry={() => void alerts.refetch()} />}
     <div className="segmented" aria-label="Alert status filter">{filters.map(item => <button aria-pressed={filter === item} className={filter === item ? 'active' : ''} key={item} onClick={() => setFilter(item)}>{item.replace(/_/g, ' ')}</button>)}</div>
     <section className="incident-layout">
       <article className="panel incident-list-panel">{alerts.data?.alerts.length ? <div className="incident-list">{alerts.data.alerts.map(alert => <button className={`incident-item ${selected?.id === alert.id ? 'selected' : ''}`} aria-pressed={selected?.id === alert.id} key={alert.id} onClick={() => { const next = new URLSearchParams(params); next.set('alert', String(alert.id)); setParams(next); }}>
-        <span className={`severity-dot ${severityClass(alert.severity)}`} /><div><strong>{alert.alert_code}</strong><p>{alert.node_id} · {alert.zone || 'Unassigned zone'}</p><small>{formatTimestamp(alert.created_at)}</small><small>{alert.severity}</small></div><StatusPill value={alert.status} tone={severityClass(alert.severity)} />
+        <span className={`severity-dot ${severityClass(alert.severity)}`} /><div><strong>{alert.alert_code}</strong><p>{alert.node_id} · {alert.zone || 'Unassigned zone'}</p><small>Recorded {formatTimestamp(alert.created_at)}</small><small><ObservationText observation={alert} /></small><small>{alert.severity}</small></div><StatusPill value={alert.status} tone={severityClass(alert.severity)} />
       </button>)}</div> : <EmptyState title="No matching alerts" detail="There are no alerts in this status for the active site." />}</article>
       <article className="panel incident-detail">{selected ? <>
         <div className="panel-heading"><div><p className={`eyebrow ${severityClass(selected.severity)}`}>{selected.severity} · ALERT #{selected.id}</p><h2>{selected.alert_code}</h2></div><StatusPill value={selected.status} tone={severityClass(selected.severity)} /></div>
-        <dl className="detail-grid"><div><dt>Source</dt><dd>{selected.node_id}</dd></div><div><dt>Zone</dt><dd>{selected.zone || 'Unassigned'}</dd></div><div><dt>Raised</dt><dd>{formatTimestamp(selected.created_at)}</dd></div><div><dt>Value</dt><dd>{selected.trigger_value}</dd></div></dl>
+        <dl className="detail-grid"><div><dt>Source</dt><dd>{selected.node_id}</dd></div><div><dt>Zone</dt><dd>{selected.zone || 'Unassigned'}</dd></div><div><dt>Recorded</dt><dd>{formatTimestamp(selected.created_at)}</dd></div><div><dt>Value</dt><dd>{selected.trigger_value}</dd></div></dl>
         <p className="incident-description">{selected.details || 'No additional device context was supplied with this alert.'}</p>
+        <p className="muted"><ObservationText observation={selected} /></p>
         <label className="field-label">Investigation / resolution notes<textarea value={notes} onChange={event => session.setDraft(selectedSiteId, selected.id, event.target.value)} placeholder="Record actions, observations or handover context." disabled={!can('operate_alerts') || selected.status === 'RESOLVED'} /></label>
         {draft && <p className="muted">Unsaved notes{selected.status === 'RESOLVED' ? ' — retained for reference; this alert is resolved.' : ''}</p>}
         {can('operate_alerts') && <div className="incident-actions">

@@ -1,6 +1,6 @@
 import {
   Bell, Boxes, ClipboardList, FileBarChart, Layers, LayoutDashboard, Map,
-  Network, PlugZap, Radio, Settings, Thermometer, UserRoundCheck, Users,
+  Network, PlugZap, Radio, Server, Settings, Thermometer, UserRoundCheck, Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -20,7 +20,8 @@ export const navigation = {
   personnel: { id: 'personnel', label: 'Personnel', to: '/personnel', icon: Users },
   assets: { id: 'assets', label: 'Assets', to: '/assets', icon: Boxes },
   environment: { id: 'environment', label: 'Environmental', to: '/environment', icon: Thermometer },
-  devices: { id: 'devices', label: 'Devices & Mesh', to: '/devices', icon: Network },
+  infrastructure: { id: 'infrastructure', label: 'Overview', to: '/infrastructure', icon: Server, end: true },
+  devices: { id: 'devices', label: 'Devices', to: '/devices', icon: Network },
   gateways: { id: 'gateways', label: 'Gateways & Commissioning', to: '/gateways', icon: Radio, capability: 'manage_devices' },
   sites: { id: 'sites', label: 'Sites & Zones', to: '/sites-zones', icon: Layers },
   reports: { id: 'reports', label: 'Reports', to: '/reports', icon: FileBarChart },
@@ -38,7 +39,7 @@ interface NavigationGroup {
 // The group and item order reflects operator priority. Alerts are rendered in the utility header.
 export const navigationGroups: readonly NavigationGroup[] = [
   { label: 'Operations', items: [navigation.dashboard, navigation.twin, navigation.personnel, navigation.assets, navigation.environment] },
-  { label: 'Infrastructure', items: [navigation.devices, navigation.gateways, navigation.sites, navigation.integrations] },
+  { label: 'Infrastructure', items: [navigation.infrastructure, navigation.devices, navigation.gateways, navigation.sites, navigation.integrations] },
   { label: 'Records', items: [navigation.reports, navigation.audit] },
   { label: 'Administration', items: [navigation.access, navigation.settings] },
 ];

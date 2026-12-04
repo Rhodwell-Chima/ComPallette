@@ -8,6 +8,7 @@ import { ErrorState, NodeStatusPill } from '../../platform/ui';
 import { platformApi } from '../../services/api';
 import type { AssetDetail, AssetRegistry, AssetRelationship } from '../../types';
 import { EvidenceTime } from '../personnel/workflow';
+import { ObservationText } from '../../utils/observation';
 import { AssetActionDialog, actionLabels, type AssetAction } from './AssetActionDialog';
 import { AssetEvidence, assetHref, assetQueryKey, scopeLost, statusLabel, useAssetSiteChange, type AssetOrigin } from './workflow';
 
@@ -235,11 +236,11 @@ function AssetHistory({ asset, timezone, audit }: { asset: AssetDetail; timezone
       {observations.length > 0 ? <ul>{observations.slice(0, 10).map(row => <li key={row.id}>
         <strong>{row.reported_zone && row.reported_zone !== 'UNASSIGNED' ? row.reported_zone : 'Zone unavailable'} · {row.node_id}</strong>
         <p>{statusLabel(row.quality)}{row.simulated && ' · Simulated'}</p>
-        <div>{row.captured_at ? <>Captured <EvidenceTime value={row.captured_at} zone={timezone} /></> : 'Capture time unknown'}</div>
+        <div><ObservationText observation={row} maximumAge={45_000} /></div>
         <div>Received <EvidenceTime value={row.received_at} zone={timezone} /></div>
       </li>)}</ul> : <p className="text-sm text-[var(--muted)]">No tracker location observations are available.</p>}
       {asset.measurements?.slice(0, 10).map(item => <p key={item.id} className="mt-2 text-sm">
-        {item.node_id} · {item.measurement_key} {item.value} {item.unit} · Received <EvidenceTime value={item.received_at} zone={timezone} /></p>)}
+        {item.node_id} · {item.measurement_key} {item.value} {item.unit} · <ObservationText observation={item} /> · Received <EvidenceTime value={item.received_at} zone={timezone} /></p>)}
       {asset.device_alerts?.slice(0, 10).map(item => <p key={item.id} className="mt-2 text-sm">
         <Link className="asset-link" to={`/alerts?alert=${item.id}`}>{item.alert_code}</Link> · {item.status}</p>)}
     </details>

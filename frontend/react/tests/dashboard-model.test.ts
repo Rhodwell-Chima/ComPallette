@@ -24,8 +24,10 @@ describe('dashboard snapshot semantics', () => {
 
   it('keeps the newest device sample and preserves zero and source identity', () => {
     const sample = { id: 1, node: 'A', node_id: 'A', capability: null, measurement_key: 'co_ppm', value: 0,
-      unit: 'ppm', source_seq: 1, received_at: 20_000, zone: '' } satisfies MeasurementReading;
-    const old = { ...sample, id: 2, value: 99, received_at: 10_000 };
+      unit: 'ppm', source_seq: 1, received_at: 20_000, zone: '', captured_at_ms: 19_000,
+      observation_age_ms: 1000, clock_quality: 'SIGNED_SYNC', time_quality: 'TRUSTED',
+      authenticated: true, is_current: true } satisfies MeasurementReading;
+    const old = { ...sample, id: 2, value: 99, received_at: 10_000, captured_at_ms: 9000 };
     const other = { ...old, id: 3, node: 'B', node_id: 'B' };
     expect(latestStreams([sample, other, old])).toEqual([sample, other]);
   });

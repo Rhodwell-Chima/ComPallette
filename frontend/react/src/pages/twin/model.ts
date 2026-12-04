@@ -1,4 +1,9 @@
 import type { LocationEvidence, TwinEntity, Zone } from '../../types';
+import { currentLocation, qualifiedEvidence } from '../../utils/observation';
+
+export function qualifiedTwinEntity(entity: TwinEntity): TwinEntity {
+  return { ...entity, evidence: qualifiedEvidence(entity.evidence, currentLocation(entity)) };
+}
 
 export type Point = [number, number];
 export type MapFeature = { id: string; label: string; zone?: Zone; rings: Point[][]; center: Point; area: number };

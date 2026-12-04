@@ -30,6 +30,13 @@ describe('API error contracts', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('sends the site parameter required by the gateway registry', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchMock);
+    await platformApi.gateways(7);
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/gateways?site=7', expect.any(Object));
+  });
+
   it('dispatches commissionDevice with PROVISION kind and structured payload', async () => {
     let capturedUrl = '';
     let capturedInit: RequestInit | undefined;
@@ -46,6 +53,7 @@ describe('API error contracts', () => {
       role: 'WEARABLE',
       zone_id: 3,
       expected_version: 1,
+      operation_id: '6884df1f-53bd-4ac9-bbf2-87e5a9c4e1e1',
       device_key: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     });
 
@@ -59,7 +67,7 @@ describe('API error contracts', () => {
     expect(parsedBody.role).toBe('WEARABLE');
     expect(parsedBody.zone_id).toBe(3);
     expect(parsedBody.expected_version).toBe(1);
-    expect(parsedBody.operation_id).toBeDefined();
+    expect(parsedBody.operation_id).toBe('6884df1f-53bd-4ac9-bbf2-87e5a9c4e1e1');
     expect(result).toEqual({ command_id: 'cmd-12345', state: 'QUEUED' });
   });
 });

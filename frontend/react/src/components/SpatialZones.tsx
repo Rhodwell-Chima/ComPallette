@@ -1,3 +1,4 @@
+import { measurement } from '../utils/measurement';
 import React from 'react';
 import { NodeItem } from '../types';
 
@@ -26,8 +27,8 @@ export const SpatialZones: React.FC<SpatialZonesProps> = ({ nodes, onSelectMiner
   return (
     <div className="zone-list">
       {Object.entries(zonesMap).map(([zone, minerList]) => {
-        const hasCrit = minerList.some(m => m.latest_co >= 50.0);
-        const hasWarn = minerList.some(m => m.latest_co >= 25.0 && m.latest_co < 50.0);
+        const hasCrit = minerList.some(m => m.latest_co != null && m.latest_co >= 50.0);
+        const hasWarn = minerList.some(m => m.latest_co != null && m.latest_co >= 25.0 && m.latest_co < 50.0);
 
         return (
           <div
@@ -51,11 +52,11 @@ export const SpatialZones: React.FC<SpatialZonesProps> = ({ nodes, onSelectMiner
 
             <div className="zone-miners">
               {minerList.map(m => {
-                const co = m.latest_co || 0.0;
-                const isCrit = co >= 50.0;
-                const isWarn = co >= 25.0 && co < 50.0;
+                const co = m.latest_co;
+                const isCrit = co != null && co >= 50.0;
+                const isWarn = co != null && co >= 25.0 && co < 50.0;
                 const gasColor = isCrit ? 'var(--crit)' : isWarn ? 'var(--warn)' : 'var(--safe)';
-                const gasPct = Math.min(100, (co / 60.0) * 100);
+                const gasPct = Math.min(100, ((co ?? 0) / 60.0) * 100);
 
                 return (
                   <div
@@ -79,7 +80,7 @@ export const SpatialZones: React.FC<SpatialZonesProps> = ({ nodes, onSelectMiner
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '2px' }}>
                         <span style={{ color: 'var(--text-3)' }}>CO Gas</span>
                         <span className="mono" style={{ color: gasColor, fontWeight: 600 }}>
-                          {co.toFixed(1)} ppm
+                          {measurement(co, 1, ' ppm')}
                         </span>
                       </div>
                       <div className="progress-sm">
@@ -91,7 +92,7 @@ export const SpatialZones: React.FC<SpatialZonesProps> = ({ nodes, onSelectMiner
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--text-3)' }}>
-                      <span className="mono">{m.latest_temp.toFixed(1)}°C &bull; {m.battery_v.toFixed(2)}V</span>
+                      <span className="mono">{measurement(m.latest_temp, 1, '°C')} &bull; {measurement(m.battery_v, 2, ' V')}</span>
                       <span style={{ color: 'var(--brand-light)', fontWeight: 500 }}>Details →</span>
                     </div>
                   </div>

@@ -4,6 +4,24 @@ export type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 export type AlertStatus = 'NEW' | 'ACKNOWLEDGED' | 'INVESTIGATING' | 'RESOLVED';
 export type LocationEvidence = 'CURRENT' | 'CONFIRMED' | 'TRANSITIONING' | 'AMBIGUOUS' | 'LAST_KNOWN' | 'ESTIMATED' | 'UNKNOWN';
 
+// Receipt timestamps keep their endpoint-specific types. These fields alone
+// describe observation time; missing metadata never establishes current evidence.
+export interface ObservationMetadata {
+  captured_at_ms?: number | null;
+  capture_uptime_ms?: number | null;
+  clock_quality?: 'SIGNED_SYNC' | 'UNSYNCHRONIZED' | null;
+  observation_age_ms?: number | null;
+  time_quality?: 'TRUSTED' | 'UNSYNCHRONIZED' | 'INVALID_FUTURE' | 'LEGACY_UNKNOWN';
+  authenticated?: boolean;
+  is_current?: boolean;
+}
+
+export interface LocationProjection extends ObservationMetadata {
+  location_captured_at_ms?: number | null;
+  location_observation_age_ms?: number | null;
+  location_is_current?: boolean;
+}
+
 export interface Organisation {
   id: number;
   name: string;
@@ -60,23 +78,75 @@ export interface FacilityLayout {
   updated_at: string;
 }
 
-export interface NodeItem {
+export interface QueueDiagnostics {
+  // Queue/recovery snapshots can include older-boot files; detections may repeat.
+  priority_count: number;
+  priority_bytes: number;
+  priority_capacity: number;
+  storage_full: boolean;
+  storage_degraded: boolean;
+  fs_total_bytes: number | null;
+  fs_used_bytes: number | null;
+  temporary_count: number;
+  corrupt_count: number;
+  foreign_count: number;
+  // Volatile admission/loss counters scoped by FirmwareDiagnostics.boot_nonce.
+  routine_coalesced: number;
+  routine_discarded: number;
+  routine_rejected: number;
+  control_rejected: number;
+  priority_rejected: number;
+  routine_memory_rejected: number;
+  routine_capacity_rejected: number;
+  routine_invalid: number;
+}
+
+export interface FirmwareDiagnostics {
+  scope: 'SINCE_BOOT';
+  boot_nonce: string;
+  reset_reason: number;
+  sample_max_gap_ms: number;
+  sample_missed: number;
+  sample_late: number;
+  event_overflows: number;
+  snapshot_misses: number;
+  sensor_stack_free: number;
+  watchdog_registered: boolean;
+  watchdog_error: number;
+  watchdog_failures: number;
+  persistence_degraded: boolean;
+  received_at_ms?: number;
+  queue?: QueueDiagnostics;
+}
+
+export interface NodeItem extends LocationProjection {
+  communication_observed_at_ms?: number | null;
+  telemetry_observed_at_ms?: number | null;
+  battery_observed_at_ms?: number | null;
+  communication_observation_age_ms?: number | null;
+  telemetry_observation_age_ms?: number | null;
+  battery_observation_age_ms?: number | null;
+  telemetry_is_current?: boolean;
+  battery_is_current?: boolean;
   node_id: string;
   archived?: boolean;
   hardware_id?: string;
   commissioned?: boolean;
+  installation_zone?: number | null;
   role: NodeRole;
   current_zone: string;
   last_seen_ts: number;
   last_seq: number;
-  battery_v: number;
+  battery_v: number | null;
   free_heap: number;
   status: NodeStatus;
   is_simulated: boolean;
   sensor_ok: boolean;
-  latest_co: number;
-  latest_temp: number;
-  latest_hum: number;
+  latest_co: number | null;
+  latest_temp: number | null;
+  latest_hum: number | null;
+  sensor_health?: Record<string, boolean> | null;
+  diagnostics?: FirmwareDiagnostics | null;
   latest_pressure?: number | null;
   latest_gas_resistance?: number | null;
   organisation?: number | null;
@@ -90,6 +160,34 @@ export interface NodeItem {
   assigned_asset?: string;
 }
 
+export interface DeviceDetail extends NodeItem {
+  version: number;
+  capabilities: string[];
+  current_assignments: DeviceAssignmentRecord[];
+  assignment_history: DeviceAssignmentRecord[];
+  device_alerts: AlertItem[];
+  measurements: MeasurementReading[];
+  audit: AuditItem[];
+  location_observations: (ObservationMetadata & {
+    id: number;
+    site_id: number;
+    reported_zone: string;
+    source: string;
+    quality: string;
+    received_at: number;
+    captured_at?: number | null;
+  })[];
+}
+
+export interface DeviceAssignmentRecord {
+  id: number;
+  node_id?: string;
+  personnel_id?: number;
+  asset_id?: number;
+  started_at: string;
+  ended_at?: string | null;
+}
+
 export interface DiscoveredDevice {
   id: number;
   gateway_id: number;
@@ -100,23 +198,23 @@ export interface DiscoveredDevice {
   payload?: Record<string, any>;
 }
 
-export interface TelemetryItem {
+export interface TelemetryItem extends ObservationMetadata {
   id: number;
   node_id: string;
   seq: number;
   zone: string;
-  co_ppm: number;
-  temp_c: number;
-  humidity_pct: number;
+  co_ppm: number | null;
+  temp_c: number | null;
+  humidity_pct: number | null;
   fall_detected: boolean;
-  battery_v: number;
+  battery_v: number | null;
   is_simulated: boolean;
   sensor_ok: boolean;
   uptime_ms: number;
   received_at: number;
 }
 
-export interface AlertItem {
+export interface AlertItem extends ObservationMetadata {
   id: number;
   node_id: string;
   zone: string;
@@ -175,7 +273,7 @@ export interface ProvisioningRequest {
   created_at: string;
 }
 
-export interface PersonnelItem {
+export interface PersonnelItem extends LocationProjection {
   id: number;
   organisation: number;
   site: number | null;
@@ -215,7 +313,7 @@ export interface PersonDetail extends PersonnelItem, PersonnelOptions {
   assignment_history?: PersonAssignment[];
   current_custody?: { id: number; asset_id: number }[];
   custody_history?: { id: number; asset_id: number; asset_name?: string | null; asset_identifier?: string | null; started_at: string; ended_at: string | null }[];
-  location_observations?: { id: number; node_id: string; reported_zone: string; source: string; quality: string; captured_at: string | null; received_at: string; simulated?: boolean }[];
+  location_observations?: (ObservationMetadata & { id: number; node_id: string; reported_zone: string; source: string; quality: string; captured_at: string | null; received_at: string; simulated?: boolean })[];
   device_alerts?: AlertItem[];
   measurements?: MeasurementReading[];
   audit?: AuditItem[];
@@ -231,7 +329,7 @@ export interface PersonAssignment {
   end_reason?: string;
 }
 
-export interface AssetItem {
+export interface AssetItem extends LocationProjection {
   id: number;
   organisation: number;
   site: number | null;
@@ -310,7 +408,7 @@ export interface DeviceCapability {
   active: boolean;
 }
 
-export interface MeasurementReading {
+export interface MeasurementReading extends ObservationMetadata {
   id: number;
   node: string;
   node_id: string;
@@ -321,6 +419,7 @@ export interface MeasurementReading {
   source_seq: number;
   received_at: number;
   zone: string;
+  quality?: { valid: boolean | null; warming: boolean | null; gas_valid: boolean | null } | null;
 }
 
 export interface DashboardData {
@@ -338,8 +437,9 @@ export interface DashboardData {
   activity: AuditItem[];
 }
 
-export interface EnvironmentChannel {
+export interface EnvironmentChannel extends ObservationMetadata {
   key: string;
+  measurement_key?: string;
   display_name: string;
   unit: string;
   latest_value: number;
@@ -349,7 +449,7 @@ export interface EnvironmentChannel {
   sensor_ok: boolean;
 }
 
-export interface TwinEntity {
+export interface TwinEntity extends LocationProjection {
   id: string;
   kind: 'personnel' | 'asset' | 'device';
   label: string;

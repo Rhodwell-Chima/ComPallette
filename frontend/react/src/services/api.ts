@@ -1,4 +1,5 @@
 import { GatewaysResponse, GatewayMutationResult, CommandMutationResult } from './platformContracts';
+import type { DeviceDetail } from '../types';
 import {
   AlertItem,
   AuditItem,
@@ -68,13 +69,41 @@ export interface BackendHealth {
 type AuthenticationFailureHandler = () => void;
 let authenticationFailureHandler: AuthenticationFailureHandler | undefined;
 let operatorRequestGeneration = 0;
-const operatorRequests = new Set<AbortController>();
+const operatorRequests = new Map<AbortController, number | undefined>();
+const siteGenerations = new Map<number, number>();
+const revokedSites = new Set<number>();
+const siteAccessListeners = new Set<(site: number) => void>();
+
+export function subscribeSiteAccessLoss(listener: (site: number) => void): () => void {
+  siteAccessListeners.add(listener);
+  return () => { siteAccessListeners.delete(listener); };
+}
+
+export function revokeOperatorSite(site: number): void {
+  if (revokedSites.has(site)) return;
+  revokedSites.add(site);
+  siteGenerations.set(site, (siteGenerations.get(site) ?? 0) + 1);
+  for (const [controller, requestSite] of operatorRequests) if (requestSite === site) controller.abort();
+  for (const listener of siteAccessListeners) listener(site);
+}
+
+/** Only a successful, fresh authorization bootstrap may restore a revoked site. */
+export function restoreOperatorSite(site: number): void { revokedSites.delete(site); }
+
+export function captureOperatorScope(site?: number): () => boolean {
+  const generation = operatorRequestGeneration;
+  const siteGeneration = site === undefined ? 0 : siteGenerations.get(site) ?? 0;
+  return () => generation === operatorRequestGeneration && (site === undefined
+    || (!revokedSites.has(site) && siteGeneration === (siteGenerations.get(site) ?? 0)));
+}
 
 /** Invalidate before logout/account changes so late responses cannot affect a new session. */
 export function invalidateOperatorRequests(): void {
   operatorRequestGeneration += 1;
-  for (const controller of operatorRequests) controller.abort();
+  for (const controller of operatorRequests.keys()) controller.abort();
   operatorRequests.clear();
+  revokedSites.clear();
+  siteGenerations.clear();
 }
 
 function assertRequestGeneration(generation: number): void {
@@ -121,15 +150,26 @@ async function responseMessage(response: Response): Promise<string> {
 
 interface RequestOptions {
   notifyAuthenticationFailure?: boolean;
+  siteId?: number;
+  revokeSiteOnForbidden?: boolean;
+}
+
+function requestSite(path: string, options: RequestOptions): number | undefined {
+  const value = options.siteId ?? new URL(path, 'http://local').searchParams.get('site_id')
+    ?? new URL(path, 'http://local').searchParams.get('site');
+  return value != null && Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : undefined;
 }
 
 export async function request(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<Response> {
   const generation = operatorRequestGeneration;
+  const site = requestSite(path, options);
+  const scopeIsCurrent = captureOperatorScope(site);
+  if (!scopeIsCurrent()) throw new DOMException('Site access changed.', 'AbortError');
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (init.signal?.aborted) controller.abort();
   init.signal?.addEventListener('abort', abort, { once: true });
-  operatorRequests.add(controller);
+  operatorRequests.set(controller, site);
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -138,6 +178,7 @@ export async function request(path: string, init: RequestInit = {}, options: Req
       signal: controller.signal,
     });
     assertRequestGeneration(generation);
+    if (controller.signal.aborted || !scopeIsCurrent()) throw new DOMException('Request cancelled.', 'AbortError');
   } catch (error) {
     if (controller.signal.aborted || generation !== operatorRequestGeneration) throw new DOMException('Request cancelled.', 'AbortError');
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
@@ -152,10 +193,12 @@ export async function request(path: string, init: RequestInit = {}, options: Req
   const payload = await response.clone().json().catch(() => ({}));
   const message = await responseMessage(response);
   assertRequestGeneration(generation);
+  if (init.signal?.aborted || !scopeIsCurrent()) throw new DOMException('Request cancelled.', 'AbortError');
   const kind = errorKind(response.status);
   if (kind === 'authentication' && options.notifyAuthenticationFailure !== false) {
     authenticationFailureHandler?.();
   }
+  if (response.status === 403 && options.revokeSiteOnForbidden && site !== undefined) revokeOperatorSite(site);
   throw new ApiError(message, response.status, kind, payload.error_code, payload.details ?? payload);
 }
 
@@ -224,18 +267,21 @@ function siteQuery(siteId?: number, params: Record<string, string | number | und
 
 async function json<T>(path: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const generation = operatorRequestGeneration;
+  const scopeIsCurrent = captureOperatorScope(requestSite(path, options ?? {}));
   const response = await request(path, init, options);
   const data: T = await response.json();
   assertRequestGeneration(generation);
+  if (init?.signal?.aborted || !scopeIsCurrent()) throw new DOMException('Request cancelled.', 'AbortError');
   return data;
 }
 
 export const platformApi = {
   entity: (kind: string, id: string) => json<Record<string, any>>(`/api/v1/entities/${kind}/${encodeURIComponent(id)}`),
+  deviceDetail: (id: string, signal?: AbortSignal) => json<DeviceDetail>(`/api/v1/entities/devices/${encodeURIComponent(id)}`, { signal }),
   entityAction: (kind: string, id: string, input: Record<string, unknown>) => json<Record<string, unknown>>(`/api/v1/entities/${kind}/${encodeURIComponent(id)}`, jsonRequest('POST', input)),
   transferPreview: (kind: string, id: string, destination: number) => json<{ assignment_ids: number[]; custody_ids: number[] }>(`/api/v1/entities/${kind}/${encodeURIComponent(id)}?preview_destination=${destination}`),
   eligibleDevices: (site: number, q = '', signal?: AbortSignal) => json<{ nodes: NodeItem[] }>(`/api/v1/devices/eligible${siteQuery(site, { q })}`, { signal }),
-  gateways: (site: number) => json<GatewaysResponse>(`/api/v1/gateways${siteQuery(site)}`),
+  gateways: (site: number, signal?: AbortSignal) => json<GatewaysResponse>(`/api/v1/gateways${siteQuery(undefined, { site })}`, { signal }),
   gatewayAction: (input: Record<string, unknown>) => json<GatewayMutationResult>('/api/v1/gateways', jsonRequest('POST', input)),
   command: (input: Record<string, unknown>) => json<CommandMutationResult>('/api/v1/commands', jsonRequest('POST', input)),
   commissionDevice: (data: {
@@ -246,18 +292,19 @@ export const platformApi = {
     zone_id?: number | null;
     device_key?: string;
     expected_version: number;
+    operation_id?: string;
   }) =>
     json<CommandMutationResult>(
       '/api/v1/commands',
       jsonRequest('POST', {
-        operation_id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
         kind: 'PROVISION',
         ...data,
+        operation_id: data.operation_id ?? crypto.randomUUID(),
       }),
     ),
-  bootstrap: () => json<{ contract_version: number; build_revision: string; organisations: Organisation[]; sites: Site[]; capabilities: string[]; site_capabilities?: Record<string, string[]> }>('/api/v1/platform/bootstrap'),
+  bootstrap: (signal?: AbortSignal) => json<{ contract_version: number; build_revision: string; organisations: Organisation[]; sites: Site[]; capabilities: string[]; site_capabilities?: Record<string, string[]> }>('/api/v1/platform/bootstrap', { signal }),
   dashboard: (siteId?: number, signal?: AbortSignal) =>
-    json<EnhancedDashboardData>(`/api/v1/dashboard${siteQuery(siteId)}`, { signal }),
+    json<EnhancedDashboardData>(`/api/v1/dashboard${siteQuery(siteId)}`, { signal }, { revokeSiteOnForbidden: true }),
   sites: () => json<{ sites: Site[] }>('/api/v1/sites'),
   createSite: (input: Pick<Site, 'organisation' | 'name' | 'code' | 'industry' | 'timezone'>) => json<Site>('/api/v1/sites', jsonRequest('POST', input)),
   updateSite: (siteId: number, input: Partial<Site>) => json<Site>(`/api/v1/sites/${siteId}`, jsonRequest('PATCH', input)),
@@ -281,12 +328,13 @@ export const platformApi = {
     json<{ personnel: Pick<PersonnelItem, 'id' | 'display_name' | 'identifier'>[] }>(
       `/api/v1/assets/eligible-custodians${siteQuery(site, { q })}`, { signal }),
   createAsset: (input: AssetFields & { site: number }) => json<AssetItem>('/api/v1/assets', jsonRequest('POST', input)),
-  devices: (siteId?: number, status?: string) => json<{ nodes: NodeItem[]; count: number }>(`/api/v1/nodes${siteQuery(siteId, { status })}`),
-  environment: (siteId?: number) => json<{ channels: EnvironmentChannel[]; readings: MeasurementReading[] }>(`/api/v1/environment/overview${siteQuery(siteId)}`),
+  devices: (siteId?: number, status?: string, signal?: AbortSignal) => json<{ nodes: NodeItem[]; count: number }>(`/api/v1/nodes${siteQuery(siteId, { status })}`, { signal }),
+  environment: (siteId?: number, signal?: AbortSignal) => json<{ channels: EnvironmentChannel[]; readings: MeasurementReading[] }>(`/api/v1/environment/overview${siteQuery(siteId)}`, { signal }),
   readings: (
     siteId?: number,
     key?: string,
     params: { page?: number; page_size?: number } = {},
+    signal?: AbortSignal,
   ) =>
     json<{
       readings: MeasurementReading[];
@@ -300,9 +348,10 @@ export const platformApi = {
         page: params.page,
         page_size: params.page_size,
       })}`,
+      { signal },
     ),
   twin: (siteId?: number) => json<TwinData>(`/api/v1/digital-twin${siteQuery(siteId)}`),
-  alerts: (siteId?: number, status?: string, limit = 100) => json<{ alerts: AlertItem[]; count: number }>(`/api/v1/alerts${siteQuery(siteId, { status, limit })}`),
+  alerts: (siteId?: number, status?: string, limit = 100, signal?: AbortSignal) => json<{ alerts: AlertItem[]; count: number }>(`/api/v1/alerts${siteQuery(siteId, { status, limit })}`, { signal }, { revokeSiteOnForbidden: true }),
   alertDetail: (siteId: number, alertId: number, signal?: AbortSignal) =>
     json<AlertItem>(`/api/v1/alerts/${alertId}${siteQuery(siteId)}`, { signal }),
   acknowledgeAlert: (id: number) => json<void>(`/api/v1/alerts/${id}/ack`, jsonRequest('POST')),

@@ -4,7 +4,7 @@ import { FormField, Input, Select } from '../../platform/form';
 import { LocationLabel } from '../../platform/ui';
 import { ApiError } from '../../services/api';
 import type { AssetFields, AssetItem } from '../../types';
-import { EvidenceTime } from '../personnel/workflow';
+import { currentLocation, locationObservation, ObservationText } from '../../utils/observation';
 
 export const statusOptions = ['ACTIVE', 'MAINTENANCE', 'INACTIVE'];
 export const statusLabel = (value: string) => value.toLowerCase().replace(/_/g, ' ').replace(/^./, first => first.toUpperCase());
@@ -37,15 +37,15 @@ export function useAssetSiteChange(client: QueryClient, site?: number, onChange?
 
 export function AssetEvidence({ asset, timezone, detail = false }: { asset: AssetItem; timezone?: string; detail?: boolean }) {
   if (!asset.node_id || !asset.current_zone || !asset.location_evidence || asset.location_evidence === 'UNKNOWN'
-      || typeof asset.location_observed_at !== 'number' || !Number.isFinite(asset.location_observed_at) || asset.location_observed_at <= 0) {
+      ) {
     return <div className="grid gap-1 text-sm text-[var(--muted)]">
       <span>{asset.node_id && detail ? 'Awaiting a location observation since assignment' : 'Location unknown'}</span>
       {asset.node_id && detail && <small>Location requires a known capture time within this tracker’s assignment.</small>}
     </div>;
   }
   return <div className="asset-evidence grid gap-1 text-sm">
-    <LocationLabel evidence={asset.location_evidence} zone={asset.current_zone} />
-    <EvidenceTime value={asset.location_observed_at} zone={timezone} />
+    <LocationLabel evidence={asset.location_evidence} zone={asset.current_zone} isCurrent={currentLocation(asset)} />
+    <ObservationText observation={locationObservation(asset)} maximumAge={45_000} formatTime={value => new Intl.DateTimeFormat(undefined, { timeZone: timezone, dateStyle: 'medium', timeStyle: 'short' }).format(value)} />
     {detail && <small className="text-[var(--muted)]">Reported by {asset.node_id}</small>}
   </div>;
 }

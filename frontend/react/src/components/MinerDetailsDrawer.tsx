@@ -1,3 +1,4 @@
+import { measurement } from '../utils/measurement';
 import React from 'react';
 import { NodeItem, AlertItem, TelemetryItem } from '../types';
 
@@ -33,25 +34,29 @@ export const MinerDetailsDrawer: React.FC<MinerDetailsDrawerProps> = ({ isOpen, 
   const node = nodes.find(n => n.node_id === minerId);
   const p = NAMES[minerId] || { name: `Operator ${minerId.replace('MINER-', '#')}`, role: 'Mine Worker', shift: 'Active', team: 'Operations', blood: '—', contact: 'Surface dispatch', certs: ['Safety Induction'] };
 
-  const co = node?.latest_co ?? 0;
-  const temp = node?.latest_temp ?? 0;
-  const hum = node?.latest_hum ?? 0;
-  const batt = node?.battery_v ?? 0;
-  const isCrit = co >= 50;
-  const isWarn = co >= 25 && co < 50;
+  const co = node?.latest_co ?? null;
+  const temp = node?.latest_temp ?? null;
+  const hum = node?.latest_hum ?? null;
+  const batt = node?.battery_v ?? null;
+  const isCrit = co != null && co >= 50;
+  const isWarn = co != null && co >= 25 && co < 50;
   const coColor = isCrit ? 'var(--color-crit)' : isWarn ? 'var(--color-warn)' : 'var(--color-safe)';
 
   const minerAlerts = alerts.filter(a => a.node_id === minerId && a.status !== 'RESOLVED');
 
   // Sparkline data
   const pts = history.slice(0, 20).reverse();
-  const maxCo = Math.max(60, ...pts.map(p => p.co_ppm));
+  const maxCo = Math.max(60, ...pts.flatMap(p => p.co_ppm == null ? [] : [p.co_ppm]));
   const svgW = 400;
   const svgH = 56;
+  let drawing = false;
   const coords = pts.map((pt, i) => {
+    if (pt.co_ppm == null) { drawing = false; return ''; }
+    const command = drawing ? 'L' : 'M';
+    drawing = true;
     const x = pts.length > 1 ? (i / (pts.length - 1)) * svgW : svgW / 2;
     const y = svgH - (pt.co_ppm / maxCo) * (svgH - 8) - 4;
-    return `${x},${y}`;
+    return `${command}${x},${y}`;
   }).join(' ');
 
   return (
@@ -123,10 +128,10 @@ export const MinerDetailsDrawer: React.FC<MinerDetailsDrawerProps> = ({ isOpen, 
             <div className="gauge-row">
               <div className="gauge-info">
                 <span className="gauge-label">CO concentration</span>
-                <span className="gauge-value mono" style={{ color: coColor }}>{co.toFixed(1)} ppm</span>
+                <span className="gauge-value mono" style={{ color: coColor }}>{measurement(co, 1, ' ppm')}</span>
               </div>
               <div className="gauge-track">
-                <div className="gauge-fill" style={{ width: `${Math.min(100, (co / 60) * 100)}%`, backgroundColor: coColor }} />
+                <div className="gauge-fill" style={{ width: `${Math.min(100, ((co ?? 0) / 60) * 100)}%`, backgroundColor: coColor }} />
                 <span className="gauge-tick" style={{ left: '41.7%' }} />
                 <span className="gauge-tick tick-red" style={{ left: '83.3%' }} />
               </div>
@@ -138,26 +143,26 @@ export const MinerDetailsDrawer: React.FC<MinerDetailsDrawerProps> = ({ isOpen, 
             <div className="detail-grid cols-3">
               <div className="detail-cell">
                 <span className="detail-label">Temperature</span>
-                <span className="detail-value mono">{temp.toFixed(1)}°C</span>
+                <span className="detail-value mono">{measurement(temp, 1, '°C')}</span>
               </div>
               <div className="detail-cell">
                 <span className="detail-label">Humidity</span>
-                <span className="detail-value mono">{hum.toFixed(0)}%</span>
+                <span className="detail-value mono">{measurement(hum, 0, '%')}</span>
               </div>
               <div className="detail-cell">
                 <span className="detail-label">Motion</span>
-                <span className="detail-value text-safe">Normal</span>
+                <span className="detail-value">{node?.sensor_health?.motion === true ? 'Available' : 'Unavailable'}</span>
               </div>
             </div>
 
             <div className="detail-grid cols-2" style={{ marginTop: '8px' }}>
               <div className="detail-cell">
                 <span className="detail-label">Battery</span>
-                <span className="detail-value mono">{batt.toFixed(2)} V</span>
+                <span className="detail-value mono">{measurement(batt, 2, ' V')}</span>
               </div>
               <div className="detail-cell">
                 <span className="detail-label">Sensors</span>
-                <span className="detail-value text-safe">OK</span>
+                <span className="detail-value">{node?.sensor_ok ? 'OK' : 'Degraded'}</span>
               </div>
             </div>
           </section>
@@ -170,11 +175,11 @@ export const MinerDetailsDrawer: React.FC<MinerDetailsDrawerProps> = ({ isOpen, 
                 <svg width="100%" height="60" viewBox={`0 0 ${svgW} ${svgH}`} preserveAspectRatio="none">
                   <line x1="0" y1={svgH - (25/maxCo)*(svgH-8)-4} x2={svgW} y2={svgH - (25/maxCo)*(svgH-8)-4} stroke="rgba(234,179,8,0.3)" strokeDasharray="4 4" strokeWidth="1" />
                   <line x1="0" y1={svgH - (50/maxCo)*(svgH-8)-4} x2={svgW} y2={svgH - (50/maxCo)*(svgH-8)-4} stroke="rgba(239,68,68,0.3)" strokeDasharray="4 4" strokeWidth="1" />
-                  <polyline fill="none" stroke="#22d3ee" strokeWidth="1.5" points={coords} />
+                  <path fill="none" stroke="#22d3ee" strokeWidth="1.5" d={coords} />
                 </svg>
                 <div className="sparkline-labels">
                   <span>Oldest</span>
-                  <span className="mono" style={{ color: coColor }}>{co.toFixed(1)} ppm</span>
+                  <span className="mono" style={{ color: coColor }}>{measurement(co, 1, ' ppm')}</span>
                   <span>Now</span>
                 </div>
               </div>

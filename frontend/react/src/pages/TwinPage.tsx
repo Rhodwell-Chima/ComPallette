@@ -12,10 +12,11 @@ import { ApiError, platformApi } from '../services/api';
 import type { TwinData, TwinEntity, Zone } from '../types';
 import { PlanMap } from './twin/PlanMap';
 import {
-  entityName, hasZoneEvidence, indexPlan, mapFeatures, matchesCategory, normalizeQuery,
+  entityName, hasZoneEvidence, indexPlan, mapFeatures, matchesCategory, normalizeQuery, qualifiedTwinEntity,
   type Category, type MapAction, type MapCommand, type MapTheme,
 } from './twin/model';
 import './twin/twin.css';
+import { currentLocation, locationObservation, ObservationText } from '../utils/observation';
 
 const SchematicMap = lazy(() => import('./twin/SchematicMap'));
 const trackersPerPage = 6;
@@ -35,18 +36,6 @@ class SchematicBoundary extends Component<{ fallback: ReactNode; onFailure: () =
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch() { this.props.onFailure(); }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
-
-function observedTime(value?: number | null) {
-  return typeof value === 'number' && value > 0 && Number.isFinite(new Date(value).valueOf()) ? value : undefined;
-}
-
-function observationAge(value: number) {
-  const elapsed = Date.now() - value;
-  if (elapsed < 0) return;
-  const unit = elapsed >= 86_400_000 ? 'day' : elapsed >= 3_600_000 ? 'hour' : elapsed >= 60_000 ? 'minute' : 'second';
-  const divisor = { day: 86_400_000, hour: 3_600_000, minute: 60_000, second: 1000 }[unit];
-  return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-Math.floor(elapsed / divisor), unit);
 }
 
 export function TwinPage() {
@@ -111,7 +100,8 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
     const byId = new Map<string, TwinEntity>();
     const zoneById = new Map<string, Zone>();
     const byZone = new Map<number, TwinEntity[]>();
-    for (const entity of data.entities) {
+    for (const raw of data.entities) {
+      const entity = qualifiedTwinEntity(raw);
       if (!entity.id || byId.has(entity.id)) continue;
       byId.set(entity.id, entity);
       if (!hasZoneEvidence(entity)) continue;
@@ -229,7 +219,6 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
     visibleByZone: mapped.byZone, selectedZone, selectedEvidence: selected?.evidence, onSelectZone: inspectZone,
   };
   const members = zone ? trackers.byZone.get(zone.id) ?? [] : [];
-  const timestamp = observedTime(selected?.observed_at);
 
   function mapControl(action: MapAction, label: string, Icon: typeof ArrowLeft, id?: string) {
     return <button key={action} type="button" id={id} className="dt-map-button" title={label} aria-label={label}
@@ -344,9 +333,9 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
                     <div className="dt-identity"><span>{selected.node_id}</span>{selected.status && <NodeStatusPill status={selected.status} />}</div>
                     <dl className="dt-fields">
                       <div><dt>Tracker type</dt><dd>{layers.find(layer => layer.kind === selected.kind)?.label} · {selected.role === 'ANCHOR' ? 'Anchor' : selected.role === 'GATEWAY' ? 'Gateway' : 'Wearable'}</dd></div>
-                      <div><dt>Location evidence</dt><dd><LocationLabel evidence={selected.evidence} zone={zone?.code ?? (hasZoneEvidence(selected) ? selected.zone_code : undefined)} /></dd></div>
+                      <div><dt>Location evidence</dt><dd><LocationLabel evidence={selected.evidence} zone={zone?.code ?? (hasZoneEvidence(selected) ? selected.zone_code : undefined)} isCurrent={currentLocation(selected)} /></dd></div>
                       {zone && <div><dt>Managed zone</dt><dd>{zone.name}{zone.level_name ? ` · ${zone.level_name}` : ''}</dd></div>}
-                      <div><dt>Location observed</dt><dd>{timestamp ? <><time dateTime={new Date(timestamp).toISOString()}>{formatTimestamp(timestamp)}</time><small>{observationAge(timestamp)}</small></> : 'Timestamp unavailable'}</dd></div>
+                      <div><dt>Location observed</dt><dd><ObservationText observation={locationObservation(selected)} maximumAge={45_000} formatTime={formatTimestamp} /></dd></div>
                     </dl>
                     {!hasZoneEvidence(selected) ? <p className="dt-context">Location unknown. This tracker has no zone to highlight.</p> :
                       !hasGeometry ? <p className="dt-context">The reported zone has no matching geometry in this plan.</p> : null}
@@ -452,7 +441,8 @@ function TrackerRow({ entity, id, onSelect }: { entity: TwinEntity; id?: string;
       <span className="dt-tracker-copy">
         <strong>{entityName(entity)}</strong>
         <span>{entity.node_id}{entity.kind === 'device' && entity.role === 'ANCHOR' ? ' · Anchor' : ''}</span>
-        <LocationLabel evidence={entity.evidence} zone={hasZoneEvidence(entity) ? entity.zone_code : undefined} />
+        <LocationLabel evidence={entity.evidence} zone={hasZoneEvidence(entity) ? entity.zone_code : undefined} isCurrent={currentLocation(entity)} />
+        <small><ObservationText observation={locationObservation(entity)} maximumAge={45_000} /></small>
       </span>
       <ArrowRight size={15} className="dt-tracker-arrow" />
     </button>

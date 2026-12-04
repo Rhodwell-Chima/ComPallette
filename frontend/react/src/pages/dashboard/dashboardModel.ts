@@ -1,5 +1,6 @@
 import type { AlertItem, AuditItem, MeasurementReading } from '../../types';
 import { POLL_OPERATIONAL_MS } from '../../platform/queryKeys';
+import { isCurrentObservation, trustedObservation } from '../../utils/observation';
 
 export function numberValue(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -55,13 +56,16 @@ export function latestStreams(readings?: MeasurementReading[]) {
     if (!reading.node_id || !reading.measurement_key) continue;
     const key = JSON.stringify([reading.node_id, reading.measurement_key]);
     const previous = latest.get(key);
-    if (!previous || (validTimestamp(reading.received_at) &&
-      (!validTimestamp(previous.received_at) || reading.received_at > previous.received_at))) {
+    const capture = trustedObservation(reading) ? reading.captured_at_ms! : 0;
+    const previousCapture = previous && trustedObservation(previous) ? previous.captured_at_ms! : 0;
+    if (!previous || (isCurrentObservation(reading) && !isCurrentObservation(previous)) ||
+      (isCurrentObservation(reading) === isCurrentObservation(previous) && capture > previousCapture)) {
       latest.set(key, reading);
     }
   }
   return [...latest.values()].sort((a, b) =>
-    (validTimestamp(b.received_at) ? b.received_at : 0) - (validTimestamp(a.received_at) ? a.received_at : 0) || a.id - b.id,
+    Number(isCurrentObservation(b)) - Number(isCurrentObservation(a)) ||
+    (trustedObservation(b) ? b.captured_at_ms! : 0) - (trustedObservation(a) ? a.captured_at_ms! : 0) || a.id - b.id,
   );
 }
 

@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../services/api';
 import { LocationLabel, NodeStatusPill } from '../../platform/ui';
 import type { PersonnelFields, PersonnelItem, PersonnelOptions } from '../../types';
+import { currentLocation, locationObservation, ObservationText } from '../../utils/observation';
 
 export const rosterKey = (site: number) => ['personnel', site] as const;
 const returnKey = (site: number, key: string) => ['personnel-return', site, key];
@@ -68,8 +69,8 @@ export function EvidenceTime({ value, zone }: { value?: string | number | null; 
 export function PersonEvidence({ person, timezone }: { person: PersonnelItem; timezone?: string }) {
   const hasZone = person.node_id && person.current_zone && person.location_evidence && person.location_evidence !== 'UNKNOWN';
   return hasZone ? <span className="personnel-evidence">
-    <LocationLabel evidence={person.location_evidence} zone={person.current_zone ?? undefined} />
-    <EvidenceTime value={person.location_observed_at} zone={timezone} />
+    <LocationLabel evidence={person.location_evidence} zone={person.current_zone ?? undefined} isCurrent={currentLocation(person)} />
+    <ObservationText observation={locationObservation(person)} maximumAge={45_000} formatTime={value => new Intl.DateTimeFormat(undefined, { timeZone: timezone, dateStyle: 'medium', timeStyle: 'short' }).format(value)} />
   </span> : <span className="personnel-muted">{person.node_id ? 'No usable location observation' : 'Location unknown'}</span>;
 }
 

@@ -1,0 +1,288 @@
+.env-workspace {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.env-workspace .page-header {
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.env-workspace .page-header > .button {
+  justify-self: start;
+}
+
+.env-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-size: .85rem;
+}
+
+.env-linked-site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.env-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.env-zone {
+  display: grid;
+  gap: 5px;
+  width: min(100%, 15rem);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.env-zone select {
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.env-scope-info {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: 4px;
+  font-size: .83rem;
+}
+
+.env-scope-info span, .env-fetched, .env-streams li span, .env-detail-heading p {
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.env-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.env-layout > * {
+  min-width: 0;
+}
+
+.env-streams ul {
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+}
+
+.env-streams li {
+  border-top: 1px solid var(--border);
+}
+
+.env-streams li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+  font-size: .86rem;
+}
+
+.env-streams li button:hover,
+.env-streams li button[aria-pressed="true"] {
+  background: var(--surface-muted);
+}
+
+.env-streams li button[aria-pressed="true"] strong {
+  text-decoration: underline;
+  text-underline-offset: .23em;
+}
+
+.env-streams li span {
+  grid-column: 1 / -1;
+}
+
+.env-streams li .env-health-note {
+  font-weight: 700;
+}
+
+.env-streams .pagination-container {
+  margin: 0 16px 8px;
+}
+
+.env-detail-heading, .env-reading, .env-method, .env-history {
+  padding: 14px 16px;
+}
+
+.env-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.env-detail h2, .env-detail h3, .env-detail p {
+  margin: 0;
+}
+
+.env-detail h2 {
+  font-size: 1.16rem;
+}
+
+.env-detail h3 {
+  font-size: .95rem;
+}
+
+.env-detail p {
+  margin-top: 5px;
+}
+
+.env-reading {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  border-block: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.env-reading dt {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.env-reading dd {
+  margin: 5px 0 0;
+  font-size: .87rem;
+  font-weight: 650;
+}
+
+.env-reading .env-value {
+  font-size: 1.2rem;
+}
+
+.env-method, .env-history {
+  border-bottom: 1px solid var(--border);
+}
+
+.env-method {
+  font-size: .84rem;
+}
+
+.env-method summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.env-method p {
+  max-width: 70ch;
+  color: var(--muted);
+}
+
+.env-plot {
+  margin: 12px 0;
+}
+
+.env-plot figcaption {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.env-plot-grid {
+  display: grid;
+  grid-template-columns: fit-content(30%) minmax(0, 1fr);
+  gap: 6px 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.env-plot-axis, .env-plot-times {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: .72rem;
+}
+
+.env-plot-axis {
+  flex-direction: column;
+}
+
+.env-plot-times {
+  grid-column: 2;
+}
+
+.env-plot-times span + span {
+  text-align: end;
+}
+
+.env-plot svg {
+  width: 100%;
+  height: 140px;
+}
+
+.env-plot line {
+  stroke: var(--border);
+  vector-effect: non-scaling-stroke;
+}
+
+.env-plot circle {
+  fill: var(--primary);
+}
+
+.env-records {
+  border-bottom: 0;
+}
+
+.env-table {
+  margin-top: 10px;
+  min-height: 8rem;
+}
+
+.env-table th, .env-table td {
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+
+.env-workspace :is(button, select, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.env-streams li button:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 1024px) {
+  .env-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .env-reading, .env-method, .env-history, .env-detail-heading {
+    padding-inline: 12px;
+  }
+}

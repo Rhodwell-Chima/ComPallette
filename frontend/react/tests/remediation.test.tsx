@@ -163,7 +163,8 @@ describe('environmental request states', () => {
     const readings = vi.spyOn(platformApi, 'readings').mockRejectedValue(new Error('offline')); mount();
     await screen.findByText('Readings could not be loaded.'); expect(screen.queryByText('No readings recorded')).not.toBeInTheDocument();
     readings.mockResolvedValue({ ...response, readings: [], total: 0 } as never);
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' })); await screen.findByText('No readings recorded');
+    await userEvent.click(within(screen.getByRole('region', { name: 'Reading history' })).getByRole('button', { name: 'Try again' }));
+    await screen.findByText('No readings recorded');
   });
   it('retains previous readings with a refresh-failed warning', async () => {
     const readings = vi.spyOn(platformApi, 'readings').mockResolvedValue(response as never); const client = mount();

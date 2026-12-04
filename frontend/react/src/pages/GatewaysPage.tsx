@@ -1,9 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, platformApi } from '../services/api';
 import { usePlatform } from '../platform/PlatformContext';
 import { PageHeader, LoadingState, ErrorState } from '../platform/ui';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import type { GatewaysResponse } from '../services/platformContracts';
+import { ProcessingEvidence } from './infrastructure/ProcessingEvidence';
+
+export function WorkerProgress({ health }: { health?: GatewaysResponse['worker_health'] }) {
+  const stamp = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
+    ? <time dateTime={value}>{new Date(value).toLocaleString()}</time> : 'Unavailable';
+  return <section className="panel" style={{ padding: '1rem', marginTop: '1rem' }} aria-labelledby="worker-progress-heading">
+    <h2 id="worker-progress-heading">Service worker progress</h2>
+    <p>As of the last successful refresh. Reports describe the last reporting process; missing or stale progress does not establish current health.</p>
+    {(['mqtt', 'watchdog'] as const).map(role => {
+      const worker = health?.[role];
+      const reported = worker?.reported === true;
+      return <div key={role}>
+        <h3>{role === 'mqtt' ? 'MQTT ingestion' : 'Watchdog evaluator'}</h3>
+        <dl className="detail-grid">
+          <div><dt>Progress report</dt><dd>{!reported ? 'Missing' : worker.fresh === true ? 'Recent loop report' : 'Stale loop report'}</dd></div>
+          <div><dt>Last loop</dt><dd>{reported ? stamp(worker.last_loop_at) : 'Unavailable'}</dd></div>
+          <div><dt>Last successful progress</dt><dd>{reported ? stamp(worker.last_success_at) : 'Unavailable'}</dd></div>
+          <div><dt>Connection in last report</dt><dd>{!reported || typeof worker.connected !== 'boolean' ? 'Unknown' : worker.connected ? 'Connected' : 'Disconnected'}</dd></div>
+          <div><dt>Process state in last report</dt><dd>{reported ? worker.state ?? 'Unavailable' : 'Unavailable'}</dd></div>
+        </dl>
+      </div>;
+    })}
+  </section>;
+}
 
 export function GatewaysPage() {
   const { selectedSiteId } = usePlatform();
@@ -13,6 +38,8 @@ export function GatewaysPage() {
 function GatewaysContent() {
   const { selectedSiteId, can } = usePlatform();
   const client = useQueryClient();
+  const { hash } = useLocation();
+  const commandHistory = useRef<HTMLHeadingElement>(null);
   const [nodeId, setNodeId] = useState('');
   const [hardwareId, setHardwareId] = useState('');
   const [discoveryId, setDiscoveryId] = useState('');
@@ -24,7 +51,13 @@ function GatewaysContent() {
   const [retry, setRetry] = useState<{ type: 'gateway' | 'command'; data: Record<string, unknown> }>();
   const zones = useQuery({ queryKey: ['zones', selectedSiteId], queryFn: () => platformApi.zones(selectedSiteId!), enabled: !!selectedSiteId && can('manage_devices') });
   const [message, setMessage] = useState('');
-  const records = useQuery({ queryKey: ['gateways', selectedSiteId], queryFn: () => platformApi.gateways(selectedSiteId!), enabled: !!selectedSiteId && can('manage_devices'), refetchInterval: 5000 });
+  const records = useQuery({ queryKey: ['gateways', selectedSiteId], queryFn: ({ signal }) => platformApi.gateways(selectedSiteId!, signal), enabled: !!selectedSiteId && can('manage_devices'), refetchInterval: 5000 });
+  const historyAvailable = !!records.data && !records.isError && can('manage_devices');
+  useEffect(() => {
+    if (hash !== '#command-history' || !historyAvailable) return;
+    const frame = requestAnimationFrame(() => commandHistory.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [hash, historyAvailable]);
   const mutation = useMutation({ mutationFn: async (input: { type: 'gateway' | 'command'; data: Record<string, unknown> }) => {
     return input.type === 'gateway' ? platformApi.gatewayAction(input.data) : platformApi.command(input.data);
   }, onSuccess: async result => {
@@ -44,6 +77,9 @@ function GatewaysContent() {
   const discovery = records.data.discoveries.find(d => String(d.id) === discoveryId);
   return <>
     <PageHeader eyebrow="INFRASTRUCTURE" title="Gateways and commissioning" description="Registered site gateways, discovered hardware and confirmed device commands." />
+    <p className="muted">Last successful gateway refresh: <time dateTime={new Date(records.dataUpdatedAt).toISOString()}>{new Date(records.dataUpdatedAt).toLocaleString()}</time></p>
+    <WorkerProgress health={records.data.worker_health} />
+    <ProcessingEvidence data={records.data.processing_diagnostics} mqtt={records.data.worker_health?.mqtt?.metrics} />
     {message && <p role="status">{message}</p>}
     {retry && <button className="button" disabled={mutation.isPending || records.isFetching} onClick={() => mutation.mutate(retry)}>Retry same request</button>}
     <section className="panel" style={{ padding: '1rem' }}><h2>Register a gateway</h2>
@@ -73,6 +109,6 @@ function GatewaysContent() {
         <button className="button primary" disabled={mutation.isPending || !!retry}>Request status</button>
       </form><p>Diagnostics expire after 30 seconds. A timeout does not establish device health.</p>
     </section>
-    <section className="panel" style={{ padding: '1rem', marginTop: '1rem' }}><h2>Command history</h2><p>Sent does not mean executed. Expired means execution was not confirmed before the deadline.</p>{records.data.commands.map(c => <p key={c.id}>{c.kind} · <Link to={`/devices/${c.node_id}`}>{c.node_id}</Link> · {c.state} · expires {new Date(c.expires_at).toLocaleString()}</p>)}</section>
+    <section className="panel" style={{ padding: '1rem', marginTop: '1rem' }}><h2 id="command-history" tabIndex={-1} ref={commandHistory}>Command history</h2><p>Sent does not mean executed. Expired means execution was not confirmed before the deadline.</p>{records.data.commands.map(c => <p key={c.id}>{c.kind} · <Link to={`/devices/${encodeURIComponent(c.node_id)}`}>{c.node_id}</Link> · {c.state} · expires {new Date(c.expires_at).toLocaleString()} <small>· Command {c.id}</small></p>)}</section>
   </>;
 }

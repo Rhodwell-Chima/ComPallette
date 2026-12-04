@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, CircleDashed, Clock3, LoaderCircle, MapPin, Radio, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AlertSeverity, LocationEvidence, NodeStatus } from '../types';
+import { qualifiedEvidence } from '../utils/observation';
 
 export function formatTimestamp(value?: number | null): string {
   if (!value) return 'Not reported';
@@ -15,7 +16,8 @@ export function StatusPill({ value, tone }: { value: string; tone?: string }) {
   return <span className={`status-pill ${tone ?? value.toLowerCase()}`}>{value.replace(/_/g, ' ')}</span>;
 }
 
-export function LocationLabel({ evidence, zone }: { evidence?: LocationEvidence; zone?: string }) {
+export function LocationLabel({ evidence: reportedEvidence, zone, isCurrent = false }: { evidence?: LocationEvidence; zone?: string; isCurrent?: boolean }) {
+  const evidence = qualifiedEvidence(reportedEvidence, isCurrent);
   const label =
     evidence === 'CURRENT' ? 'Current zone' :
     evidence === 'CONFIRMED' ? 'Confirmed zone' :
@@ -24,7 +26,7 @@ export function LocationLabel({ evidence, zone }: { evidence?: LocationEvidence;
     evidence === 'LAST_KNOWN' ? 'Last-known zone' :
     evidence === 'ESTIMATED' ? 'Estimated zone' :
     'Location unknown';
-  return <span className={`location-label ${evidence?.toLowerCase() ?? 'unknown'}`} title={label}><MapPin size={13} /> {zone && evidence !== 'UNKNOWN' ? `${label}: ${zone}` : label}</span>;
+  return <span className={`location-label ${evidence?.toLowerCase() ?? 'unknown'}`} title={label}><MapPin size={13} /> {zone && evidence !== 'UNKNOWN' ? `${label}: ${zone}` : label}{isCurrent && (evidence === 'CURRENT' || evidence === 'CONFIRMED') ? ' · As of last refresh' : ''}</span>;
 }
 
 export function NodeStatusPill({ status }: { status?: NodeStatus }) {

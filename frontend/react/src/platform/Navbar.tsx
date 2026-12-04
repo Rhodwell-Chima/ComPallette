@@ -1,9 +1,10 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Moon, Sun } from 'lucide-react';
 import { useOperatorSession } from '../components/AuthGate';
 import { usePlatform } from './PlatformContext';
 import { BackendConnection } from './BackendConnection';
-import { fetchBackendHealth, platformApi } from '../services/api';
+import { ApiError, fetchBackendHealth, platformApi } from '../services/api';
 import { useQuery } from '@tanstack/react-query';
 import { NavLink, useLocation } from 'react-router-dom';
 import { POLL_OPERATIONAL_MS, POLL_TRACKING_MS, queryKeys } from './queryKeys';
@@ -12,16 +13,35 @@ import { Brand, MobileNavigation, SiteSelector } from './navigation/ResponsiveNa
 import { GlobalSearch } from './navigation/GlobalSearch';
 import { cn, navigationControl } from './navigation/styles';
 
-function IncidentLink() {
+export function IncidentLink() {
   const { selectedSiteId } = usePlatform();
   const alerts = useQuery({
     queryKey: queryKeys.alerts(selectedSiteId, 'NEW'),
-    queryFn: () => platformApi.alerts(selectedSiteId, 'NEW'),
+    queryFn: ({ signal }) => platformApi.alerts(selectedSiteId, 'NEW', 100, signal),
     enabled: Boolean(selectedSiteId),
-    refetchInterval: POLL_TRACKING_MS,
-    select: data => data.alerts.length,
+    refetchInterval: query => query.state.error instanceof ApiError && query.state.error.status === 403 ? false : POLL_TRACKING_MS,
+    refetchIntervalInBackground: false,
   });
-  const count = alerts.data;
+  const seen = useRef<{ site?: number; ids: Set<number>; initialized: boolean }>({ ids: new Set(), initialized: false });
+  const [announcement, setAnnouncement] = useState<{ site?: number; text: string }>({ text: '' });
+  useEffect(() => {
+    if (seen.current.site !== selectedSiteId) {
+      seen.current = { site: selectedSiteId, ids: new Set(), initialized: false };
+      setAnnouncement({ site: selectedSiteId, text: '' });
+    }
+    if (alerts.error instanceof ApiError && alerts.error.status === 403) {
+      seen.current = { site: selectedSiteId, ids: new Set(), initialized: false };
+      setAnnouncement({ site: selectedSiteId, text: '' });
+      return;
+    }
+    if (!alerts.isSuccess || !alerts.data || !selectedSiteId) return;
+    const arrivals = alerts.data.alerts.filter(alert => !seen.current.ids.has(alert.id));
+    if (seen.current.initialized && arrivals.length) setAnnouncement({ site: selectedSiteId,
+      text: `${arrivals.length} new ${arrivals.length === 1 ? 'incident' : 'incidents'} received: ${arrivals.slice(0, 3).map(alert => `#${alert.id} ${alert.alert_code}`).join(', ')}${arrivals.length > 3 ? `. ${arrivals.length - 3} more in the incident queue` : ''}.` });
+    for (const alert of alerts.data.alerts) seen.current.ids.add(alert.id);
+    seen.current.initialized = true;
+  }, [selectedSiteId, alerts.data, alerts.dataUpdatedAt, alerts.isSuccess, alerts.error]);
+  const count = alerts.data?.alerts.length;
   const description = alerts.isError ? 'New alert count unavailable'
     : count === 100 ? 'At least 100 new alerts'
     : count != null ? `${count} new ${count === 1 ? 'alert' : 'alerts'}` : '';
@@ -45,7 +65,7 @@ function IncidentLink() {
           </span>
         )}
       </NavLink>
-      <span className="sr-only" role="status">{description}</span>
+      <span className="sr-only" role="status" aria-label="New incidents" aria-live="polite" aria-atomic="true">{announcement.site === selectedSiteId ? announcement.text : ''}</span>
     </nav>
   );
 }

@@ -12,6 +12,7 @@ import {
   personRole, readableStatus, rosterKey, useClearRosterOnSiteChange, type RosterReturn,
 } from './workflow';
 import './personnel.css';
+import { ObservationText } from '../../utils/observation';
 
 type Action = 'assign' | 'edit' | 'release' | 'transfer' | 'archive' | 'link_user';
 type Impact = { assignment_ids: number[]; custody_ids: number[] };
@@ -298,7 +299,8 @@ function PersonHistory({ person, timezone, showAudit }: { person: PersonDetail; 
         {observations?.length ? <ul>{observations.slice(0, 10).map(item => <li key={item.id}>
           <strong>{item.reported_zone && item.reported_zone !== 'UNASSIGNED' ? item.reported_zone : 'Zone unavailable'}</strong> · {item.node_id}
           <small>{item.simulated ? 'Simulated · ' : ''}{item.quality?.replace(/_/g, ' ').toLowerCase() || 'Evidence unavailable'}</small>
-          <small>{item.captured_at ? 'Observed ' : 'Received '}<EvidenceTime value={item.captured_at || item.received_at} zone={timezone} /></small>
+          <small><ObservationText observation={item} maximumAge={45_000} /></small>
+          <small>Received <EvidenceTime value={item.received_at} zone={timezone} /></small>
         </li>)}</ul> : <p className="personnel-muted">{observations ? 'No device location observations available.' : 'Device observations unavailable.'}</p>}</div>
     </div>
     {(person.custody_history?.length || person.device_alerts?.length || person.measurements?.length) ? <details>
@@ -308,7 +310,7 @@ function PersonHistory({ person, timezone, showAudit }: { person: PersonDetail; 
           : 'Equipment custody'} · {item.ended_at ? 'Returned' : 'Current custody'}
       </p>)}
       {person.device_alerts?.slice(0, 10).map(item => <p key={`alert-${item.id}`}><Link to={`/alerts?alert=${item.id}`}>{item.alert_code}</Link> · {item.status}</p>)}
-      {person.measurements?.slice(0, 10).map(item => <p key={`reading-${item.id}`}>{item.measurement_key}: {item.value} {item.unit} · <EvidenceTime value={item.received_at} zone={timezone} /></p>)}
+      {person.measurements?.slice(0, 10).map(item => <p key={`reading-${item.id}`}>{item.measurement_key}: {item.value} {item.unit} · <ObservationText observation={item} /> · Received <EvidenceTime value={item.received_at} zone={timezone} /></p>)}
     </details> : null}
     {showAudit && <details><summary>Administrative audit</summary>{person.audit?.length ? <ul>{person.audit.slice(0, 10).map((item, index) =>
       <li key={index}>{item.action} · {item.actor} · <EvidenceTime value={item.timestamp} zone={timezone} /></li>)}</ul> :

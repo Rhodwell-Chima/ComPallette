@@ -4,7 +4,7 @@ import { AlertTriangle, Clock3, RefreshCw } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { PrimaryTimelineChart } from '../components/PrimaryTimelineChart';
 import { usePlatform } from '../platform/PlatformContext';
-import { POLL_OPERATIONAL_MS, queryKeys } from '../platform/queryKeys';
+import { POLL_OPERATIONAL_MS, POLL_TRACKING_MS, queryKeys } from '../platform/queryKeys';
 import { ApiError, platformApi } from '../services/api';
 import {
   ActivityPanel, IncidentPanel, OperationalMetrics, PanelHeading, ReadingPanel, SpatialPanel, dashboardTimeFormatter,
@@ -40,8 +40,9 @@ export function DashboardPage() {
       return canViewAudit ? data : { ...data, activity: [] };
     },
     enabled: Boolean(selectedSiteId),
-    refetchInterval: POLL_OPERATIONAL_MS,
-    staleTime: POLL_OPERATIONAL_MS / 2,
+    refetchInterval: query => query.state.error instanceof ApiError && query.state.error.status === 403 ? false : POLL_TRACKING_MS,
+    refetchIntervalInBackground: false,
+    staleTime: POLL_TRACKING_MS / 2,
     gcTime: 0,
   });
 
@@ -89,7 +90,7 @@ export function DashboardPage() {
             {labels[state]}
           </span>
           <span className="dashboard-row-note">
-            {receivedAt ? <>Last response {formatTime(receivedAt)}{validTimestamp(snapshot?.snapshot_at) && <> · Snapshot generated {formatTime(snapshot.snapshot_at)}</>}</>
+            {receivedAt ? <>Last successful refresh {formatTime(receivedAt)}{validTimestamp(snapshot?.snapshot_at) && <> · Snapshot generated {formatTime(snapshot.snapshot_at)}</>}</>
               : 'No snapshot has been received for this site.'}
             {(state === 'stale' || state === 'offline') && receivedAt ? ' · Showing previously received data' : ''}
             {state === 'refreshing' && ' · Refreshing'}

@@ -9,7 +9,8 @@ import { AssetsPage } from './pages/assets/AssetsPage';
 import { AssetDetailsPage } from './pages/assets/AssetDetailsPage';
 import { PersonnelPage } from './pages/personnel/PersonnelPage';
 import { PersonDetailsPage } from './pages/personnel/PersonDetailsPage';
-import { DevicesPage, EnvironmentalPage } from './pages/MonitoringPages';
+import { EnvironmentalPage } from './pages/environment/EnvironmentalPage';
+import { DevicesPage, InfrastructurePage } from './pages/infrastructure/RegistryPages';
 import { AccessPage, AuditPage, IntegrationsPage, ReportsPage, SettingsPage, SitesZonesPage } from './pages/AdministrationPages';
 import { ProtectedRoute } from './platform/rbac';
 import { navigation } from './platform/navigation/config';
@@ -49,6 +50,7 @@ export function App() {
         <Route path="assets" element={<AssetsPage />} />
         <Route path="environment" element={<EnvironmentalPage />} />
         <Route path="gateways" element={<GatewaysPage />} />
+        <Route path="infrastructure" element={<InfrastructurePage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="sites-zones" element={<SitesZonesPage />} />
         <Route path="reports" element={<ReportsPage />} />

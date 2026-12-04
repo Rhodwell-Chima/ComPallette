@@ -1,3 +1,4 @@
+import { measurement } from '../utils/measurement';
 import React, { useEffect, useRef } from 'react';
 import { TelemetryItem } from '../types';
 
@@ -29,7 +30,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({ minerId, history
     }
 
     const points = [...history].reverse();
-    const maxVal = Math.max(60.0, ...points.map(p => p.co_ppm));
+    const maxVal = Math.max(60.0, ...points.flatMap(p => p.co_ppm == null ? [] : [p.co_ppm]));
 
     // Threshold lines
     const y25 = h - (25.0 / maxVal) * (h - 20) - 10;
@@ -57,16 +58,20 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({ minerId, history
     ctx.beginPath();
 
     const stepX = (w - 20) / Math.max(1, points.length - 1);
+    let drawing = false;
     points.forEach((p, idx) => {
+      if (p.co_ppm == null) { drawing = false; return; }
       const x = 10 + idx * stepX;
       const y = h - (p.co_ppm / maxVal) * (h - 20) - 10;
-      if (idx === 0) ctx.moveTo(x, y);
+      if (!drawing) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
+      drawing = true;
     });
     ctx.stroke();
 
     // Point dots
     points.forEach((p, idx) => {
+      if (p.co_ppm == null) return;
       const x = 10 + idx * stepX;
       const y = h - (p.co_ppm / maxVal) * (h - 20) - 10;
       ctx.fillStyle = p.co_ppm >= 50 ? '#ef4444' : p.co_ppm >= 25 ? '#eab308' : '#3b82f6';
@@ -76,7 +81,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({ minerId, history
     });
   }, [history]);
 
-  const latestCo = history.length > 0 ? history[0].co_ppm.toFixed(1) : '--';
+  const latestCo = measurement(history[0]?.co_ppm, 1, ' ppm');
 
   return (
     <div className="chart-card">
@@ -85,7 +90,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({ minerId, history
           {minerId ? `${minerId} CO Concentration` : 'CO Concentration'}
         </span>
         <span className="chart-value mono" style={{ fontWeight: 600 }}>
-          {latestCo} ppm
+          {latestCo}
         </span>
       </div>
 

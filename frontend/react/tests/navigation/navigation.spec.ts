@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const destinations = [
   ['Dashboard', '/'], ['Digital Twin', '/twin'], ['Personnel', '/personnel'],
-  ['Assets', '/assets'], ['Environmental', '/environment'], ['Devices & Mesh', '/devices'],
+  ['Assets', '/assets'], ['Environmental', '/environment'], ['Overview', '/infrastructure'], ['Devices', '/devices'],
   ['Gateways & Commissioning', '/gateways'], ['Sites & Zones', '/sites-zones'],
   ['Integrations', '/integrations'], ['Reports', '/reports'], ['Audit Trail', '/audit'],
   ['Users & Access', '/access'], ['Settings', '/settings'],

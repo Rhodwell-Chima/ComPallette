@@ -2,8 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { CommissioningModal } from '../src/components/CommissioningModal';
-import { platformApi } from '../src/services/api';
+import { ApiError, platformApi } from '../src/services/api';
 
 vi.mock('../src/platform/PlatformContext', () => ({
   usePlatform: () => ({ selectedSiteId: 1, can: () => true }),
@@ -30,7 +31,7 @@ function setupModal(props: { isOpen: boolean; onClose: () => void; preselectedDi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
-      <CommissioningModal {...props} />
+      <MemoryRouter><CommissioningModal {...props} /></MemoryRouter>
     </QueryClientProvider>
   );
   return { ...view, client };
@@ -53,12 +54,15 @@ describe('CommissioningModal', () => {
     await userEvent.type(deviceIdInput, 'tag-miner-01');
     expect(deviceIdInput).toHaveValue('TAG-MINER-01');
 
-    const submitBtn = screen.getByRole('button', { name: 'Commission Device →' });
+    const submitBtn = screen.getByRole('button', { name: 'Commission Device' });
+    expect(submitBtn).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Discovered Hardware/ }), '10');
     expect(submitBtn).toBeEnabled();
     await userEvent.click(submitBtn);
 
     await waitFor(() => expect(commission).toHaveBeenCalledOnce());
     expect(commission).toHaveBeenCalledWith({
+      operation_id: expect.any(String),
       gateway_id: 4,
       discovery_id: 10,
       node_id: 'TAG-MINER-01',
@@ -68,7 +72,8 @@ describe('CommissioningModal', () => {
       expected_version: 3,
     });
 
-    expect(await screen.findByText(/Commissioning command queued \(ID: cmd-999\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Command cmd-999 · QUEUED/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View command history' })).toHaveAttribute('href', '/gateways#command-history');
   });
 
   it('reveals installation zone requirement when ANCHOR role is selected', async () => {
@@ -87,17 +92,18 @@ describe('CommissioningModal', () => {
     await userEvent.selectOptions(roleSelect, 'ANCHOR');
 
     // Installation zone select appears
-    expect(await screen.findByText('Installation Zone')).toBeInTheDocument();
-    const zoneSelect = screen.getByDisplayValue('Select Zone');
+    expect(await screen.findByRole('combobox', { name: /Installation Zone/ })).toBeInTheDocument();
+    const zoneSelect = await screen.findByDisplayValue('Select Zone');
     await userEvent.selectOptions(zoneSelect, '7');
 
     const deviceIdInput = screen.getByPlaceholderText('e.g. WEARABLE-105');
     await userEvent.type(deviceIdInput, 'anchor-east-01');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Commission Device →' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Commission Device' }));
 
     await waitFor(() => expect(commission).toHaveBeenCalledOnce());
     expect(commission).toHaveBeenCalledWith({
+      operation_id: expect.any(String),
       gateway_id: 4,
       discovery_id: 11,
       node_id: 'ANCHOR-EAST-01',
@@ -109,15 +115,48 @@ describe('CommissioningModal', () => {
   });
 
   it('displays error notice when commissioning API fails', async () => {
-    vi.spyOn(platformApi, 'commissionDevice').mockRejectedValue(new Error('Hardware ID already active'));
+    vi.spyOn(platformApi, 'commissionDevice').mockRejectedValue(new ApiError('Hardware ID already active', 400, 'validation'));
     const onClose = vi.fn();
 
     setupModal({ isOpen: true, onClose });
 
     await userEvent.type(await screen.findByPlaceholderText('e.g. WEARABLE-105'), 'FAIL-TAG');
-    await userEvent.click(screen.getByRole('button', { name: 'Commission Device →' }));
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Discovered Hardware/ }), '10');
+    await userEvent.click(screen.getByRole('button', { name: 'Commission Device' }));
 
     expect(await screen.findByText('Hardware ID already active')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('retries the identical request after an unconfirmed submission and shows the returned state', async () => {
+    const commission = vi.spyOn(platformApi, 'commissionDevice').mockRejectedValueOnce(new Error('Response lost'))
+      .mockResolvedValueOnce({ command_id: 'TRACK-RETRY', state: 'DEVICE_CONFIRMED' });
+    setupModal({ isOpen: true, onClose: vi.fn() });
+    await screen.findByRole('option', { name: /CHIP-A1/ });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Discovered Hardware/ }), '10');
+    await userEvent.type(screen.getByPlaceholderText('e.g. WEARABLE-105'), 'TRACK-RETRY');
+    await userEvent.type(screen.getByLabelText('Device Secret Key (Optional)'), 'a'.repeat(64));
+    await userEvent.click(screen.getByRole('button', { name: 'Commission Device' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry same request' }));
+    expect(commission.mock.calls[1]).toEqual(commission.mock.calls[0]);
+    expect(commission.mock.calls[0][0].device_key).toBe('a'.repeat(64));
+    expect(await screen.findByText(/DEVICE CONFIRMED/)).toBeVisible();
+    expect(screen.queryByText(/Awaiting device confirmation/)).not.toBeInTheDocument();
+  });
+
+  it('requires the technician to choose the hardware again after a stale discovery conflict', async () => {
+    vi.spyOn(platformApi, 'commissionDevice').mockRejectedValue(new ApiError('Discovery changed', 409, 'conflict'));
+    setupModal({ isOpen: true, onClose: vi.fn() });
+    await screen.findByRole('option', { name: /CHIP-A1/ });
+    const discovery = screen.getByRole('combobox', { name: /Discovered Hardware/ });
+    await userEvent.selectOptions(discovery, '10');
+    const deviceId = screen.getByPlaceholderText('e.g. WEARABLE-105');
+    await userEvent.type(deviceId, 'TRACK-NEW');
+    const submit = screen.getByRole('button', { name: 'Commission Device' });
+    await userEvent.click(submit);
+    await screen.findByRole('alert');
+    expect(discovery).toHaveValue('');
+    expect(submit).toBeDisabled();
+    expect(deviceId).toHaveValue('TRACK-NEW');
   });
 });

@@ -1,3 +1,4 @@
+import { measurement } from '../utils/measurement';
 import React, { useState } from 'react';
 import { NodeItem } from '../types';
 
@@ -37,8 +38,8 @@ export const PersonnelMatrix: React.FC<PersonnelMatrixProps> = ({
 
     if (statusFilter === 'ACTIVE') return m.status === 'ONLINE';
     if (statusFilter === 'INACTIVE') return m.status !== 'ONLINE';
-    if (statusFilter === 'CRIT') return m.latest_co >= 50.0;
-    if (statusFilter === 'WARN') return m.latest_co >= 25.0 && m.latest_co < 50.0;
+    if (statusFilter === 'CRIT') return m.latest_co != null && m.latest_co >= 50.0;
+    if (statusFilter === 'WARN') return m.latest_co != null && m.latest_co >= 25.0 && m.latest_co < 50.0;
     return true;
   });
 
@@ -91,13 +92,13 @@ export const PersonnelMatrix: React.FC<PersonnelMatrixProps> = ({
             className={`filter-pill ${statusFilter === 'WARN' ? 'active' : ''}`}
             onClick={() => setStatusFilter('WARN')}
           >
-            Warning ({wearableMiners.filter(m => m.latest_co >= 25 && m.latest_co < 50).length})
+            Warning ({wearableMiners.filter(m => m.latest_co != null && m.latest_co >= 25 && m.latest_co < 50).length})
           </button>
           <button
             className={`filter-pill ${statusFilter === 'CRIT' ? 'active' : ''}`}
             onClick={() => setStatusFilter('CRIT')}
           >
-            Evacuation ({wearableMiners.filter(m => m.latest_co >= 50).length})
+            Evacuation ({wearableMiners.filter(m => m.latest_co != null && m.latest_co >= 50).length})
           </button>
         </div>
       </div>
@@ -119,9 +120,9 @@ export const PersonnelMatrix: React.FC<PersonnelMatrixProps> = ({
           </thead>
           <tbody>
             {filteredMiners.map(m => {
-              const co = m.latest_co || 0.0;
-              const isCrit = co >= 50.0;
-              const isWarn = co >= 25.0 && co < 50.0;
+              const co = m.latest_co;
+              const isCrit = co != null && co >= 50.0;
+              const isWarn = co != null && co >= 25.0 && co < 50.0;
               const isSelected = m.node_id === selectedMinerId;
               const name = MINER_NAMES[m.node_id] || `Miner ${m.node_id.replace('MINER-', '#')}`;
 
@@ -158,17 +159,17 @@ export const PersonnelMatrix: React.FC<PersonnelMatrixProps> = ({
                   <td style={{ minWidth: '130px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
                       <span className={`mono ${isCrit ? 'text-crit' : isWarn ? 'text-warn' : 'text-safe'}`} style={{ fontWeight: 600 }}>
-                        {co.toFixed(1)} ppm
+                        {measurement(co, 1, ' ppm')}
                       </span>
                       <span style={{ fontSize: '9px', fontWeight: 600, color: isCrit ? 'var(--crit)' : isWarn ? 'var(--warn)' : 'var(--safe)' }}>
-                        {isCrit ? 'CRITICAL' : isWarn ? 'WARNING' : 'SAFE'}
+                        {co == null ? 'UNAVAILABLE' : isCrit ? 'CRITICAL' : isWarn ? 'WARNING' : 'Below threshold'}
                       </span>
                     </div>
                     <div className="progress-sm">
                       <div
                         className="progress-fill"
                         style={{
-                          width: `${Math.min(100, (co / 60) * 100)}%`,
+                          width: `${Math.min(100, ((co ?? 0) / 60) * 100)}%`,
                           backgroundColor: isCrit ? 'var(--crit)' : isWarn ? 'var(--warn)' : 'var(--safe)',
                         }}
                       />
@@ -178,14 +179,14 @@ export const PersonnelMatrix: React.FC<PersonnelMatrixProps> = ({
                   {/* Climate */}
                   <td>
                     <span className="mono" style={{ fontSize: '11px', color: 'var(--text-2)' }}>
-                      {m.latest_temp.toFixed(1)}°C &bull; {m.latest_hum.toFixed(0)}% RH
+                      {measurement(m.latest_temp, 1, '°C')} &bull; {measurement(m.latest_hum, 0, '% RH')}
                     </span>
                   </td>
 
                   {/* Battery */}
                   <td>
                     <span className="mono" style={{ fontSize: '11px' }}>
-                      {m.battery_v.toFixed(2)} V
+                      {measurement(m.battery_v, 2, ' V')}
                     </span>
                   </td>
 

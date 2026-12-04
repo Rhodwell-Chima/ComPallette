@@ -3,6 +3,7 @@ import { ArrowUpRight, Box, Cpu, MapPin, Radio, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom';
 import type { AlertItem, AuditItem, ChartZoneOccupancy, EnhancedDashboardData, MeasurementReading } from '../../types';
 import { StatusPill, severityClass } from '../../platform/ui';
+import { ObservationText } from '../../utils/observation';
 import { countValue, measurementLabel, numberValue, recentActivity, validTimestamp, type ActivityFilter } from './dashboardModel';
 
 type FormatTime = (timestamp: unknown) => string;
@@ -57,7 +58,8 @@ export function IncidentPanel({ alerts, metrics, formatTime, current }: {
           <span className="dashboard-row-content">
             <strong>{alert.alert_code}</strong>
             {alert.details && <span className="dashboard-row-note">{alert.details}</span>}
-            <span className="dashboard-row-note">{alert.zone || 'Zone not reported'} · {alert.node_id || 'Device not reported'} · {formatTime(alert.created_at)}</span>
+            <span className="dashboard-row-note">{alert.zone || 'Zone not reported'} · {alert.node_id || 'Device not reported'} · Recorded {formatTime(alert.created_at)}</span>
+            <span className="dashboard-row-note"><ObservationText observation={alert} formatTime={formatTime} /></span>
           </span>
           <span className="dashboard-row-badges">
             <StatusPill value={alert.severity} tone={severityClass(alert.severity)} />
@@ -131,6 +133,7 @@ export function ReadingPanel({ readings, formatTime, available }: {
           <strong>{measurementLabel(reading.measurement_key)}</strong>
           <span className="dashboard-row-note">{reading.node_id} · {reading.zone || 'Zone not reported'}</span>
           <span className="dashboard-row-note">Received {formatTime(reading.received_at)}</span>
+          <span className="dashboard-row-note"><ObservationText observation={reading} formatTime={formatTime} /></span>
         </span>
         <span className="dashboard-reading-value">
           {numberValue(reading.value) && reading.unit ? <>{decimal.format(reading.value)} <small>{reading.unit}</small></> : 'Unavailable'}
