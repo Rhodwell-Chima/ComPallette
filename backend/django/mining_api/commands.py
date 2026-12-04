@@ -38,7 +38,7 @@ def command_result(gateway, message):
         command.result = message
         if state == 'DEVICE_CONFIRMED':
             if command.kind == 'PROVISION':
-                Node.objects.filter(pk=command.node_id).update(commissioned=True, status='ONLINE')
+                Node.objects.filter(pk=command.node_id).update(commissioned=True)
                 from .models import QuarantinedEvent, DeviceDiscovery
                 hardware = command.node.hardware_id
                 DeviceDiscovery.objects.filter(gateway=gateway, hardware_id=hardware).delete()

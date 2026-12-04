@@ -17,6 +17,7 @@ from .views import check_and_update_watchdog
 
 
 @override_settings(COMPALLETTE_INSTALLATION_ID='00000000-0000-4000-8000-000000000001')
+@override_settings(COMPALLETTE_ALLOW_LEGACY_EVENTS=True)
 class MiningApiTests(TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -288,16 +289,15 @@ class MiningApiTests(TestCase):
         node = Node.objects.get(node_id="ANCHOR-02")
         self.assertEqual(node.status, NodeStatus.ONLINE)
 
-        # Force node to be stale (> 15s ago)
-        node.last_seen_ts = int((time.time() - 25) * 1000)
+        # Communication status uses observation time, independently of receipt.
+        node.communication_observed_at_ms = int((time.time() - settings.STALE_THRESHOLD_SEC - 1) * 1000)
         node.save()
 
         check_and_update_watchdog()
         node.refresh_from_db()
         self.assertEqual(node.status, NodeStatus.STALE)
 
-        # Force node to be offline (> 45s ago)
-        node.last_seen_ts = int((time.time() - 60) * 1000)
+        node.communication_observed_at_ms = int((time.time() - settings.OFFLINE_THRESHOLD_SEC - 1) * 1000)
         node.save()
 
         check_and_update_watchdog()
@@ -317,6 +317,8 @@ class MiningApiTests(TestCase):
             last_seen_ts=int(time.time() * 1000),
             status=NodeStatus.ONLINE,
             latest_co=35.0, # Warning >= 25
+            communication_observed_at_ms=int(time.time() * 1000),
+            telemetry_observed_at_ms=int(time.time() * 1000),
             organisation=self.site.organisation,
             site=self.site,
         )

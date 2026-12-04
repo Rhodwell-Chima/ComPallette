@@ -21,8 +21,12 @@ from .models import (
     MeasurementReading, MembershipRole, OperationalRole, Organisation, Personnel, Site,
     SiteMembership, Structure, Zone,
 )
+from .watchdog import check_and_update_watchdog  # Compatibility for existing callers/tests.
 from .personnel import personnel_options, personnel_with_wearables
 from .assets import asset_projection, registry_page, site_asset_options
+from .time_policy import (communication_queryset, communication_status, node_freshness,
+                          prime_anchor_cache, LOCATION_MAX_AGE_MS, MEASUREMENT_MAX_AGE_MS,
+                          FUTURE_TOLERANCE_MS, now_ms)
 from .serializers import (
     NodeSerializer, TelemetryRecordSerializer, SafetyAlertSerializer,
     AuditEntrySerializer, ProvisioningRequestSerializer, AssetSerializer,
@@ -30,6 +34,7 @@ from .serializers import (
     MeasurementReadingSerializer, OrganisationSerializer, PersonnelSerializer,
     SiteSerializer, StructureSerializer, ZoneSerializer,
     SiteMembershipSerializer,
+    location_fields,
 )
 from .wire_validation import (
     validate_envelope, validate_payload, TelemetryPayloadSerializer, AlertPayloadSerializer,
@@ -140,10 +145,8 @@ class OperatorSessionView(APIView):
         username = request.data.get('username', '')
         password = request.data.get('password', '')
         user = authenticate(request, username=username, password=password)
-        if user is None or not user.is_active:
+        if user is None or not user.is_active or not has_operator_access(user):
             return Response({"error": "Invalid username or password"}, status=status.HTTP_401_UNAUTHORIZED)
-        if not has_operator_access(user):
-            return Response({"error": "This account does not have operational site access."}, status=status.HTTP_403_FORBIDDEN)
         login(request, user)
         return Response({
             "authenticated": True,
@@ -174,46 +177,6 @@ class OperatorSessionView(APIView):
         return Response({"authenticated": False})
 
 
-def check_and_update_watchdog():
-    """Runs a watchdog evaluation pass to flag STALE and OFFLINE nodes."""
-    now_ms = int(time.time() * 1000)
-    stale_limit = now_ms - (settings.STALE_THRESHOLD_SEC * 1000)
-    offline_limit = now_ms - (settings.OFFLINE_THRESHOLD_SEC * 1000)
-
-    # 1. Flag Stale Nodes
-    Node.objects.filter(
-        commissioned=True, archived=False, site__active=True,
-        last_seen_ts__lt=stale_limit,
-        last_seen_ts__gte=offline_limit,
-        status=NodeStatus.ONLINE
-    ).update(status=NodeStatus.STALE)
-
-    # 2. Flag Offline Nodes and generate COMM_LOST alert
-    with transaction.atomic():
-        dropping = list(Node.objects.select_for_update().filter(
-            commissioned=True, archived=False, site__active=True,
-            last_seen_ts__gt=0, last_seen_ts__lt=offline_limit
-        ).exclude(status=NodeStatus.OFFLINE))
-        for n in dropping:
-            n.status = NodeStatus.OFFLINE
-            n.save(update_fields=['status'])
-            alerts = SafetyAlert.objects.filter(node=n, site=n.site, alert_code='COMM_LOST')
-            if not alerts.exclude(status=AlertStatus.RESOLVED).exists():
-                # Watchdog events use a separate code-scoped sequence from firmware.
-                sequence = (SafetyAlert.objects.filter(node=n, alert_code='COMM_LOST').aggregate(value=Max('seq'))['value'] or 0) + 1
-                SafetyAlert.objects.create(
-                    node=n, site=n.site, seq=sequence, alert_code='COMM_LOST',
-                    zone=n.current_zone, severity=AlertSeverity.WARNING,
-                    details=f"Device {n.node_id} communication was not confirmed before the timeout.",
-                    trigger_value=0.0, status=AlertStatus.NEW, created_at=now_ms,
-                )
-            AuditEntry.objects.create(
-                timestamp=now_ms, actor='SYSTEM_WATCHDOG', action='COMM_LOST',
-                details=f"Node {n.node_id} marked OFFLINE in {n.current_zone}",
-                site=n.site,
-            )
-
-
 class HealthCheckView(APIView):
     permission_classes = [permissions.AllowAny]
     def get(self, request):
@@ -233,11 +196,8 @@ class TelemetryIngestView(APIView):
     def get_authenticate_header(self, request):
         return 'Gateway'
     def post(self, request):
-        from .ingestion import authenticate_gateway, ingest
-        gateway = authenticate_gateway(request.headers.get('X-Gateway-ID'), request.headers.get('X-API-Key'))
-        if not isinstance(request.data, dict) or request.data.get('type') != 'TELEMETRY':
-            return Response({'error': 'Unexpected event type.', 'error_code': 'VALIDATION_ERROR'}, status=400)
-        return Response(ingest(gateway, request.data))
+        from .ingestion import ingest_http
+        return Response(ingest_http(request, expected_type='TELEMETRY'))
 
 
 class AlertIngestView(APIView):
@@ -246,11 +206,8 @@ class AlertIngestView(APIView):
     def get_authenticate_header(self, request):
         return 'Gateway'
     def post(self, request):
-        from .ingestion import authenticate_gateway, ingest
-        gateway = authenticate_gateway(request.headers.get('X-Gateway-ID'), request.headers.get('X-API-Key'))
-        if not isinstance(request.data, dict) or request.data.get('type') != 'ALERT':
-            return Response({'error': 'Unexpected event type.', 'error_code': 'VALIDATION_ERROR'}, status=400)
-        return Response(ingest(gateway, request.data))
+        from .ingestion import ingest_http
+        return Response(ingest_http(request, expected_type='ALERT'))
 
 
 class HeartbeatIngestView(APIView):
@@ -259,29 +216,41 @@ class HeartbeatIngestView(APIView):
     def get_authenticate_header(self, request):
         return 'Gateway'
     def post(self, request):
-        from .ingestion import authenticate_gateway, ingest
-        gateway = authenticate_gateway(request.headers.get('X-Gateway-ID'), request.headers.get('X-API-Key'))
-        if not isinstance(request.data, dict) or request.data.get('type') != 'HEARTBEAT':
-            return Response({'error': 'Unexpected event type.', 'error_code': 'VALIDATION_ERROR'}, status=400)
-        return Response(ingest(gateway, request.data))
+        from .ingestion import ingest_http
+        return Response(ingest_http(request, expected_type='HEARTBEAT'))
+
+
+class OperationalIngestView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get_authenticate_header(self, request):
+        return 'Gateway'
+
+    def post(self, request):
+        from .ingestion import ingest_http
+        from .operational_wire import OPERATIONAL_TYPES
+        return Response(ingest_http(request, expected_type=OPERATIONAL_TYPES))
 
 
 class SystemSummaryView(APIView):
     def get(self, request):
         site = resolve_site(request)
-        nodes = Node.objects.filter(site=site) if site else Node.objects.none()
+        nodes = communication_queryset(Node.objects.filter(site=site) if site else Node.objects.none())
         alerts = SafetyAlert.objects.filter(site=site) if site else SafetyAlert.objects.none()
         total = nodes.count()
-        online_miners = nodes.filter(role=NodeRole.WEARABLE, status=NodeStatus.ONLINE).count()
-        stale = nodes.filter(status=NodeStatus.STALE).count()
-        offline = nodes.filter(status=NodeStatus.OFFLINE).count()
+        online_miners = nodes.filter(role=NodeRole.WEARABLE, effective_status=NodeStatus.ONLINE).count()
+        stale = nodes.filter(effective_status=NodeStatus.STALE).count()
+        offline = nodes.filter(effective_status=NodeStatus.OFFLINE).count()
 
         new_alerts = alerts.filter(status=AlertStatus.NEW).count()
         crit_emergencies = alerts.filter(status=AlertStatus.NEW, severity=AlertSeverity.CRITICAL).count()
         ack_in_progress = alerts.filter(status=AlertStatus.ACKNOWLEDGED).count()
 
-        gas_warn = nodes.filter(latest_co__gte=settings.CO_WARN_PPM, latest_co__lt=settings.CO_CRIT_PPM).count()
-        gas_crit = nodes.filter(latest_co__gte=settings.CO_CRIT_PPM).count()
+        live_sensors = nodes.filter(telemetry_observed_at_ms__gte=now_ms() - MEASUREMENT_MAX_AGE_MS,
+                                   telemetry_observed_at_ms__lte=now_ms() + FUTURE_TOLERANCE_MS)
+        gas_warn = live_sensors.filter(latest_co__gte=settings.CO_WARN_PPM, latest_co__lt=settings.CO_CRIT_PPM).count()
+        gas_crit = live_sensors.filter(latest_co__gte=settings.CO_CRIT_PPM).count()
 
         last_telem = TelemetryRecord.objects.filter(site=site).order_by('-received_at').first() if site else None
         last_node = nodes.order_by('-last_seen_ts').first()
@@ -309,23 +278,23 @@ class NodeListView(APIView):
         active_q = request.query_params.get("active")
 
         site = resolve_site(request)
-        queryset = Node.objects.filter(site=site).order_by('node_id') if site else Node.objects.none()
+        queryset = communication_queryset(Node.objects.filter(site=site).select_related('zone_ref', 'installation_zone').order_by('node_id') if site else Node.objects.none())
 
         if status_q:
             sq = status_q.upper()
             if sq in ['ACTIVE', 'ONLINE']:
-                queryset = queryset.filter(status=NodeStatus.ONLINE)
+                queryset = queryset.filter(effective_status=NodeStatus.ONLINE)
             elif sq in ['INACTIVE', 'OFFLINE']:
-                queryset = queryset.filter(status__in=[NodeStatus.OFFLINE, NodeStatus.STALE])
+                queryset = queryset.filter(effective_status__in=[NodeStatus.OFFLINE, NodeStatus.STALE])
             elif sq == 'STALE':
-                queryset = queryset.filter(status=NodeStatus.STALE)
+                queryset = queryset.filter(effective_status=NodeStatus.STALE)
             elif sq != 'ALL':
-                queryset = queryset.filter(status=sq)
+                queryset = queryset.filter(effective_status=sq)
         elif active_q is not None:
             if active_q.lower() in ['true', '1', 'active']:
-                queryset = queryset.filter(status=NodeStatus.ONLINE)
+                queryset = queryset.filter(effective_status=NodeStatus.ONLINE)
             elif active_q.lower() in ['false', '0', 'inactive']:
-                queryset = queryset.filter(status__in=[NodeStatus.OFFLINE, NodeStatus.STALE])
+                queryset = queryset.filter(effective_status__in=[NodeStatus.OFFLINE, NodeStatus.STALE])
 
         serializer = NodeSerializer(queryset, many=True)
         return Response({"nodes": serializer.data, "count": len(serializer.data)})
@@ -346,7 +315,7 @@ class NodeHistoryView(APIView):
     def get(self, request, node_id):
         node = get_object_or_404(Node.objects.filter(site__in=permitted_sites(request.user)), node_id=node_id)
         limit = int(request.query_params.get("limit", 50))
-        records = TelemetryRecord.objects.filter(node=node, site__in=permitted_sites(request.user)).order_by('-received_at')[:limit]
+        records = TelemetryRecord.objects.filter(node=node, site__in=permitted_sites(request.user)).select_related('source_event').order_by('-received_at')[:limit]
         serializer = TelemetryRecordSerializer(records, many=True)
         return Response({
             "node_id": node_id,
@@ -368,7 +337,7 @@ class AlertListView(APIView):
         if sev_q:
             queryset = queryset.filter(severity=sev_q)
 
-        alerts = queryset.order_by('-created_at')[:limit]
+        alerts = queryset.select_related('node', 'assigned_to', 'source_event').order_by('-created_at')[:limit]
         serializer = SafetyAlertSerializer(alerts, many=True)
         return Response({"alerts": serializer.data, "count": len(serializer.data)})
 
@@ -480,11 +449,8 @@ class ProvisioningRequestIngestView(APIView):
     def get_authenticate_header(self, request):
         return 'Gateway'
     def post(self, request):
-        from .ingestion import authenticate_gateway, ingest
-        gateway = authenticate_gateway(request.headers.get('X-Gateway-ID'), request.headers.get('X-API-Key'))
-        if request.data.get('type') != 'PROV_REQ':
-            return Response({'error': 'Expected discovery request.'}, status=400)
-        return Response(ingest(gateway, request.data))
+        from .ingestion import ingest_http
+        return Response(ingest_http(request, expected_type='PROV_REQ'))
 
 
 class ProvisioningPendingListView(APIView):
@@ -758,26 +724,27 @@ class DashboardView(APIView):
         site = resolve_site(request)
         if not site:
             return Response({'site': None, 'metrics': {}, 'alerts': [], 'environment': [], 'activity': []})
-        nodes = Node.objects.filter(site=site)
+        now = now_ms()
+        nodes = communication_queryset(Node.objects.filter(site=site), now)
         alerts = SafetyAlert.objects.filter(site=site).exclude(status=AlertStatus.RESOLVED)
 
         active_alert_count = alerts.count()
         critical_alert_count = alerts.filter(severity=AlertSeverity.CRITICAL).count()
-        online_personnel_count = Personnel.objects.filter(site=site, assigned_node__status=NodeStatus.ONLINE).count()
+        online_personnel_count = Personnel.objects.filter(site=site, assigned_node_id__in=nodes.filter(effective_status=NodeStatus.ONLINE).values('pk')).count()
         tracked_asset_count = Asset.objects.filter(site=site).count()
-        online_device_count = nodes.filter(status=NodeStatus.ONLINE).count()
-        stale_device_count = nodes.filter(status__in=[NodeStatus.STALE, NodeStatus.OFFLINE]).count()
+        online_device_count = nodes.filter(effective_status=NodeStatus.ONLINE).count()
+        stale_device_count = nodes.filter(effective_status__in=[NodeStatus.STALE, NodeStatus.OFFLINE]).count()
 
         physical_readings = MeasurementReading.objects.filter(site=site, source_event__locationobservation__simulated=False)
         latest_by_key = physical_readings.annotate(
             stream_rank=Window(
                 expression=RowNumber(),
                 partition_by=[F('node_id'), F('measurement_key')],
-                order_by=[F('received_at').desc(), F('pk').desc()],
+                order_by=[Case(When(time_quality='TRUSTED', then=Value(1)), default=Value(0)).desc(),
+                          F('captured_at_ms').desc(nulls_last=True), F('source_seq').desc(), F('pk').desc()],
             )
         ).filter(stream_rank=1).select_related('node').order_by('-received_at', '-pk')
 
-        now = int(time.time() * 1000)
         hour_ms = 3600 * 1000
         history_start = now - 12 * hour_ms
         bucket_ends = range(history_start + hour_ms, now + 1, hour_ms)
@@ -785,11 +752,11 @@ class DashboardView(APIView):
             'gas_ppm': Q(measurement_key='co_ppm', unit__iexact='ppm'),
             'dust_ugm3': Q(measurement_key='dust_ugm3', unit__in=('µg/m³', 'μg/m³', 'ug/m3', 'µg/m3')),
         }
-        readings = physical_readings.filter(received_at__gte=history_start, received_at__lt=now).filter(
+        readings = physical_readings.filter(authenticated=True, time_quality='TRUSTED', captured_at_ms__gte=history_start, captured_at_ms__lt=now).filter(
             measurement_fields['gas_ppm'] | measurement_fields['dust_ugm3']
         ).aggregate(**{
             f'{field}_{end}': Avg('value', filter=measurement & Q(
-                received_at__gte=end - hour_ms, received_at__lt=end,
+                captured_at_ms__gte=end - hour_ms, captured_at_ms__lt=end,
             ))
             for field, measurement in measurement_fields.items() for end in bucket_ends
         })
@@ -820,9 +787,11 @@ class DashboardView(APIView):
 
         # Zone occupancy
         zone_occupancy = []
+        people_locations = PersonnelSerializer(personnel_with_wearables(Personnel.objects.filter(site=site)), many=True).data
+        asset_locations = AssetSerializer(asset_projection(Asset.objects.filter(site=site)), many=True).data
         for z in Zone.objects.filter(site=site).order_by('name', 'pk')[:6]:
-            person_count = Personnel.objects.filter(site=site, assigned_node__zone_ref=z).count()
-            asset_z_count = Asset.objects.filter(site=site, assigned_node__zone_ref=z).count()
+            person_count = sum(item['is_current'] and item['current_zone'] == z.code for item in people_locations)
+            asset_z_count = sum(item['is_current'] and item['current_zone'] == z.code for item in asset_locations)
             zone_occupancy.append({
                 'zone': z.name or z.code,
                 'personnel_count': person_count,
@@ -858,7 +827,7 @@ class DashboardView(APIView):
             When(severity=AlertSeverity.CRITICAL, then=Value(0)),
             When(severity=AlertSeverity.WARNING, then=Value(1)),
             default=Value(2), output_field=IntegerField(),
-        )).select_related('node', 'assigned_to').order_by('priority', '-created_at', '-pk')[:8]
+        )).select_related('node', 'assigned_to', 'source_event').order_by('priority', '-created_at', '-pk')[:8]
         activity = AuditEntry.objects.none()
         if 'view_audit' in operator_capabilities(request.user, site):
             activity = AuditEntry.objects.filter(site=site).order_by('-timestamp', '-pk')[:12]
@@ -895,39 +864,27 @@ class EnvironmentOverviewView(APIView):
         if not site:
             return Response({'channels': [], 'readings': []})
         
-        # Optimized database query: only extract the distinct measurement keys
-        # and fetch their latest single reading without loading full table scans.
-        # Calling .order_by() without args clears the default Meta ordering (-received_at)
-        # which allows PostgreSQL to use a distinct index scan rather than a full sort.
-        distinct_keys = list(
-            MeasurementReading.objects.filter(site=site, source_event__locationobservation__simulated=False)
-            .order_by()
-            .values_list('node_id', 'measurement_key')
-            .distinct()
-        )
-        
+        latest_readings = MeasurementReading.objects.filter(
+            site=site, source_event__locationobservation__simulated=False,
+        ).annotate(stream_rank=Window(
+            expression=RowNumber(), partition_by=[F('node_id'), F('measurement_key')],
+            order_by=[Case(When(time_quality='TRUSTED', then=Value(1)), default=Value(0)).desc(),
+                      F('captured_at_ms').desc(nulls_last=True), F('source_seq').desc(), F('pk').desc()],
+        )).filter(stream_rank=1).select_related('node', 'capability')
         channels = []
-        latest_readings = []
-        for stream_node, key in distinct_keys:
-            latest = (
-                MeasurementReading.objects.filter(site=site, node_id=stream_node, measurement_key=key, source_event__locationobservation__simulated=False)
-                .select_related('node', 'capability')
-                .order_by('-received_at')
-                .first()
-            )
-            if latest:
-                latest_readings.append(latest)
-                channels.append({
-                    'key': f'{latest.node_id}:{key}',
-                    'measurement_key': key,
-                    'display_name': latest.capability.display_name if latest.capability else key,
-                    'unit': latest.unit,
-                    'latest_value': latest.value,
-                    'latest_at': latest.received_at,
-                    'node_id': latest.node.node_id,
-                    'zone': latest.zone,
-                    'sensor_ok': latest.node.sensor_ok,
-                })
+        serialized = MeasurementReadingSerializer(latest_readings, many=True).data
+        for latest, reading in zip(latest_readings, serialized):
+            channels.append({
+                'key': f'{latest.node_id}:{latest.measurement_key}',
+                'measurement_key': latest.measurement_key,
+                'display_name': latest.capability.display_name if latest.capability else latest.measurement_key,
+                'unit': latest.unit,
+                'latest_value': latest.value if reading['is_current'] else None,
+                'latest_at': latest.received_at,
+                'node_id': latest.node_id, 'zone': latest.zone, 'sensor_ok': latest.node.sensor_ok,
+                **{key: reading[key] for key in ('captured_at_ms', 'capture_uptime_ms', 'clock_quality',
+                   'observation_age_ms', 'time_quality', 'authenticated', 'is_current')},
+            })
         
         return Response({
             'channels': channels,
@@ -979,22 +936,39 @@ class DigitalTwinView(APIView):
         if not site:
             return Response({'site': None, 'layout': None, 'zones': [], 'entities': []})
         layout = FacilityLayout.objects.filter(site=site).first()
-        nodes = Node.objects.filter(site=site).select_related('zone_ref', 'assigned_person', 'assigned_asset')
+        nodes = list(Node.objects.filter(site=site).select_related('zone_ref', 'installation_zone', 'assigned_person', 'assigned_asset'))
+        prime_anchor_cache(nodes)
+        people = {item['node_id']: item for item in PersonnelSerializer(personnel_with_wearables(Personnel.objects.filter(site=site)), many=True).data if item.get('node_id')}
+        assets = {item['node_id']: item for item in AssetSerializer(asset_projection(Asset.objects.filter(site=site)), many=True).data if item.get('node_id')}
         entities = []
         for node in nodes:
             person = getattr(node, 'assigned_person', None)
             asset = getattr(node, 'assigned_asset', None)
+            location = people.get(node.pk) if person else assets.get(node.pk) if asset else None
+            capture = ({key: location[key] for key in ('captured_at_ms', 'capture_uptime_ms', 'clock_quality',
+                        'observation_age_ms', 'time_quality', 'authenticated', 'is_current')}
+                       if location else location_fields(node))
+            evidence = location['location_evidence'] if location else node.location_evidence
+            if not capture['is_current'] and evidence in ('CURRENT', 'CONFIRMED'):
+                evidence = 'LAST_KNOWN'
             entities.append({
                 'id': node.node_id,
                 'kind': 'personnel' if person else ('asset' if asset else 'device'),
                 'label': getattr(person, 'display_name', None) or getattr(asset, 'name', None) or node.node_id,
                 'node_id': node.node_id,
-                'zone_id': node.zone_ref_id,
-                'zone_code': node.current_zone,
-                'status': node.status,
-                'evidence': node.location_evidence,
+                'zone_id': node.zone_ref_id if not location or location.get('current_zone') == node.current_zone else None,
+                'zone_code': location.get('current_zone') if location else node.current_zone,
+                'status': communication_status(node),
+                'evidence': evidence,
                 'observed_at': node.location_observed_at,
                 'role': node.role,
+                **capture,
+                **node_freshness(node),
+                # Assignment eligibility is stricter than the device's own
+                # location projection. Keep both UI contracts consistent.
+                'location_is_current': capture['is_current'],
+                'location_captured_at_ms': capture['captured_at_ms'],
+                'location_observation_age_ms': capture['observation_age_ms'],
             })
         return Response({
             'site': SiteSerializer(site).data,

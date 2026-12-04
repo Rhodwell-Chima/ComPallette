@@ -8,7 +8,9 @@ class PersonnelRoleMigrationTests(TransactionTestCase):
         previous = [('mining_api', '0006_node_latest_gas_resistance_node_latest_pressure_and_more')]
         target = [('mining_api', '0007_personnel_operational_role')]
         executor = MigrationExecutor(connection)
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(target))
+        # Restore today's schema so later transaction tests do not see stale tables.
+        current = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(current))
         executor.migrate(previous)
         models = executor.loader.project_state(previous).apps
         organisation = models.get_model('mining_api', 'Organisation').objects.create(name='Migration test', slug='migration-test')

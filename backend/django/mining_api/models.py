@@ -1,6 +1,52 @@
 from django.conf import settings
 from django.db import models
 
+
+class RejectedEvent(models.Model):
+    """Bounded device-authenticated rejection evidence; never raw traffic."""
+    site_id = models.PositiveBigIntegerField()
+    gateway_id = models.PositiveBigIntegerField()
+    hardware_id = models.CharField(max_length=32)
+    body_digest = models.CharField(max_length=64)
+    reason = models.CharField(max_length=24)
+    transport = models.CharField(max_length=8)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['site_id', '-created_at'], name='rejection_site_time_idx')]
+
+
+class WorkerHealth(models.Model):
+    """Two bounded last-reporter snapshots, never a timer-fed health promise."""
+    role = models.CharField(max_length=16, primary_key=True)
+    process_id = models.UUIDField()
+    started_at = models.DateTimeField()
+    last_loop_at = models.DateTimeField()
+    last_success_at = models.DateTimeField(null=True)
+    connected = models.BooleanField(default=False)
+    state = models.CharField(max_length=16)
+    error_code = models.CharField(max_length=16, blank=True)
+    metrics = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(role__in=['mqtt', 'watchdog']),
+                                              name='worker_health_fixed_roles')]
+
+
+class LoginAttemptState(models.Model):
+    """Credential failures shared by operator API and Django admin login."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True,
+                               on_delete=models.CASCADE, related_name='login_attempt_state')
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(failed_attempts__lte=5),
+                                              name='login_failures_at_most_five')]
+
+
 class NodeRole(models.TextChoices):
     WEARABLE = 'WEARABLE', 'Wearable Miner Badge'
     ANCHOR = 'ANCHOR', 'Stationary Infrastructure Anchor'
@@ -200,6 +246,12 @@ class MeasurementReading(models.Model):
     capability = models.ForeignKey(DeviceCapability, null=True, blank=True, on_delete=models.SET_NULL, related_name='readings')
     measurement_key = models.CharField(max_length=48)
     value = models.FloatField()
+    quality = models.JSONField(null=True, blank=True)
+    captured_at_ms = models.BigIntegerField(null=True, blank=True)
+    capture_uptime_ms = models.BigIntegerField(null=True, blank=True)
+    clock_quality = models.CharField(max_length=16, null=True, blank=True)
+    time_quality = models.CharField(max_length=20, null=True, blank=True)
+    authenticated = models.BooleanField(null=True, blank=True)
     unit = models.CharField(max_length=24)
     source_seq = models.PositiveIntegerField(default=0)
     received_at = models.BigIntegerField()
@@ -223,14 +275,16 @@ class Node(models.Model):
     current_zone = models.CharField(max_length=64, default='UNASSIGNED')
     last_seen_ts = models.BigIntegerField(default=0)
     last_seq = models.PositiveIntegerField(default=0)
-    battery_v = models.FloatField(default=0.0)
+    battery_v = models.FloatField(null=True, blank=True)
     free_heap = models.PositiveIntegerField(default=0)
     status = models.CharField(max_length=16, choices=NodeStatus.choices, default=NodeStatus.ONLINE)
     is_simulated = models.BooleanField(default=True)
     sensor_ok = models.BooleanField(default=True)
-    latest_co = models.FloatField(default=0.0)
-    latest_temp = models.FloatField(default=0.0)
-    latest_hum = models.FloatField(default=0.0)
+    sensor_health = models.JSONField(null=True, blank=True)
+    diagnostics = models.JSONField(null=True, blank=True)
+    latest_co = models.FloatField(null=True, blank=True)
+    latest_temp = models.FloatField(null=True, blank=True)
+    latest_hum = models.FloatField(null=True, blank=True)
     latest_pressure = models.FloatField(null=True, blank=True, help_text="Atmospheric pressure in Pa")
     latest_gas_resistance = models.BigIntegerField(null=True, blank=True, help_text="Gas resistance in Ohms from BME688")
     organisation = models.ForeignKey(Organisation, null=True, blank=True, on_delete=models.SET_NULL, related_name='nodes')
@@ -238,6 +292,11 @@ class Node(models.Model):
     zone_ref = models.ForeignKey(Zone, null=True, blank=True, on_delete=models.SET_NULL, related_name='nodes')
     location_evidence = models.CharField(max_length=16, choices=LocationEvidence.choices, default=LocationEvidence.UNKNOWN)
     location_observed_at = models.BigIntegerField(default=0)
+    communication_observed_at_ms = models.BigIntegerField(null=True, blank=True)
+    telemetry_observed_at_ms = models.BigIntegerField(null=True, blank=True)
+    battery_observed_at_ms = models.BigIntegerField(null=True, blank=True)
+    location_captured_at_ms = models.BigIntegerField(null=True, blank=True)
+    location_anchor_id = models.CharField(max_length=32, null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -258,11 +317,11 @@ class TelemetryRecord(models.Model):
     node = models.ForeignKey(Node, on_delete=models.PROTECT, related_name='telemetry')
     seq = models.PositiveIntegerField()
     zone = models.CharField(max_length=64, blank=True, default='')
-    co_ppm = models.FloatField(default=0.0)
-    temp_c = models.FloatField(default=0.0)
-    humidity_pct = models.FloatField(default=0.0)
+    co_ppm = models.FloatField(null=True, blank=True)
+    temp_c = models.FloatField(null=True, blank=True)
+    humidity_pct = models.FloatField(null=True, blank=True)
     fall_detected = models.BooleanField(default=False)
-    battery_v = models.FloatField(default=0.0)
+    battery_v = models.FloatField(null=True, blank=True)
     is_simulated = models.BooleanField(default=True)
     sensor_ok = models.BooleanField(default=True)
     uptime_ms = models.BigIntegerField(default=0)

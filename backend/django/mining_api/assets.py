@@ -1,5 +1,7 @@
 from django.db.models import Exists, F, OuterRef, Q, Subquery
 from django.db.models.functions import Lower
+from datetime import timedelta
+from django.db.models import ExpressionWrapper, DateTimeField
 from rest_framework.exceptions import ValidationError
 
 from .models import AssetCustody, DeviceAssignment, LocationObservation
@@ -27,7 +29,7 @@ def asset_projection(records):
         node_id=OuterRef('assigned_node_id'), node__site_id=OuterRef('site_id'),
         node__organisation_id=OuterRef('organisation_id'),
     )
-    records = records.select_related('assigned_node').annotate(
+    records = records.select_related('assigned_node__zone_ref', 'assigned_node__installation_zone').annotate(
         custodian_id=Subquery(custody.values('personnel_id')[:1]),
         custodian_name=Subquery(custody.values('personnel__display_name')[:1]),
         custodian_identifier=Subquery(custody.values('personnel__identifier')[:1]),
@@ -39,16 +41,21 @@ def asset_projection(records):
     observation = LocationObservation.objects.filter(
         node_id=OuterRef('assigned_node_id'), site_id=OuterRef('site_id'),
         event__node_id=OuterRef('assigned_node_id'), event__site_id=OuterRef('site_id'),
-        captured_at__gte=OuterRef('tracker_started_at'), captured_at__lte=F('received_at'),
+        captured_at__gte=OuterRef('tracker_started_at'),
+        captured_at__lte=ExpressionWrapper(F('received_at') + timedelta(seconds=5), output_field=DateTimeField()),
         simulated=False, zone__site_id=OuterRef('site_id'), quality__in=EVIDENCE,
     ).filter(
         Q(event__capture_assignment_id__isnull=True)
         | Q(event__capture_assignment_id=OuterRef('tracker_assignment_id')),
     ).order_by('-captured_at', '-pk')
+    metadata = {f'asset_{field}': Subquery(observation.values('event__' + field)[:1])
+                for field in ('captured_at_ms', 'capture_uptime_ms', 'clock_quality', 'time_quality', 'authenticated')}
     return records.annotate(
         asset_zone=Subquery(observation.values('zone__code')[:1]),
         asset_observed_at=Subquery(observation.values('captured_at')[:1]),
         asset_observation_quality=Subquery(observation.values('quality')[:1]),
+        asset_anchor_id=Subquery(observation.values('anchor_id')[:1]),
+        **metadata,
     )
 
 

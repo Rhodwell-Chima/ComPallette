@@ -179,6 +179,12 @@ def _mutate(user, kind, pk, payload):
                 entity.current_zone = 'UNASSIGNED'
                 entity.location_evidence = 'UNKNOWN'
                 entity.location_observed_at = 0
+                entity.communication_observed_at_ms = None
+                entity.telemetry_observed_at_ms = None
+                entity.battery_observed_at_ms = None
+                entity.location_captured_at_ms = None
+                entity.location_anchor_id = None
+                entity.status = 'OFFLINE'
         else:
             entity.archived = True
     elif action == 'edit':

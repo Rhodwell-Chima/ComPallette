@@ -92,6 +92,13 @@ class IngestedEvent(models.Model):
     gateway = models.ForeignKey(GatewayRegistration, on_delete=models.PROTECT)
     event_type = models.CharField(max_length=24)
     sequence = models.PositiveIntegerField()
+    body_digest = models.CharField(max_length=64, null=True, blank=True)
+    captured_at_ms = models.BigIntegerField(null=True, blank=True)
+    capture_uptime_ms = models.BigIntegerField(null=True, blank=True)
+    clock_quality = models.CharField(max_length=16, null=True, blank=True)
+    time_quality = models.CharField(max_length=20, null=True, blank=True)
+    authenticated = models.BooleanField(null=True, blank=True)
+    boot_nonce = models.CharField(max_length=32, null=True, blank=True)
     received_at = models.DateTimeField(auto_now_add=True)
     assignment_at_receipt = models.ForeignKey(DeviceAssignment, null=True, on_delete=models.PROTECT)
     capture_assignment = models.ForeignKey(DeviceAssignment, null=True, on_delete=models.PROTECT, related_name='+')
@@ -112,6 +119,7 @@ class LocationObservation(models.Model):
     received_at = models.DateTimeField(auto_now_add=True)
     simulated = models.BooleanField(default=False)
     reported_zone = models.CharField(max_length=64, blank=True)
+    anchor_id = models.CharField(max_length=32, null=True, blank=True)
 
 
 class DeviceCommand(models.Model):

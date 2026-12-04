@@ -9,7 +9,8 @@ from .operations import ENTITIES, mutate, relationships, preview_transfer
 from .models import Site, SiteTransfer, DeviceAssignment, AssetCustody, AuditEntry, Node, NodeRole, Personnel, SafetyAlert
 from .assets import asset_projection
 from .personnel import personnel_options, personnel_with_wearables
-from .serializers import NodeSerializer, PersonnelSerializer, AssetSerializer, SafetyAlertSerializer, AuditEntrySerializer, MeasurementReadingSerializer
+from .serializers import NodeSerializer, PersonnelSerializer, AssetSerializer, SafetyAlertSerializer, AuditEntrySerializer, MeasurementReadingSerializer, LocationObservationSerializer
+from .time_policy import prime_anchor_cache
 
 
 SERIALIZERS = {'personnel': PersonnelSerializer, 'assets': AssetSerializer, 'devices': NodeSerializer}
@@ -81,10 +82,20 @@ def entity_data(entity, kind, user):
     if kind == 'assets' and node and (node.site_id != entity.site_id or node.organisation_id != entity.organisation_id):
         node = None
     observation_sites = [entity.site_id] if kind in ('personnel', 'assets') else allowed_sites
-    data['location_observations'] = list(node.location_observations.filter(site__in=observation_sites).order_by('-received_at').values()[:25]) if node else []
+    observations = list(node.location_observations.filter(site__in=observation_sites).select_related('event', 'node').order_by('-received_at')[:25]) if node else []
+    prime_anchor_cache([item.node for item in observations], [item.anchor_id for item in observations if item.anchor_id])
+    data['location_observations'] = LocationObservationSerializer(observations, many=True).data
+    # Entity detail historically exposes epoch milliseconds; the standalone
+    # location endpoint retains its ISO DateTime contract. Neither is capture
+    # evidence unless the separate authenticated capture metadata qualifies it.
+    for item, observation in zip(data['location_observations'], observations):
+        item['site_id'] = observation.site_id
+        item['received_at'] = int(observation.received_at.timestamp() * 1000)
+        item['captured_at'] = (int(observation.captured_at.timestamp() * 1000)
+                               if observation.captured_at else None)
     data['measurements'] = MeasurementReadingSerializer(node.measurements.filter(site=entity.site).order_by('-received_at')[:25], many=True).data if node else []
     # These are explicitly device incidents, not inferred historical personal exposure.
-    data['device_alerts'] = SafetyAlertSerializer(SafetyAlert.objects.filter(node=node, site=entity.site).order_by('-created_at')[:25], many=True).data if node else []
+    data['device_alerts'] = SafetyAlertSerializer(SafetyAlert.objects.filter(node=node, site=entity.site).select_related('node', 'assigned_to', 'source_event').order_by('-created_at')[:25], many=True).data if node else []
     data['audit'] = AuditEntrySerializer(AuditEntry.objects.filter(entity_type=entity._meta.model_name, entity_id=str(entity.pk), site_id__in=audit_sites)[:50], many=True).data
     return data
 

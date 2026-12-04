@@ -12,6 +12,8 @@ from rest_framework.exceptions import ValidationError
 from .access import enforce, permitted_sites
 from .models import Node, GatewayRegistration, DeviceDiscovery, DeviceCommand, Zone, PlatformOperation
 from .operations import audit, Conflict
+from .worker_health import worker_snapshot
+from .ingestion_diagnostics import site_diagnostics, metrics_snapshot
 
 
 class GatewaysView(APIView):
@@ -24,7 +26,10 @@ class GatewaysView(APIView):
             .exclude(hardware_id__in=commissioned_hw)
             .values('id', 'gateway_id', 'hardware_id', 'sender_id', 'last_seen', 'version', 'payload')
         )
-        return Response({'gateways': list(GatewayRegistration.objects.filter(site=site).values('id', 'node_id', 'site_id', 'active', 'credential_version', 'credentials_installed')),
+        return Response({'worker_health': worker_snapshot(include_metrics=request.user.is_superuser),
+            'processing_diagnostics': {'site': site_diagnostics(site, include_global=request.user.is_superuser),
+                'http_process': metrics_snapshot() if request.user.is_superuser else None},
+            'gateways': list(GatewayRegistration.objects.filter(site=site).values('id', 'node_id', 'site_id', 'active', 'credential_version', 'credentials_installed')),
             'discoveries': discoveries,
             'devices': list(Node.objects.filter(site=site, archived=False, commissioned=True).values('node_id', 'hardware_id', 'version', 'role')),
             'commands': list(DeviceCommand.objects.filter(gateway__site=site).order_by('-created_at').values()[:100])})

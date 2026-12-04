@@ -4,6 +4,7 @@ from .views import (
     TelemetryIngestView,
     AlertIngestView,
     HeartbeatIngestView,
+    OperationalIngestView,
     SystemSummaryView,
     NodeListView,
     NodeDetailView,
@@ -51,6 +52,7 @@ from .platform_views import EntityDetailView, EligibleCustodiansView, EligibleDe
 from .gateway_views import GatewaysView, CommandsView
 
 urlpatterns = [
+    re_path(r'^api/v1/events/?$', OperationalIngestView.as_view(), name='operational-ingest'),
     re_path(r'^api/v1/gateways/?$', GatewaysView.as_view()),
     re_path(r'^api/v1/commands/?$', CommandsView.as_view()),
     re_path(r'^api/v1/entities/(?P<kind>personnel|assets|devices)/(?P<entity_id>[^/]+)/?$', EntityDetailView.as_view()),

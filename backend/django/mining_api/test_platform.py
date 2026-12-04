@@ -15,6 +15,7 @@ from .ingestion import ingest
 
 
 @override_settings(COMPALLETTE_INSTALLATION_ID='00000000-0000-4000-8000-000000000001')
+@override_settings(COMPALLETTE_ALLOW_LEGACY_EVENTS=True)
 class PlatformIntegrityTests(TestCase):
     def setUp(self):
         self.org = Organisation.objects.create(name='Isolated test', slug='isolated-test')
@@ -85,7 +86,9 @@ class PlatformIntegrityTests(TestCase):
                 event_type='TELEMETRY', sequence=seq, payload={})
             LocationObservation.objects.create(node=self.node, site=self.a, event=event, simulated=simulated)
             MeasurementReading.objects.create(node=self.node, site=self.a, source_event=event,
-                measurement_key='co_ppm', received_at=now - 1000, source_seq=seq, unit=unit, value=value)
+                measurement_key='co_ppm', received_at=now - 1000, source_seq=seq, unit=unit, value=value,
+                captured_at_ms=now - 1000, capture_uptime_ms=1000,
+                clock_quality='SIGNED_SYNC', time_quality='TRUSTED', authenticated=True)
         SafetyAlert.objects.create(node=self.node, site=self.a, seq=10, status='RESOLVED',
             alert_code='CLEARED', created_at=now - 2 * hour, resolved_at=now)
         with patch('mining_api.views.time.time', return_value=now / 1000):
@@ -162,6 +165,8 @@ class PlatformIntegrityTests(TestCase):
         self.node.current_zone = 'PREVIOUS-ZONE'
         self.node.location_evidence = 'CONFIRMED'
         self.node.location_observed_at = int(timezone.now().timestamp() * 1000) - 60_000
+        self.node.location_captured_at_ms = self.node.location_observed_at
+        self.node.communication_observed_at_ms = int(timezone.now().timestamp() * 1000)
         self.node.status = 'ONLINE'
         self.node.save()
         eligible = '/api/v1/devices/eligible'
@@ -180,6 +185,7 @@ class PlatformIntegrityTests(TestCase):
         self.node.current_zone = 'NORTH'
         self.node.location_evidence = 'LAST_KNOWN'
         self.node.location_observed_at = int(timezone.now().timestamp() * 1000) + 1000
+        self.node.location_captured_at_ms = self.node.location_observed_at
         self.node.save()
         roster_person = self.client.get('/api/v1/personnel', {'site_id': self.a.pk, 'q': self.person.identifier}).json()['personnel'][0]
         self.assertEqual((roster_person['location_evidence'], roster_person['current_zone']), ('LAST_KNOWN', 'NORTH'))
@@ -270,14 +276,14 @@ class PlatformIntegrityTests(TestCase):
 
     def test_watchdog_preserves_site_and_records_recurring_loss(self):
         from .views import check_and_update_watchdog
-        Node.objects.filter(pk=self.node.pk).update(status='ONLINE', last_seen_ts=1)
+        Node.objects.filter(pk=self.node.pk).update(status='ONLINE', last_seen_ts=1, communication_observed_at_ms=1)
         check_and_update_watchdog()
         first = SafetyAlert.objects.get(node=self.node, alert_code='COMM_LOST')
         self.assertEqual(first.site_id, self.a.pk)
         check_and_update_watchdog()
         self.assertEqual(SafetyAlert.objects.filter(node=self.node).count(), 1)
         first.status = 'RESOLVED'; first.save()
-        Node.objects.filter(pk=self.node.pk).update(status='ONLINE', last_seen_ts=2)
+        Node.objects.filter(pk=self.node.pk).update(status='ONLINE', last_seen_ts=2, communication_observed_at_ms=2)
         check_and_update_watchdog()
         self.assertEqual(SafetyAlert.objects.filter(node=self.node).count(), 2)
         self.assertFalse(SafetyAlert.objects.filter(node=self.gateway.node).exists())

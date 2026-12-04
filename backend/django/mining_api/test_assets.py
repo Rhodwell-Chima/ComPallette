@@ -209,5 +209,7 @@ class AssetWorkflowTests(TestCase):
                        self.client.get(f'/api/v1/assets/{self.asset.pk}').json()):
             self.assertEqual(record['current_zone'], zone.code)
             self.assertEqual(record['location_observed_at'], int(actual.captured_at.timestamp() * 1000))
-            self.assertEqual(record['location_evidence'], 'CONFIRMED')
+            self.assertEqual(record['location_evidence'], 'LAST_KNOWN')
+            self.assertFalse(record['is_current'])
+            self.assertEqual(record['time_quality'], 'LEGACY_UNKNOWN')
         self.assertEqual(len(self.client.get(self.path).json()['location_observations']), 4)

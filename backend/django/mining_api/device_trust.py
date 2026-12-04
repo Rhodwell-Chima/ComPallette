@@ -7,6 +7,7 @@ copy at the receiver.
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import time
@@ -23,9 +24,14 @@ def device_key(hardware, site_id):
     if not settings.COMPALLETTE_DEVICE_KEY_DIR:
         raise PermissionDenied('Local enrollment keys are not configured.')
     try:
-        data = json.loads((Path(settings.COMPALLETTE_DEVICE_KEY_DIR) / f'{hardware}.json').read_text(encoding='utf-8'))
-        if data['installation_id'] != installation_id() or data['site_id'] != site_id or data['hardware_id'] != hardware:
+        path = Path(settings.COMPALLETTE_DEVICE_KEY_DIR) / f'{hardware}.json'
+        if path.is_symlink():
+            raise ValueError('Enrollment symlink refused')
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(data, dict) or data['installation_id'] != installation_id() or type(data['site_id']) is not int or data['site_id'] != site_id or data['hardware_id'] != hardware:
             raise ValueError('Key context mismatch')
+        if not isinstance(data['key'], str) or not re.fullmatch(r'[0-9a-fA-F]{64}', data['key']):
+            raise ValueError('Key must be exactly 64 hexadecimal characters')
         key = bytes.fromhex(data['key'])
         if len(key) != 32:
             raise ValueError('Key must be 256 bits')
@@ -45,37 +51,23 @@ def ensure_device_key(hardware, site_id, secret_hex=None):
         raise PermissionDenied('Local enrollment keys are not configured.')
 
     key_dir = Path(settings.COMPALLETTE_DEVICE_KEY_DIR)
-    key_dir.mkdir(parents=True, exist_ok=True)
+    custom_bytes = None
+    if secret_hex is not None:
+        if not isinstance(secret_hex, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', secret_hex):
+            raise ValidationError('Device key must be exactly 256 bits (64 hexadecimal characters).')
+        custom_bytes = bytes.fromhex(secret_hex)
+    if type(site_id) is not int or site_id <= 0:
+        raise ValidationError('A positive site identity is required.')
     key_path = key_dir / f'{hardware}.json'
 
-    # If a custom secret is provided, validate it strictly
-    custom_bytes = None
-    if secret_hex is not None and isinstance(secret_hex, str) and secret_hex.strip():
-        clean_hex = secret_hex.strip()
-        if not re.fullmatch(r'[0-9a-fA-F]{64}', clean_hex):
-            raise ValidationError('Device key must be exactly 256 bits (64 hexadecimal characters).')
-        try:
-            custom_bytes = bytes.fromhex(clean_hex)
-        except ValueError:
-            raise ValidationError('Device key contains invalid hexadecimal characters.')
-    elif secret_hex is not None and not isinstance(secret_hex, str):
-        raise ValidationError('Device key must be a 64-character hexadecimal string.')
+    def existing():
+        value = device_key(hardware, site_id)
+        if custom_bytes is not None and not hmac.compare_digest(value, custom_bytes):
+            raise PermissionDenied('Enrollment material already exists; use authorized re-enrollment maintenance.')
+        return value
 
-    # Check existing key file on disk
-    if key_path.exists():
-        try:
-            data = json.loads(key_path.read_text(encoding='utf-8'))
-            if (
-                data.get('installation_id') == installation_id()
-                and data.get('site_id') == site_id
-                and data.get('hardware_id') == hardware
-            ):
-                existing_key = bytes.fromhex(data['key'])
-                if len(existing_key) == 32:
-                    if custom_bytes is None or existing_key == custom_bytes:
-                        return existing_key
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
+    if key_path.exists() or key_path.is_symlink():
+        return existing()  # Invalid/mismatched context is a refusal, never a replacement.
 
     key_bytes = custom_bytes if custom_bytes is not None else secrets.token_bytes(32)
     data = {
@@ -87,12 +79,20 @@ def ensure_device_key(hardware, site_id, secret_hex=None):
 
     tmp_path = key_dir / f'.{hardware}.tmp.{secrets.token_hex(4)}'
     try:
-        tmp_path.write_text(json.dumps(data, indent=2), encoding='utf-8')
-        tmp_path.replace(key_path)
-    except OSError as e:
-        if tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
-        raise PermissionDenied(f'Failed to persist device enrollment key: {e}')
+        key_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        descriptor = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            json.dump(data, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(tmp_path, key_path)  # Atomic publication without replacement, including a creation race.
+        except FileExistsError:
+            return existing()
+    except OSError:
+        raise PermissionDenied('Could not create enrollment material; check protected storage permissions.')
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
     return key_bytes
 

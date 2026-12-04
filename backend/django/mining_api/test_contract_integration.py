@@ -26,6 +26,7 @@ KEY = bytes.fromhex('ab' * 32)  # Isolated test key, never a deployment credenti
 
 
 @override_settings(COMPALLETTE_INSTALLATION_ID=INSTALLATION)
+@override_settings(COMPALLETTE_ALLOW_LEGACY_EVENTS=True)
 class ContractIntegrationTests(TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -240,15 +241,15 @@ class ContractIntegrationTests(TestCase):
         packet = {'installation_id': INSTALLATION, 'ver': 1, 'type': 'HEARTBEAT', 'seq': 7,
                   'sender': 'UNKNOWN-BATCH', 'role': 'WEARABLE', 'zone': 'UNASSIGNED',
                   'uptime': 10, 'payload': {'heap': 1000, 'batt': 3.7}}
-        message = SimpleNamespace(topic='compallette/v1/gateways/GW-TEST/events', payload=json.dumps(packet), retain=False)
+        message = SimpleNamespace(topic='compallette/v1/gateways/GW-TEST/events', payload=json.dumps(packet).encode('utf-8'), retain=False)
         calls = 0
 
-        def fail_second(gateway, data):
+        def fail_second(gateway, data, **options):
             nonlocal calls
             calls += 1
             if calls == 2:
                 raise OperationalError('Isolated injected database failure')
-            return ingest(gateway, data)
+            return ingest(gateway, data, **options)
 
         with patch('mining_api.management.commands.run_mqtt.ingest', side_effect=fail_second):
             with self.assertRaises(OperationalError):
@@ -348,14 +349,14 @@ class DeviceKeyManagementEdgeCaseTests(TestCase):
         with self.assertRaises(ValidationError):
             ensure_device_key('BADKEY01', self.site.pk, secret_hex='zz' * 32)
 
-    def test_ensure_device_key_recovers_from_corrupted_key_file(self):
+    def test_ensure_device_key_preserves_corrupted_key_file(self):
         from .device_trust import ensure_device_key
+        from rest_framework.exceptions import PermissionDenied
         corrupt_file = Path(self.directory.name, 'CORRUPT01.json')
         corrupt_file.write_text('{invalid_json:', encoding='utf-8')
-        key_bytes = ensure_device_key('CORRUPT01', self.site.pk)
-        self.assertEqual(len(key_bytes), 32)
-        data = json.loads(corrupt_file.read_text(encoding='utf-8'))
-        self.assertEqual(bytes.fromhex(data['key']), key_bytes)
+        with self.assertRaises(PermissionDenied):
+            ensure_device_key('CORRUPT01', self.site.pk)
+        self.assertEqual(corrupt_file.read_text(encoding='utf-8'), '{invalid_json:')
 
     def test_ensure_device_key_missing_key_dir_raises_permission_denied(self):
         from .device_trust import ensure_device_key
@@ -434,6 +435,7 @@ class DeviceKeyManagementEdgeCaseTests(TestCase):
         self.assertEqual(res.status_code, 400)
 
 
+@override_settings(COMPALLETTE_ALLOW_LEGACY_EVENTS=True)
 class DiscoveryAndQuarantineResolutionTests(TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -497,7 +499,8 @@ class DiscoveryAndQuarantineResolutionTests(TestCase):
 
         node = Node.objects.get(node_id='TAG-RESOLVED')
         self.assertTrue(node.commissioned)
-        self.assertEqual(node.status, 'ONLINE')
+        self.assertEqual(node.status, 'OFFLINE')
+        self.assertIsNone(node.communication_observed_at_ms)
 
         self.assertFalse(DeviceDiscovery.objects.filter(gateway=self.gateway, hardware_id=hardware).exists())
         self.assertFalse(QuarantinedEvent.objects.filter(site=self.site, sender_id=hardware).exists())
@@ -596,6 +599,7 @@ class DiscoveryAndQuarantineResolutionTests(TestCase):
         self.assertTrue(DeviceDiscovery.objects.filter(hardware_id=hardware_a).exists())
 
 
+@override_settings(COMPALLETTE_ALLOW_LEGACY_EVENTS=True)
 class BME688AtmosphericTelemetryTests(TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -720,6 +724,7 @@ class BME688AtmosphericTelemetryTests(TestCase):
     def test_node_serializer_and_api_expose_atmospheric_telemetry(self):
         self.node.latest_pressure = 101500.0
         self.node.latest_gas_resistance = 52000
+        self.node.telemetry_observed_at_ms = int(timezone.now().timestamp() * 1000)
         self.node.save()
 
         serializer = NodeSerializer(self.node)

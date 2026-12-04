@@ -1,6 +1,41 @@
 from django.contrib import admin
 from .access import operator_capabilities, permitted_sites
-from .models import Node, TelemetryRecord, SafetyAlert, AuditEntry
+from .models import Node, TelemetryRecord, SafetyAlert, AuditEntry, LoginAttemptState
+from .login_security import reset_login_cooldowns
+
+
+@admin.register(LoginAttemptState)
+class LoginAttemptStateAdmin(admin.ModelAdmin):
+    """Explicit superuser recovery, separate from operational read-only admins."""
+
+    list_display = ('user', 'failed_attempts', 'locked_until', 'updated_at')
+    readonly_fields = ('user', 'failed_attempts', 'locked_until', 'updated_at')
+    actions = ['reset_cooldowns']
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_active and request.user.is_staff and request.user.is_superuser)
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
+
+    def has_reset_permission(self, request):
+        return self.has_view_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description='Reset login cooldown for selected accounts', permissions=['reset'])
+    def reset_cooldowns(self, request, queryset):
+        reset_ids = reset_login_cooldowns(request.user, queryset.values_list('user_id', flat=True))
+        for state in queryset.filter(user_id__in=reset_ids).select_related('user'):
+            self.log_change(request, state, 'Reset login cooldown.')
+        self.message_user(request, f'Reset login cooldown for {len(reset_ids)} account(s).')
 
 
 class OperationalReadOnlyAdmin(admin.ModelAdmin):

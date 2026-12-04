@@ -11,6 +11,7 @@ INSTALLATION = '22222222-2222-4222-8222-222222222222'
 
 
 @override_settings(COMPALLETTE_INSTALLATION_ID=INSTALLATION)
+@override_settings(COMPALLETTE_ALLOW_LEGACY_EVENTS=True)
 class WireV2AndTrackingTests(TestCase):
     def setUp(self):
         self.org = Organisation.objects.create(name='Tracking Org', slug='tracking-org')

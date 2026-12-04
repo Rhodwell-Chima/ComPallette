@@ -5,6 +5,39 @@ from .models import (
     Structure, Zone, SiteMembership,
 )
 from .personnel import wearable_location
+from .time_policy import (observation_fields, node_freshness, communication_status,
+                          prime_anchor_cache, location_current, qualified_anchor,
+                          anchor_for, LOCATION_MAX_AGE_MS)
+from types import SimpleNamespace
+
+
+def location_fields(node):
+    fields = observation_fields()
+    if node and node.location_captured_at_ms is not None:
+        fields = observation_fields(SimpleNamespace(captured_at_ms=node.location_captured_at_ms,
+            capture_uptime_ms=None, clock_quality='SIGNED_SYNC', time_quality='TRUSTED', authenticated=True),
+            maximum=LOCATION_MAX_AGE_MS)
+        fields['is_current'] = location_current(node)
+    return fields
+
+
+class ProjectionListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        records = list(data.all() if hasattr(data, 'all') else data)
+        nodes = [record if isinstance(record, Node) else record.assigned_node for record in records]
+        prime_anchor_cache([node for node in nodes if node],
+                           [record.asset_anchor_id for record in records if getattr(record, 'asset_anchor_id', None)])
+        return super().to_representation(records)
+
+
+class ObservationSerializerMixin:
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        record = instance if isinstance(instance, MeasurementReading) else instance.source_event
+        data.update(observation_fields(record))
+        if getattr(instance, 'is_simulated', False):
+            data['is_current'] = False
+        return data
 
 class NodeSerializer(serializers.ModelSerializer):
     site_name = serializers.CharField(source='site.name', read_only=True)
@@ -15,9 +48,23 @@ class NodeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Node
         fields = '__all__'
+        list_serializer_class = ProjectionListSerializer
+
+    def to_representation(self, node):
+        data = super().to_representation(node)
+        data.update(node_freshness(node))
+        data['status'] = communication_status(node)
+        if not data['telemetry_is_current']:
+            for name in ('latest_co', 'latest_temp', 'latest_hum', 'latest_pressure', 'latest_gas_resistance'):
+                data[name] = None
+        if not data['battery_is_current']:
+            data['battery_v'] = None
+        if not data['location_is_current'] and data['location_evidence'] in ('CURRENT', 'CONFIRMED'):
+            data['location_evidence'] = 'LAST_KNOWN' if node.current_zone != 'UNASSIGNED' else 'UNKNOWN'
+        return data
 
 
-class TelemetryRecordSerializer(serializers.ModelSerializer):
+class TelemetryRecordSerializer(ObservationSerializerMixin, serializers.ModelSerializer):
     node_id = serializers.CharField(source='node.node_id', read_only=True)
 
     class Meta:
@@ -29,7 +76,7 @@ class TelemetryRecordSerializer(serializers.ModelSerializer):
         ]
 
 
-class SafetyAlertSerializer(serializers.ModelSerializer):
+class SafetyAlertSerializer(ObservationSerializerMixin, serializers.ModelSerializer):
     node_id = serializers.CharField(source='node.node_id', read_only=True)
     assigned_to_username = serializers.CharField(source='assigned_to.username', read_only=True)
 
@@ -132,6 +179,7 @@ class PersonnelSerializer(serializers.ModelSerializer):
             'current_zone', 'location_evidence', 'location_observed_at', 'node_status', 'archived',
         ]
         validators = []
+        list_serializer_class = ProjectionListSerializer
 
     def validate(self, attrs):
         if Personnel.objects.filter(organisation=attrs['organisation'], identifier=attrs['identifier']).exists():
@@ -140,10 +188,18 @@ class PersonnelSerializer(serializers.ModelSerializer):
 
     def to_representation(self, person):
         data = super().to_representation(person)
+        data.update(location_fields(None))
+        if person.assigned_node:
+            data['node_status'] = communication_status(person.assigned_node)
         if person.assigned_node and person.assigned_node.site_id != person.site_id:
             data.update(assigned_node=None, node_id=None, node_status=None)
-        if wearable_location(person) is None:
+        node = wearable_location(person)
+        if node is None:
             data.update(current_zone=None, location_evidence=LocationEvidence.UNKNOWN, location_observed_at=None)
+        else:
+            data.update(location_fields(node))
+            if not data['is_current'] and data['location_evidence'] in ('CURRENT', 'CONFIRMED'):
+                data['location_evidence'] = LocationEvidence.LAST_KNOWN
         return data
 
 
@@ -159,6 +215,7 @@ class AssetSerializer(serializers.ModelSerializer):
         fields = ['id', 'organisation', 'site', 'identifier', 'name', 'asset_type', 'operational_status', 'assigned_node', 'node_id', 'current_zone', 'location_evidence', 'location_observed_at', 'node_status', 'archived']
         read_only_fields = ['assigned_node', 'archived']
         validators = []
+        list_serializer_class = ProjectionListSerializer
 
     def validate(self, attrs):
         if Asset.objects.filter(organisation=attrs['organisation'], identifier=attrs['identifier']).exists():
@@ -170,6 +227,9 @@ class AssetSerializer(serializers.ModelSerializer):
 
         data = super().to_representation(asset)
         node = asset.assigned_node
+        data.update(location_fields(None))
+        if node:
+            data['node_status'] = communication_status(node)
         if node and (node.site_id != asset.site_id or node.organisation_id != asset.organisation_id):
             data.update(assigned_node=None, node_id=None, node_status=None)
         if node and not node.last_seen_ts:
@@ -182,6 +242,15 @@ class AssetSerializer(serializers.ModelSerializer):
             tracker_started_at=getattr(asset, 'tracker_started_at', None),
             custodian=None,
         )
+        if observed and node and node.site_id == asset.site_id and node.organisation_id == asset.organisation_id:
+            record = SimpleNamespace(**{field: getattr(asset, 'asset_' + field, None)
+                for field in ('captured_at_ms', 'capture_uptime_ms', 'clock_quality', 'time_quality', 'authenticated')})
+            data.update(observation_fields(record, maximum=LOCATION_MAX_AGE_MS))
+            data['is_current'] = bool(data['is_current'] and data['location_evidence'] in ('CURRENT', 'CONFIRMED')
+                and qualified_anchor(anchor_for(node, getattr(asset, 'asset_anchor_id', None)), node,
+                                     data['current_zone']))
+        if not data['is_current'] and data['location_evidence'] in ('CURRENT', 'CONFIRMED'):
+            data['location_evidence'] = LocationEvidence.LAST_KNOWN
         if getattr(asset, 'custodian_id', None):
             data['custodian'] = {'id': asset.custodian_id, 'name': asset.custodian_name,
                                  'identifier': asset.custodian_identifier, 'started_at': asset.custody_started_at}
@@ -194,12 +263,35 @@ class DeviceCapabilitySerializer(serializers.ModelSerializer):
         fields = ['id', 'node', 'measurement_key', 'display_name', 'unit', 'warning_threshold', 'critical_threshold', 'active']
 
 
-class MeasurementReadingSerializer(serializers.ModelSerializer):
+class MeasurementReadingSerializer(ObservationSerializerMixin, serializers.ModelSerializer):
     node_id = serializers.CharField(source='node.node_id', read_only=True)
 
     class Meta:
         model = MeasurementReading
-        fields = ['id', 'node', 'node_id', 'capability', 'measurement_key', 'value', 'unit', 'source_seq', 'received_at', 'zone']
+        fields = ['id', 'node', 'node_id', 'capability', 'measurement_key', 'value', 'unit', 'source_seq', 'received_at', 'zone', 'quality']
+
+    def to_representation(self, reading):
+        data = super().to_representation(reading)
+        if reading.node.is_simulated or (reading.node.sensor_health or {}).get(reading.measurement_key) is False:
+            data['is_current'] = False
+        return data
+
+
+class LocationObservationSerializer(serializers.ModelSerializer):
+    class Meta:
+        from .models import LocationObservation
+        model = LocationObservation
+        fields = '__all__'
+
+    def to_representation(self, observation):
+        data = super().to_representation(observation)
+        data.update(observation_fields(observation.event, maximum=LOCATION_MAX_AGE_MS))
+        current = data['is_current'] and not observation.simulated and observation.quality in ('VALID', 'CONFIRMED')
+        if current and observation.node.role == 'WEARABLE':
+            current = qualified_anchor(anchor_for(observation.node, observation.anchor_id), observation.node,
+                                       observation.reported_zone)
+        data['is_current'] = bool(current)
+        return data
 
 
 class SiteMembershipSerializer(serializers.ModelSerializer):

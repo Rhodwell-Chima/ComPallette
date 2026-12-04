@@ -1,35 +1,60 @@
 """One supervised MQTT consumer/outbox process, never imported by web workers."""
 import json
 import os
+import signal
+import ssl
+import threading
 import time
 from django.core.management.base import BaseCommand, CommandError
-from django.db import close_old_connections, connections, transaction
+from django.db import DatabaseError, close_old_connections, connections, transaction
 from django.utils import timezone
 from django.db.models import F, Case, When, Value
 from mining_api.ingestion import ingest
+from mining_api.ingestion_diagnostics import note_receipt, note_rejection, store_rejections
 from mining_api.commands import command_frame
 from mining_api.device_trust import accept_result
 from mining_api.models import GatewayRegistration, DeviceCommand
-from rest_framework.exceptions import APIException
+from mining_api.operational_wire import decode_frame_bytes
+from mining_api.worker_health import WorkerProgress
+from rest_framework.exceptions import APIException, AuthenticationFailed, PermissionDenied
 
 
 @transaction.atomic
 def persist_deliveries(messages):
     """Commit a bounded batch before returning any application/broker receipts."""
+    if len(messages) > 32:
+        raise ValueError('MQTT batch exceeds32 messages')
     outcomes = []
+    rejections = []
     for message in messages:
+        handled = False
+        rejection_reason = 'AUTH'
         try:
             parts = message.topic.split('/')
             gateway = GatewayRegistration.objects.select_related('site', 'node').get(
                 node_id=parts[3], active=True, credentials_installed=True,
                 site__organisation__active=True, site__active=True, node__archived=False)
-            data = json.loads(message.payload)
+            rejection_reason = 'DECODE'
+            data = decode_frame_bytes(message.payload)
+            rejection_reason = 'ENVELOPE'
             if message.retain or not isinstance(data, dict):
                 raise ValueError('Retained or non-object event/result is forbidden.')
-            result = accept_result(gateway, data) if parts[4] == 'results' else ingest(gateway, data)
+            if parts[4] == 'results':
+                result = accept_result(gateway, data)
+            else:
+                handled = True
+                result = ingest(gateway, data, transport='MQTT', rejection_buffer=rejections)
             outcomes.append((message, parts[3], result, None))
         except (ValueError, GatewayRegistration.DoesNotExist, APIException) as error:
+            if isinstance(error, APIException) and error.status_code >= 500:
+                raise
+            if not handled:
+                reason = 'AUTH' if isinstance(error, (AuthenticationFailed, PermissionDenied)) else rejection_reason
+                note_rejection('MQTT', reason=reason)
             outcomes.append((message, None, None, type(error).__name__))
+    # Take the bounded rejection-log admission lock only after every event's
+    # gateway/node work, never before a later event can acquire those locks.
+    store_rejections(rejections, using='default')
     return outcomes
 
 
@@ -52,16 +77,53 @@ class Command(BaseCommand):
         client.username_pw_set(os.environ['MQTT_USERNAME'], password)
         client.tls_set(ca_certs=os.environ['MQTT_CA_FILE'])
         client.reconnect_delay_set(min_delay=1, max_delay=30)
+        progress = WorkerProgress(role='mqtt', using='default', interval=5)
+        stopping = threading.Event()
+        previous_handlers = {}
+        subscription_mid = None
+        subscription_confirmed = False
+        connection_deadline = 0
+
+        def stop(signum, frame):
+            stopping.set()
+
+        if threading.current_thread() is threading.main_thread():
+            for signum in (signal.SIGINT, signal.SIGTERM):
+                previous_handlers[signum] = signal.signal(signum, stop)
 
         def connected(client, userdata, flags, reason_code, properties):
-            if not reason_code.is_failure:
-                client.subscribe([('compallette/v1/gateways/+/events', 1), ('compallette/v1/gateways/+/results', 1)])
+            nonlocal subscription_mid, subscription_confirmed, connection_deadline
+            subscription_mid, subscription_confirmed = None, False
+            if reason_code.is_failure:
+                code = 'AUTH' if reason_code.value in (4, 5, 134, 135, 140) else 'NETWORK'
+                raise TransportFailure(code)
+            result, mid = client.subscribe([('compallette/v1/gateways/+/events', 1), ('compallette/v1/gateways/+/results', 1)])
+            if result != mqtt.MQTT_ERR_SUCCESS or type(mid) is not int or not 1 <= mid <= 65535:
+                raise TransportFailure('NETWORK')
+            subscription_mid = mid
+            connection_deadline = time.monotonic() + 10
+
+        def subscribed(client, userdata, mid, reason_codes, properties):
+            nonlocal subscription_confirmed
+            if subscription_mid is None or mid != subscription_mid:
+                return  # Unrelated/stale SUBACK cannot establish readiness.
+            if len(reason_codes) != 2:
+                raise TransportFailure('NETWORK')
+            if any(code.is_failure for code in reason_codes):
+                raise TransportFailure('AUTH')
+            if any(code.value != 1 for code in reason_codes):
+                raise TransportFailure('NETWORK')
+            subscription_confirmed = True
 
         pending = []
         batch_started = None
 
         def received(client, userdata, message):
             nonlocal batch_started
+            if len(pending) >= 32:
+                # Stop this network pass without acknowledging any overflow.
+                # Reconnect with the persistent session for broker redelivery.
+                raise TransportFailure('UNEXPECTED')
             if not pending:
                 batch_started = time.monotonic()
             pending.append(message)
@@ -71,6 +133,7 @@ class Command(BaseCommand):
             if not pending:
                 return
             messages = pending[:]
+            oldest_callback = batch_started
             pending.clear()
             batch_started = None
             close_old_connections()
@@ -82,46 +145,105 @@ class Command(BaseCommand):
                     if rejected:
                         self.stderr.write(f'Rejected MQTT packet: {rejected}')
                     else:
-                        client.publish(f'compallette/v1/gateways/{gateway_id}/receipts', json.dumps(result), qos=1, retain=False)
+                        published = client.publish(f'compallette/v1/gateways/{gateway_id}/receipts', json.dumps(result), qos=1, retain=False)
+                        if published.rc != mqtt.MQTT_ERR_SUCCESS:
+                            raise TransportFailure('NETWORK')
+                        # Oldest callback -> post-commit publish enqueue upper
+                        # bound; this does not measure MQTT/network delivery.
+                        note_receipt('MQTT', max(0, (time.monotonic() - oldest_callback) * 1000),
+                                     kind=result.get('event_type', 'UNKNOWN'))
                     client.ack(message.mid, message.qos)
             except Exception as error:
                 self.stderr.write(f'MQTT batch deferred: {type(error).__name__}')
-                # All writes roll back and all messages remain unacknowledged.
-                # The persistent broker session redelivers them on reconnect.
-                client.disconnect()
+                # Database failure rolls back. Publication/ack failure can occur
+                # after commit: unacknowledged replay then obtains a duplicate
+                # receipt, with the same event identity and signed proof.
+                raise
             finally:
                 close_old_connections()
 
         client.on_connect = connected
+        client.on_subscribe = subscribed
         client.on_message = received
-        client.connect(os.environ['MQTT_HOST'], int(os.environ.get('MQTT_PORT', '8883')), 30)
         next_outbox_scan = 0
+        started = False
+        reconnect = True
+        delay = 1
         try:
-            while True:
-                result = client.loop(timeout=0.01)
-                if pending and (len(pending) >= 32 or time.monotonic() - batch_started >= 0.01):
-                    flush_pending()
-                if result != mqtt.MQTT_ERR_SUCCESS:
-                    time.sleep(1)
-                    try: client.reconnect()
-                    except OSError: continue
-                close_old_connections()
-                if time.monotonic() < next_outbox_scan:
-                    continue
-                next_outbox_scan = time.monotonic() + 1
-                now = timezone.now()
-                DeviceCommand.objects.exclude(state__in=['DEVICE_CONFIRMED', 'REJECTED', 'EXPIRED']).filter(expires_at__lte=now).update(state='EXPIRED')
-                if not client.is_connected(): continue
-                for command in DeviceCommand.objects.filter(state__in=['QUEUED', 'SENT', 'GATEWAY_RECEIVED'], expires_at__gt=now, gateway__active=True, gateway__credentials_installed=True, gateway__site__active=True, gateway__site__organisation__active=True).select_related('node', 'gateway')[:100]:
-                    if command.sent_at and (now-command.sent_at).total_seconds() < 5: continue
+            while not stopping.is_set():
+                try:
+                    close_old_connections()
+                    if reconnect:
+                        subscription_mid, subscription_confirmed = None, False
+                        progress.report(connected=False, success=False, state='RECONNECTING', error_code='')
+                        if started:
+                            client.reconnect()
+                        else:
+                            started = True
+                            client.connect(os.environ['MQTT_HOST'], int(os.environ.get('MQTT_PORT', '8883')), 30)
+                        reconnect = False
+                        connection_deadline = time.monotonic() + 10
+                    if client.loop(timeout=0.01) != mqtt.MQTT_ERR_SUCCESS:
+                        raise TransportFailure('NETWORK')
+                    if stopping.is_set():
+                        break
+                    if not client.is_connected() or not subscription_confirmed:
+                        if time.monotonic() >= connection_deadline:
+                            raise TransportFailure('NETWORK')
+                        progress.report(connected=bool(client.is_connected()), success=False,
+                                        state='RECONNECTING', error_code='')
+                        stopping.wait(0.05)
+                        continue
+                    if pending and (len(pending) >= 32 or time.monotonic() - batch_started >= 0.01):
+                        flush_pending()
+                    if time.monotonic() >= next_outbox_scan:
+                        next_outbox_scan = time.monotonic() + 1
+                        now = timezone.now()
+                        DeviceCommand.objects.exclude(state__in=['DEVICE_CONFIRMED', 'REJECTED', 'EXPIRED']).filter(expires_at__lte=now).update(state='EXPIRED')
+                        for command in DeviceCommand.objects.filter(state__in=['QUEUED', 'SENT', 'GATEWAY_RECEIVED'], expires_at__gt=now, gateway__active=True, gateway__credentials_installed=True, gateway__site__active=True, gateway__site__organisation__active=True).select_related('node', 'gateway')[:100]:
+                            if command.sent_at and (now-command.sent_at).total_seconds() < 5: continue
+                            try:
+                                frame = command_frame(command)
+                            except APIException:
+                                continue  # Remains queued until discovery or expiry.
+                            published = client.publish(f'compallette/v1/gateways/{command.gateway.node_id}/commands', json.dumps(frame), qos=1, retain=False)
+                            if published.rc != mqtt.MQTT_ERR_SUCCESS:
+                                raise TransportFailure('NETWORK')
+                            DeviceCommand.objects.filter(pk=command.pk, state__in=['QUEUED', 'SENT', 'GATEWAY_RECEIVED']).update(state=Case(When(state='QUEUED', then=Value('SENT')), default=F('state')), sent_at=now, attempts=F('attempts')+1)
+                    progress.report(connected=True, success=True, state='RUNNING', error_code='')
+                    delay = 1
+                except Exception as error:
+                    code = (error.code if isinstance(error, TransportFailure) else
+                            'DATABASE' if isinstance(error, DatabaseError) else
+                            'TLS' if isinstance(error, ssl.SSLError) else
+                            'NETWORK' if isinstance(error, OSError) else 'UNEXPECTED')
+                    self.stderr.write(f'MQTT cycle deferred: {code}')
+                    pending.clear()
+                    batch_started = None
+                    next_outbox_scan = 0
                     try:
-                        frame = command_frame(command)
-                    except APIException:
-                        continue  # Remains queued until authenticated discovery or expiry.
-                    published = client.publish(f'compallette/v1/gateways/{command.gateway.node_id}/commands',
-                        json.dumps(frame), qos=1, retain=False)
-                    if published.rc == mqtt.MQTT_ERR_SUCCESS:
-                        DeviceCommand.objects.filter(pk=command.pk, state__in=['QUEUED', 'SENT', 'GATEWAY_RECEIVED']).update(
-                            state=Case(When(state='QUEUED', then=Value('SENT')), default=F('state')), sent_at=now, attempts=F('attempts')+1)
+                        client.disconnect()
+                    except Exception:
+                        pass
+                    connections.close_all()
+                    progress.report(connected=False, success=False, state='RECONNECTING', error_code=code)
+                    reconnect = True
+                    stopping.wait(delay)
+                    delay = min(30, delay * 2)
         except KeyboardInterrupt:
-            client.disconnect()
+            stopping.set()
+        finally:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+            progress.report(connected=False, success=False, state='STOPPED', error_code='')
+            connections.close_all()
+            for signum, handler in previous_handlers.items():
+                signal.signal(signum, handler)
+
+
+class TransportFailure(Exception):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
