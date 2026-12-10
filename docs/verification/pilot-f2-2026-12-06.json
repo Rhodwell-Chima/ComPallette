@@ -1,0 +1,220 @@
+{
+  "task": "F2",
+  "status": "PASS",
+  "installation_and_physical_status": "NOT RUN",
+  "recorded_utc": "2026-12-06T04:15:13.876704+00:00",
+  "source_revision_and_relevant_working_tree_state": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 plus preserved E/F1 changes and new F2 verifier/tools/docs; no commit, deployment, operational backup or database reset.",
+  "problem_addressed": "A dump did not constitute demonstrated recovery; external secrets, roles, sequences and relationships needed a repeatable restore proof.",
+  "behavior_implemented": [
+    "Disposable-only guarded setup/prepare/custom-dump/separate-archive/strict-restore/compare/smoke tooling; exact container identity, internal network, no ports and exact application environment checks.",
+    "Frozen allowlisted source for application stages; no operational .env/device-key mount. Original frozen verifier and corrected check-v2 source both retained.",
+    "All39 public tables including empty/auth/M2M/migration tables and32 sequences compared; canonical row digests, schema/index/owner/grant definitions, all FK links, assignment/custody/event/incident/audit lineage, signed-body provenance and four enrollment contexts matched.",
+    "CHECK expressions compared using target PostgreSQL canonical EXPLAIN root Output; raw snapshot definitions preserved, validated/deferrable/inheritance attributes and other constraints exact. Real tests reject different allowed roles.",
+    "Restored actual HTTPS APIClient session+CSRF/site/role behavior, identical original signed persistence receipt after duplicate, conflict without overwrite, missing-key refusal/restoration, and one fresh event with restored sequence.",
+    "Host logs retain bounded exit/byte-count/output-digest metadata only; no raw passwords, frames or child output. Separate protected external archive verified member-by-member, checksum/traversal/link/duplicate/existing-destination refusals tested."
+  ],
+  "interfaces_changed": [
+    "New disposable management command and host lab tool; no production event/receipt/API/schema change in F2.",
+    "New backup/restore runbook; CHECK representation normalization is verification-only, not an operational constraint change."
+  ],
+  "environment": {
+    "source_database": "compallete_pilot_f_recovery_source",
+    "target_database": "compallete_pilot_f_recovery_target",
+    "distinct_postgresql_clusters": true,
+    "postgresql": "pg_dump (PostgreSQL) 16.15",
+    "postgres_image": "postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+    "test_image": "sha256:32110cba05fba8ccd1cf553a5e3b5bf95a398c646124e9c5ad5c7d4f076096f5",
+    "target_application_role": "pilot_f LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE; restore executed by separate restore_operator",
+    "operational_resources_targeted": false
+  },
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "command": "python manage.py test mining_api.test_pilot_restore --noinput",
+      "environment": "Actual PostgreSQL16 disposable test database, production dependencies;6December",
+      "exit_status": 0,
+      "result": "21 tests in25.869s, including equivalent CHECK cast forms, genuinely different role predicates, preserved flags/non-CHECK definitions, guards, real ingestion fixture/snapshot/relationships and API smoke.",
+      "artifact": "build/goal-f/f2-backend-reviewed-20261206.log"
+    },
+    {
+      "status": "PASS",
+      "command": "python -m unittest discover -s tests -p test_verify_pilot_restore_tool.py",
+      "environment": "Host; Docker/external calls forbidden by test guard",
+      "exit_status": 0,
+      "result": "23 tests in0.714s; context/refusal, safe extraction, privacy and failure classification",
+      "artifact": "build/goal-f/f2-host-safety-20261206.log"
+    },
+    {
+      "status": "PASS",
+      "command": "python tools/verify_pilot_restore.py --stage setup|prepare|backup|restore --run (one stage at a time)",
+      "result": "Fresh source/template0 target in separate cluster; binary custom dump, separate protected archive, required-role inventory, no auto migration/bootstrap before restore. Actual missing-owner-role failure rolled back with zero public tables; corrected least-privileged role then strict transactional restore passed.",
+      "artifacts": [
+        "build/goal-f/recovery/setup.json",
+        "build/goal-f/recovery/prepare.json",
+        "build/goal-f/recovery/backup.json",
+        "build/goal-f/recovery/restore.json"
+      ]
+    },
+    {
+      "status": "PASS",
+      "command": "python tools/verify_pilot_restore.py --stage compare --output-name compare-reviewed-20261206.json --code-revision check-v2 --run",
+      "exit_status": 0,
+      "result": "Exact untouched data/sequence/enrollment/schema comparison passed with documented CHECK representation normalization.",
+      "artifact": "build/goal-f/recovery/compare-reviewed-20261206.json"
+    },
+    {
+      "status": "PASS",
+      "command": "python tools/verify_pilot_restore.py --stage smoke --output-name smoke-reviewed-20261206.json --code-revision check-v2 --run",
+      "exit_status": 0,
+      "result": {
+        "changed_body_refused_without_overwrite": true,
+        "csrf_enforced_restored_login": true,
+        "fresh_event_and_restored_sequence": true,
+        "missing_enrollment_failed_closed_and_restored": true,
+        "original_signed_receipt_recovered": true,
+        "site_isolation": true,
+        "six_role_capabilities": true
+      },
+      "artifact": "build/goal-f/recovery/smoke-reviewed-20261206.json"
+    }
+  ],
+  "backup_metadata": {
+    "database_dump_bytes": 174948,
+    "database_dump_sha256": "01506fe1c52089ec92b4475a6e11e47c02120753b5f50c9c854cf135c711e0e0",
+    "protected_archive_bytes": 18566,
+    "protected_archive_sha256": "faceef4d25bd03945daf00f28e41c27cf6c36c0e465c54c27b0f6664d6072e8d",
+    "protected_archive_files": 11,
+    "backup_stage_seconds": 0.965,
+    "restore_stage_seconds": 1.103,
+    "duration_scope": "Restore stage includes deliberate missing-role failure, role preparation and successful strict restore; excludes human diagnosis/application smoke. Small fixture only, not the30-day database recovery time.",
+    "checksums_are_encryption": false,
+    "acl_evidence": "build/goal-f/recovery/acl-evidence.json",
+    "role_passwords_in_globals_dump": false,
+    "globals_automatically_executed": false
+  },
+  "baseline_inventory": {
+    "public_tables": 39,
+    "sequences": 32,
+    "enrollment_files": 4,
+    "table_counts": {
+      "auth_group": 0,
+      "auth_group_permissions": 0,
+      "auth_permission": 140,
+      "auth_user": 7,
+      "auth_user_groups": 0,
+      "auth_user_user_permissions": 0,
+      "django_admin_log": 0,
+      "django_content_type": 35,
+      "django_migrations": 33,
+      "django_session": 0,
+      "mining_api_asset": 1,
+      "mining_api_assetcustody": 2,
+      "mining_api_auditentry": 4,
+      "mining_api_deviceassignment": 3,
+      "mining_api_devicecapability": 8,
+      "mining_api_devicecommand": 1,
+      "mining_api_devicediscovery": 0,
+      "mining_api_facilitylayout": 1,
+      "mining_api_gatewayregistration": 1,
+      "mining_api_ingestedevent": 13,
+      "mining_api_level": 1,
+      "mining_api_locationobservation": 13,
+      "mining_api_loginattemptstate": 1,
+      "mining_api_measurementreading": 24,
+      "mining_api_node": 4,
+      "mining_api_organisation": 1,
+      "mining_api_personnel": 2,
+      "mining_api_platformoperation": 0,
+      "mining_api_provisioningrequest": 0,
+      "mining_api_quarantinedevent": 0,
+      "mining_api_rejectedevent": 0,
+      "mining_api_safetyalert": 2,
+      "mining_api_site": 2,
+      "mining_api_sitemembership": 6,
+      "mining_api_sitetransfer": 0,
+      "mining_api_structure": 1,
+      "mining_api_telemetryrecord": 6,
+      "mining_api_workerhealth": 2,
+      "mining_api_zone": 1
+    }
+  },
+  "post_smoke_counts": {
+    "auth_group": 0,
+    "auth_group_permissions": 0,
+    "auth_permission": 140,
+    "auth_user": 7,
+    "auth_user_groups": 0,
+    "auth_user_user_permissions": 0,
+    "django_admin_log": 0,
+    "django_content_type": 35,
+    "django_migrations": 33,
+    "django_session": 1,
+    "mining_api_asset": 1,
+    "mining_api_assetcustody": 2,
+    "mining_api_auditentry": 6,
+    "mining_api_deviceassignment": 3,
+    "mining_api_devicecapability": 8,
+    "mining_api_devicecommand": 1,
+    "mining_api_devicediscovery": 0,
+    "mining_api_facilitylayout": 1,
+    "mining_api_gatewayregistration": 1,
+    "mining_api_ingestedevent": 14,
+    "mining_api_level": 1,
+    "mining_api_locationobservation": 14,
+    "mining_api_loginattemptstate": 1,
+    "mining_api_measurementreading": 24,
+    "mining_api_node": 4,
+    "mining_api_organisation": 1,
+    "mining_api_personnel": 2,
+    "mining_api_platformoperation": 0,
+    "mining_api_provisioningrequest": 0,
+    "mining_api_quarantinedevent": 0,
+    "mining_api_rejectedevent": 1,
+    "mining_api_safetyalert": 3,
+    "mining_api_site": 2,
+    "mining_api_sitemembership": 6,
+    "mining_api_sitetransfer": 0,
+    "mining_api_structure": 1,
+    "mining_api_telemetryrecord": 6,
+    "mining_api_workerhealth": 2,
+    "mining_api_zone": 1
+  },
+  "source_sha256": {
+    "backend/django/mining_api/management/commands/verify_pilot_restore.py": "3b88aaef23ae7f895f29e3aec007e4c4cd6c7ec00c3863adee0a86529114ace9",
+    "backend/django/mining_api/test_pilot_restore.py": "6999f86b07ade594851e6fbca133c43fdd124b8ab4a326a371299b85a9896128",
+    "tools/verify_pilot_restore.py": "fa93616c6a83577fff576f4ef328078a81f268551a228eec1d63fcf07c2cf92a",
+    "tests/test_verify_pilot_restore_tool.py": "f76923acec90097fb825b1950572af38542106fb6ec01bfab8882c41e873efe7"
+  },
+  "preserved_failed_attempts": [
+    {
+      "status": "FAIL",
+      "artifact": "build/goal-f/recovery/compare.json",
+      "reason": "Raw CHECK DDL text differed only by PostgreSQL array/cast roundtrip; all other snapshot sections matched. Fixed verifier representation comparison with actual PostgreSQL tests, preserving original source/private snapshots and failed report."
+    },
+    {
+      "status": "NOT RUN",
+      "reason": "Prior requested review/test call was not executed because automatic approval review hit a usage limit. It was a review availability failure, not a safety rejection. Same isolated tests resumed successfully6December."
+    }
+  ],
+  "known_limits": [
+    "Synthetic small fixture:13 events,24 readings,two incidents before smoke; not a full-volume backup-duration/RTO/RPO proof.",
+    "Fixture signs with lab keys and synthetic SIGNED_SYNC/is_simulated=False data; device clock, radio, physical flash and hardware enrollment NOT RUN.",
+    "Raw CHECK DDL strings are not claimed byte-identical. Canonical PostgreSQL representation equality is not a general logical-equivalence prover; different predicates/flags still fail.",
+    "APIClient smoke uses an outer transaction; it proves restored behavior, not physical/network receipt delivery. F3 covers real transport/browser separately.",
+    "Broker/TLS files in the external archive are synthetic representative material; F2 does not prove broker recovery or installation trust distribution.",
+    "Actual operator drill, off-host encryption/custody, backup schedule/retention and site RTO/RPO policy remain unassigned/unverified.",
+    "A failed transaction may advance sequences; never reset sequence values to hide a failed drill. Source/failed targets and evidence must be preserved."
+  ],
+  "rollback_or_compatibility_notes": "No operational database or enrollment changed. Source backup remains immutable; failed comparison and both verifier source versions retained. Target smoke mutations are accounted separately. Restore never uses --clean/--create, automatic globals execution, migration or bootstrap.",
+  "evidence_artifacts": [
+    "docs/pilot-backup-restore.md",
+    "build/goal-f/recovery/backup.json",
+    "build/goal-f/recovery/restore.json",
+    "build/goal-f/recovery/compare-reviewed-20261206.json",
+    "build/goal-f/recovery/smoke-reviewed-20261206.json",
+    "build/goal-f/recovery/source-manifest.json",
+    "build/goal-f/recovery/source-manifest-check-v2.json"
+  ],
+  "next_eligible_task": "F3 integrated software failure matrix, then physical gates; no cutover authorized.",
+  "release_ready": false
+}
