@@ -12,7 +12,7 @@ export function ProcessingEvidence({ data, mqtt }: { data?: ProcessingDiagnostic
     {!site ? <p>Processing evidence unavailable.</p> : <>
       <dl className="detail-grid">
         <div><dt>Persisted logical events retained for this site</dt><dd>{count(site.retained_logical_events)}</dd></div>
-        <div><dt>Retained rejection records for this site</dt><dd>{count(site.retained_rejection_records)}<small>Eligible for deletion after {count(site.retention_days)} days; cleanup can lag while the watchdog is unavailable.</small></dd></div>
+        <div><dt>Retained rejection records for this site</dt><dd>{count(site.retained_rejection_records)}<small style={{ display: 'block' }}>Eligible for deletion after {count(site.retention_days)} days; cleanup can lag while the watchdog is unavailable.</small></dd></div>
         <div><dt>Retained identity-conflict records</dt><dd>{count(site.rejection_reasons?.IDENTITY_CONFLICT)}</dd></div>
       </dl>
       {site.shared_log_saturated && <p role="status">The shared rejection log is full. Additional rejections may be counted without stored evidence.</p>}
@@ -33,7 +33,7 @@ export function ProcessingEvidence({ data, mqtt }: { data?: ProcessingDiagnostic
           <div><dt>Identity conflicts</dt><dd>{count(metrics.counts?.identity_conflict)}</dd></div>
           <div><dt>Rejection records omitted under pressure</dt><dd>{count(metrics.counts?.rejection_log_omitted)}</dd></div>
           <div><dt>Maximum server receipt preparation time</dt><dd>{latency && latency.count > 0 ? `${count(latency.max_ms)} ms` : 'Unavailable'}
-            <small>{name === 'MQTT ingestion process' ? 'Oldest batch callback to receipt enqueue; an upper bound for the batch.' : 'Request received to receipt preparation.'} This does not measure network delivery to the device.</small></dd></div>
+            <small style={{ display: 'block' }}>{name === 'MQTT ingestion process' ? 'Oldest batch callback to receipt enqueue; an upper bound for the batch.' : 'Request received to receipt preparation.'} This does not measure network delivery to the device.</small></dd></div>
         </dl>}
       </div>;
     })}
