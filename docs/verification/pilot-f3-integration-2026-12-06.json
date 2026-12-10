@@ -1,0 +1,237 @@
+{
+  "task": "F3 isolated integration",
+  "status": "PASS",
+  "recorded_utc": "2026-12-06T14:58:42.727258+00:00",
+  "source_revision": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 plus preserved E/F working tree",
+  "build_revision": "pilot-f-20261206-63a84a785136",
+  "images": {
+    "compallete-goal-f-backend-verification:latest": {
+      "image_id": "sha256:838f5e3c2283f457757a1de9ca05ac6f0ba951c345a687b43ddc84b8b6251b8f",
+      "runtime_user": "10001:10001",
+      "created": "2026-12-06T14:30:51.568434516Z",
+      "repo_digests": [
+        "compallete-goal-f-backend-verification@sha256:838f5e3c2283f457757a1de9ca05ac6f0ba951c345a687b43ddc84b8b6251b8f"
+      ],
+      "build_revision_env": [
+        "COMPALLETTE_BUILD_REVISION=pilot-f-20261206-63a84a785136"
+      ]
+    },
+    "compallete-goal-f-frontend-verification:latest": {
+      "image_id": "sha256:624acf92b2b4ba958fc45d2b2d5ea8cebdad206333398e48435007e388f9743b",
+      "runtime_user": "nginx",
+      "created": "2026-12-05T10:48:25.884238934Z",
+      "repo_digests": [
+        "compallete-goal-f-frontend-verification@sha256:624acf92b2b4ba958fc45d2b2d5ea8cebdad206333398e48435007e388f9743b"
+      ],
+      "build_revision_env": []
+    }
+  },
+  "environment": {
+    "backend": "Non-root10001:10001, pinned Django6.1.3/Gunicorn27.0.1",
+    "database": "Actual isolated PostgreSQL16.15",
+    "mqtt": "Actual non-root Mosquitto TLS/ACLs",
+    "browser": "Installed Microsoft Edge, real HTTPS cockpit/API/database; no interception",
+    "production_services_deployed": false
+  },
+  "delivery": {
+    "run_id": "goal-f-6660ddc0950d4b2d8e66",
+    "environment_channels_per_telemetry": 4,
+    "backlog_mode": "PRE_STAGED_NOT_30_MINUTE_WALL_OUTAGE",
+    "cases": {
+      "warmup": {
+        "passed": true,
+        "seconds": 31,
+        "devices": 11,
+        "status": "PASS"
+      },
+      "connected_burst": {
+        "passed": true,
+        "samples": 10,
+        "p95_seconds": 0.9837855879999893,
+        "latencies_seconds": [
+          0.17581489500003045,
+          0.2636665599999901,
+          0.3515884530000335,
+          0.43961471000000074,
+          0.5316076760000215,
+          0.6197974099999897,
+          0.7117299100000309,
+          0.8036101879999933,
+          0.8916161360000388,
+          0.9837855879999893
+        ],
+        "percentile": "nearest-rank",
+        "latency": "receipt wall upper bound, not commit timestamp; includes serial queue wait",
+        "status": "PASS"
+      },
+      "backlog": {
+        "passed": true,
+        "events": 120,
+        "alerts": 60,
+        "local_acks": 60,
+        "wire_bytes_each": 2048,
+        "gateway_drain_seconds": 15.77334006999996,
+        "wearable_clear_seconds": 15.865328222999949,
+        "withheld_proof_gap_seconds": 10.720066153999994,
+        "status": "PASS"
+      },
+      "lost_receipts": {
+        "passed": true,
+        "backend_receipts_dropped": 1,
+        "wearable_proofs_withheld": 1,
+        "retry_intervals_seconds": [
+          5.007258041,
+          10.720053459000042
+        ],
+        "status": "PASS"
+      },
+      "reconciliation": {
+        "passed": true,
+        "expected_events": 232,
+        "persisted_events": 232,
+        "incidents": 70,
+        "new_incidents": 70,
+        "current_projection_paths_exercised": 10,
+        "generated_accounted": true,
+        "routine_events": 102,
+        "status": "PASS"
+      }
+    },
+    "traffic": {
+      "generated": 263,
+      "max_application_inflight": 1,
+      "retries": 3,
+      "published": 235,
+      "coalesced": 31,
+      "max_pending_streams": 22,
+      "published_distinct": 232,
+      "pending_streams": 0,
+      "application_inflight": 0,
+      "coalescing_is_unpublished_replacement_not_database_loss": true
+    },
+    "worker": {
+      "graceful_stop": true,
+      "exit_code": 0,
+      "output_lines": 468,
+      "error_categories": {},
+      "processing_log_lines": 468,
+      "unexpected_output_lines": 0
+    }
+  },
+  "controlled_recovery": {
+    "task": "F3",
+    "scope": "HOST_RETAINED_ORIGIN_REAL_TLS_WORKER_POSTGRESQL",
+    "physical_radio_flash": "NOT RUN",
+    "cases": {
+      "submission_without_worker": {
+        "passed": true,
+        "origin_copy_retained": true
+      },
+      "hard_worker_restart_lost_forwarded_proof": {
+        "passed": true,
+        "old_worker_exit": -9,
+        "same_event_incident_digest_signed_proof": true,
+        "exact_wire_bytes_unchanged": true
+      },
+      "database_session_loss": {
+        "passed": true,
+        "terminated_connections": 1,
+        "new_database_session": true,
+        "server_restart_claim": false
+      },
+      "broker_restart": {
+        "passed": true,
+        "retained_exact_bytes_before_submission": true,
+        "tls_hostname_and_ca_validation": true,
+        "no_firmware_flash_claim": true
+      },
+      "reconciliation": {
+        "passed": true,
+        "events": 3,
+        "incidents": 3
+      }
+    },
+    "passed": true,
+    "worker_log_counts": {
+      "processing_log_lines": 12,
+      "MQTT batch deferred": 1,
+      "MQTT cycle deferred": 4
+    },
+    "final_worker_exit": 0
+  },
+  "browser": {
+    "status": "PASS",
+    "polling_ms": 5000,
+    "persistence": {
+      "recorded": true,
+      "signed_receipt_verified": true,
+      "event_id": 15,
+      "alert_id": 4,
+      "sequence": 1612515038,
+      "wire_bytes": 614,
+      "post_response_ms": 250.9862
+    },
+    "visibility": {
+      "initiallyVisible": true,
+      "everHidden": false,
+      "finallyVisible": true,
+      "post_start_to_confirmed_visible_ms": 5139.9448,
+      "commit_to_visible_upper_bound_ms": 5139.9448,
+      "marker": "F3-LIVE-LAB-bb9e4a6ae76fd585",
+      "polling_changed_list_count": true
+    },
+    "privacy": {
+      "trace": false,
+      "video": false,
+      "automatic_screenshots": false,
+      "credentials_frames_raw_responses_logged": false
+    },
+    "tls": {
+      "self_signed_localhost_exception": true,
+      "installation_trust_verified": false
+    },
+    "timing_artifact": "build/goal-f/live-browser/2026-12-06T14-54-16-545Z-bd9c289a/pilot-goal-f-live.live.ts--2bbc6-rator-UI-within-ten-seconds-goal-f-localhost-chromium/timing.json",
+    "screenshot": "build/goal-f/live-browser/2026-12-06T14-54-16-545Z-bd9c289a/pilot-goal-f-live.live.ts--2bbc6-rator-UI-within-ten-seconds-goal-f-localhost-chromium/operator-incidents.png",
+    "screenshot_sha256": "4efa1a9a65191b8455439da08fe6ef4c83bb86359602289a25f7efe0cf19bc02",
+    "screen_inspection": "PASS: final corrected-runtime operator-incidents.png inspected; fresh and historical observations, timestamps, NEW state and incident controls visible. Not a full accessibility assessment."
+  },
+  "deployment_check": {
+    "exit_status": 0,
+    "hsts_deferred_warning": true,
+    "other_security_warnings": [],
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "6bf339ca3300e7644dddea1680f2d77f6b7081daf599c340d68682b20642ac29"
+  },
+  "runtime_fixes": [
+    "Only proxy joins a separate owned edge network; its only published binding is127.0.0.1:16443. Backend/databases remain internal.",
+    "Disable unused Gunicorn control socket through backend GUNICORN_CMD_ARGS in deployment configuration; real read-only lab runtime matches and starts without previous filesystem error."
+  ],
+  "source_sha256": {
+    "docker-compose.yml": "342b39929cced13306d32940067274796cd011f6058be14759b9e1d404c7fc93",
+    "frontend/react/playwright.goal-f.config.ts": "4acc6a079fe2ece6adc949fa6c04e3c2ccdbd3198f3bcfa87fc72bc9c587f65f",
+    "frontend/react/tests/pilot/goal-f-live.live.ts": "11c59f3e00c73ef4739a1d3d7e3d1cd0edf8cdc39078573c29d654e10d8cca0f",
+    "backend/django/mining_api/management/commands/verify_pilot_delivery.py": "d0cce6e7f292c2ba3a0178dc83d265bc5aab2b0d895f0ec8b017749ffa9692e3",
+    "backend/django/mining_api/test_pilot_delivery.py": "cabe566eb041a7773ca1b3a698ddbd0878b68a27191164171c5a8957e61887e7"
+  },
+  "evidence_artifacts": [
+    "build/goal-f/f3/delivery.json",
+    "build/goal-f/f3/recovery/recovery.json",
+    "build/goal-f/live-browser/2026-12-06T14-54-16-545Z-bd9c289a/pilot-goal-f-live.live.ts--2bbc6-rator-UI-within-ten-seconds-goal-f-localhost-chromium/timing.json",
+    "build/goal-f/f3/final-runtime-images.json",
+    "build/goal-f/f3/compose-runtime-validation.json",
+    "build/goal-f/f3/backend-build-recovered.log",
+    "build/goal-f/f3/frontend-image-build-recovered.log",
+    "build/goal-f/f3/live-browser-final-runtime.log",
+    "build/goal-f/recovery/compare-post-engine-20261206.json",
+    "docs/verification/pilot-f-lab-checkpoint-2026-12-06.json"
+  ],
+  "known_limits": [
+    "Pre-aged host-origin queue model: not a physical or wall-clock30-minute outage/flash/radio proof.",
+    "Synthetic SIGNED_SYNC timestamps do not prove real clock synchronization.",
+    "p95 is the gateway-host-model receipt upper bound including serial wait; no hardware gateway timestamp claim.",
+    "Browser timer starts before POST, so5.1399448s is a conservative commit-to-visible upper bound; one fresh incident/run, foreground connected lab only.",
+    "Localhost self-signed certificate exception is not site certificate distribution/trust proof.",
+    "Physical timing/storage/power/radio/battery/site acceptance and Feather filesystem gate remain open."
+  ],
+  "release_ready": false
+}

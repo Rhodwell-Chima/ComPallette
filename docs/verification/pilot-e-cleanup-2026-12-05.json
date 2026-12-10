@@ -1,0 +1,12 @@
+{
+  "operational_resources_targeted": false,
+  "containers": {
+    "compallete-goal-e-mqtt-goal-e-20261204-125932-7f0d5a": "c111bcf4f831cca350ab9bed0c10b1ce20dcb72d84a469e7b2ec0d5a130fb034",
+    "compallete-pilot-verification-db": "ede36edf20a65d7f707f573ba518dfa50511bdb75945ba6b19ef14c58a94cf24"
+  },
+  "cleaned_utc": "2026-12-05T10:48:24.5666397Z",
+  "retained": "Verification images, fixtures, logs and published evidence",
+  "status": "PASS",
+  "network": "e92a29b5c4b113c9508a9b5164e532c3fc0caf0e53f271c13ee5ef34424a45c2",
+  "persistent_volumes_removed": 0
+}

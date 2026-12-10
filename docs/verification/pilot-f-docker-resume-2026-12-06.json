@@ -1,0 +1,69 @@
+{
+  "task": "Goal F remote Docker activation",
+  "recorded_utc": "2026-12-06T14:58:42.727258+00:00",
+  "status": "PASS",
+  "source_revision": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4",
+  "problem_addressed": "Remote mobile user requested engine activation to resume isolated Goal F verification.",
+  "behavior_implemented": [
+    "Located user-installed Docker Desktop and launched it hidden.",
+    "Read-only bounded engine/container checks timed out.",
+    "Supported Docker Desktop restart was attempted with45-second timeout and failed waiting for processes to stop.",
+    "Broader forced process/WSL recovery was rejected by automatic approval review and was NOT executed; explicit user approval requested.",
+    "After explicit user approval, exact Docker Desktop process paths were checked, only those processes stopped, only docker-desktop WSL terminated and Desktop relaunched.",
+    "Engine29.8.0 recovered; source persistent volume survived, disposable tmpfs target was empty and restored from original checked dump.",
+    "Current296 PostgreSQL/native19/TLS/recovery/browser/fresh-bootstrap checks completed; lab services stopped afterward; normal services and Docker remain running."
+  ],
+  "interfaces_changed": [],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "type": "source preflight",
+      "result": "All91 planned final backend image source hashes match; five prepared Python scripts parse. No integrated runtime claim.",
+      "artifact": "build/goal-f/f3/resume-preflight-20261206.json",
+      "phase": "Initial attempt before explicit force-recovery approval"
+    },
+    {
+      "status": "BLOCKED",
+      "type": "engine/container availability",
+      "artifact": "build/goal-f/f3/docker-resume-20261206.json",
+      "phase": "Initial attempt before explicit force-recovery approval"
+    },
+    {
+      "status": "FAIL",
+      "command": "docker desktop restart --timeout 45",
+      "exit_status": 1,
+      "result": "Failed to stop Docker Desktop; processes still running/context deadline exceeded.",
+      "phase": "Initial attempt before explicit force-recovery approval"
+    },
+    {
+      "status": "PASS",
+      "phase": "After explicit user approval",
+      "type": "Force recovery and current engine health",
+      "exit_status": 0,
+      "result": "Engine29.8.0 healthy; exact lab IDs checked; persistent volume retained; operational services later observed running/healthy where healthchecks exist.",
+      "artifact": "build/goal-f/f3/docker-after-force-recovery-20261206.json"
+    }
+  ],
+  "automatic_approval_review": {
+    "action": "Force-stop validated Docker Desktop/backend/build processes, terminate only docker-desktop WSL distribution, relaunch Desktop.",
+    "reason": "Can disrupt other application containers and erase tmpfs data; activation authorization did not cover broader recovery.",
+    "explicit_user_approval": "RECEIVED: user said Yes I approve",
+    "authorized_retry": "PASS: validated Docker processes stopped, only docker-desktop WSL terminated, Desktop relaunched, persistent volumes retained.",
+    "original_outcome": "REJECTED; NOT EXECUTED"
+  },
+  "known_limits": [
+    "Authorized engine recovery interrupted Docker applications; normal installation services subsequently observed running/healthy where healthchecks exist.",
+    "Physical/site evidence remains NOT RUN; no operational cutover/flashing/database reset/credential rotation."
+  ],
+  "rollback_or_compatibility_notes": "Explicitly authorized force recovery completed. Persistent volumes retained; disposable tmpfs restore data was lost and deliberately restored from the checked original dump. No operational deployment/database reset/credential rotation/flash. Six exact owned lab services stopped after evidence preservation; normal services and engine remain running.",
+  "next_eligible_task": "Physical bench/site feedback and named operating/release review; no pending Docker recovery approval.",
+  "goal_complete": false,
+  "release_ready": false,
+  "evidence_artifacts": [
+    "build/goal-f/f3/docker-after-force-recovery-20261206.json",
+    "build/goal-f/f3/lab-post-recovery-identities.json",
+    "build/goal-f/recovery/post-engine-restore-20261206.json",
+    "docs/verification/pilot-f3-integration-2026-12-06.json",
+    "docs/verification/pilot-f-lab-checkpoint-2026-12-06.json"
+  ]
+}

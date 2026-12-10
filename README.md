@@ -4,6 +4,8 @@ ComPallette is an on-site, industrial safety platform for **personnel and asset 
 
 The design target is independent local sensing/alarming and bounded retained safety delivery during communication failure. Current software evidence and open physical gates are recorded in [the pilot register](docs/pilot-hardening.md); compilation alone does not establish outage, power-loss or safety performance.
 
+The [Goal F handoff](docs/pilot-goal-f-handoff.md) records measured database capacity, lab restoration, TLS/recovery/browser/bootstrap checks and offline queue/partition audits. Hardware and site acceptance remain open.
+
 ---
 
 ## 1. Operating Model & Core Principles

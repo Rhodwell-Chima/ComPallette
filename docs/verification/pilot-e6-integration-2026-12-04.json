@@ -1,0 +1,91 @@
+{
+  "context": "HOST_SIMULATOR_REAL_DJANGO_TLS_POSTGRESQL",
+  "run_id": "goal-e-20261204-125932-7f0d5a",
+  "backlog_mode": "PRE_STAGED_NOT_30_MINUTE_WALL_OUTAGE",
+  "device_profile": "EMULATED_PHYSICAL_PROFILE: is_simulated=False, synthetic SIGNED_SYNC capture",
+  "device_clock_sync_proof": "NOT RUN",
+  "firmware_driver_radio_flash": "NOT RUN",
+  "operator_browser_visibility": "NOT RUN",
+  "feather_ffat_spiffs": "BLOCKED",
+  "cases": {
+    "warmup": {
+      "passed": true,
+      "seconds": 31,
+      "devices": 11,
+      "status": "PASS"
+    },
+    "connected_burst": {
+      "passed": true,
+      "samples": 10,
+      "p95_seconds": 0.9874303249998775,
+      "latencies_seconds": [
+        0.17543934100012848,
+        0.2675494830000389,
+        0.355413039999803,
+        0.4434038569997938,
+        0.5313820100000157,
+        0.6273649260001548,
+        0.715380272999937,
+        0.8074789299998884,
+        0.8993821859994569,
+        0.9874303249998775
+      ],
+      "percentile": "nearest-rank",
+      "latency": "receipt wall upper bound, not commit timestamp; includes serial queue wait",
+      "status": "PASS"
+    },
+    "backlog": {
+      "passed": true,
+      "events": 120,
+      "alerts": 60,
+      "local_acks": 60,
+      "wire_bytes_each": 2048,
+      "gateway_drain_seconds": 15.662206488000265,
+      "wearable_clear_seconds": 15.750281033000647,
+      "withheld_proof_gap_seconds": 10.616135499000848,
+      "status": "PASS"
+    },
+    "lost_receipts": {
+      "passed": true,
+      "backend_receipts_dropped": 1,
+      "wearable_proofs_withheld": 1,
+      "retry_intervals_seconds": [
+        10.615890223999486,
+        5.002933683000265
+      ],
+      "status": "PASS"
+    },
+    "reconciliation": {
+      "passed": true,
+      "expected_events": 232,
+      "persisted_events": 232,
+      "incidents": 70,
+      "new_incidents": 70,
+      "current_projection_paths_exercised": 10,
+      "generated_accounted": true,
+      "routine_events": 102,
+      "status": "PASS"
+    }
+  },
+  "passed": true,
+  "traffic": {
+    "generated": 263,
+    "max_application_inflight": 1,
+    "retries": 3,
+    "published": 235,
+    "coalesced": 31,
+    "max_pending_streams": 22,
+    "published_distinct": 232,
+    "pending_streams": 0,
+    "application_inflight": 0,
+    "coalescing_is_unpublished_replacement_not_database_loss": true
+  },
+  "worker": {
+    "graceful_stop": true,
+    "exit_code": 0,
+    "output_lines": 468,
+    "error_categories": {},
+    "processing_log_lines": 468,
+    "unexpected_output_lines": 0
+  }
+}

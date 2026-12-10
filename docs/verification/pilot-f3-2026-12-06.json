@@ -1,0 +1,156 @@
+{
+  "task": "F3",
+  "status": "BLOCKED",
+  "software_status": "PASS",
+  "physical_site_status": "NOT RUN",
+  "recorded_utc": "2026-12-06T15:02:37.743002+00:00",
+  "source_revision_and_relevant_working_tree_state": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 plus preserved E/F work; source files hashed below and in final checkpoint. No commits, operational deployment or device flashing. User explicitly approved engine force recovery.",
+  "problem_addressed": "Needed current executable failure, real transport, recovery and operator-visibility evidence with explicit physical boundaries.",
+  "behavior_implemented": [
+    "Validated optional four-channel delivery profile with default one-channel compatibility; production signing/ingestion paths unchanged.",
+    "Real production CommandHandler/observation/safety native coverage for new-command unknown/expired clocks and expiry; local policies remain usable.",
+    "Dedicated real Edge HTTPS test with foreground5s polling and signed persisted incident; no interception, fake clock, trace or video.",
+    "Actual worker hard termination/restart, targeted worker database-session termination/reconnect and exact lab broker restart; retained host-origin bytes/receipt identity reconcile.",
+    "Corrected lab proxy-only edge ingress; deployment backend explicitly disables unused Gunicorn control socket, and matching read-only runtime starts without its former home-directory error."
+  ],
+  "interfaces_changed": [
+    "Verification-only workload.environment_channels=1/4; native ArduinoJson include argument; dedicated opt-in live browser config/test.",
+    "Backend Compose GUNICORN_CMD_ARGS=--no-control-socket; no wire/API/schema/authorization/inflight-window change."
+  ],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "type": "Full current PostgreSQL suite",
+      "command": "Django call_command('test',interactive=False,verbosity=2) in frozen f3-final source on final backend image; test-client SECURE_SSL_REDIRECT disabled in-process only",
+      "exit_status": 0,
+      "result": "296 tests in129.040s, including post-profile extension. Production subprocess settings remain unchanged.",
+      "artifact": "build/goal-f/f3/backend-full-recovered-v2.log"
+    },
+    {
+      "status": "PASS",
+      "type": "Real native production-module suites",
+      "exit_status": 0,
+      "result": "19/19;20 new-command refusals/two valid controls; current source/dependencies hashed.",
+      "artifact": "docs/verification/pilot-f3-command-clock-2026-12-06.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Current-source frontend and production images",
+      "result": "Earlier94 frontend unit tests remain source-applicable; no cockpit production source changed. Current pinned backend/frontend Docker builds exit0; actual Edge final-runtime test exit0.",
+      "artifacts": [
+        "build/goal-f/f3/frontend-tests.log",
+        "build/goal-f/f3/backend-build-recovered.log",
+        "build/goal-f/f3/frontend-image-build-recovered.log",
+        "build/goal-f/f3/live-browser-final-runtime.log"
+      ]
+    },
+    {
+      "status": "PASS",
+      "type": "Real four-channel TLS ingestion/replay",
+      "exit_status": 0,
+      "result": "10wearables;10alert burst p95receipt upper bound0.983785588s;120x2048-byte priority frames drain15.77334007s;232events/70NEWincidents; counted31routinecoalesces; maximum one app event inflight.",
+      "artifact": "build/goal-f/f3/delivery.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Actual controlled worker/DB-session/broker faults",
+      "exit_status": 0,
+      "result": "All5case groups; three exact retained host events/three incidents; original signed proof/bytes after hard restart; new DBsession after targeted termination; TLS broker recovery; graceful final workerexit0.",
+      "artifact": "build/goal-f/f3/recovery/recovery.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Actual foreground Edge visibility on final runtime",
+      "exit_status": 0,
+      "result": "5.1399448s POST-start-to-confirmed-visible upper bound on commit visibility; secure session/CSRF and signed persistence receipt verified; no interception; final screenshot inspected.",
+      "artifact": "build/goal-f/live-browser/2026-12-06T14-54-16-545Z-bd9c289a/pilot-goal-f-live.live.ts--2bbc6-rator-UI-within-ten-seconds-goal-f-localhost-chromium/timing.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Django deployment and Compose configuration checks",
+      "exit_status": 0,
+      "result": "Only intended security.W004 HSTS warning; no public backend/PostgreSQL binding; real read-only runtime control-socket error absent.",
+      "artifacts": [
+        "build/goal-f/f3/deployment-check-final.json",
+        "build/goal-f/f3/compose-runtime-validation.json",
+        "build/goal-f/f3/final-runtime-images.json"
+      ]
+    },
+    {
+      "status": "PASS",
+      "type": "Restore after authorized engine recovery",
+      "exit_status": 0,
+      "result": "Empty tmpfs cluster restored from original checked F2 dump; canonical comparison passed before live browser use.",
+      "artifact": "build/goal-f/recovery/compare-post-engine-20261206.json"
+    },
+    {
+      "status": "NOT RUN",
+      "type": "Physical/site matrix",
+      "missing_prerequisite": "Identified representative hardware/operators/instruments; real timing, sensors, flash capacity/power loss,30-minute radio outage, clock,12-hour battery/enclosure/site campaign."
+    }
+  ],
+  "preserved_failed_attempts": [
+    {
+      "status": "FAIL",
+      "artifact": "build/goal-f/f3/backend-full-recovered.log",
+      "reason": "Harness omitted DJANGO_SETTINGS_MODULE and failed before tests; corrected run296PASS."
+    },
+    {
+      "status": "FAIL",
+      "artifact": "build/goal-f/f3/live-browser-recovered.log",
+      "reason": "Internal-only proxy network suppressed published loopback ingress; proxy-only edge fixed; two later real runsPASS."
+    },
+    {
+      "status": "FAIL",
+      "artifact": "build/goal-f/command-clock-native/native-results.json",
+      "reason": "17/19 original local run, two OpenSSL prerequisite compile failures; existing dependencies found,19/19source-hashed rerunPASS."
+    },
+    {
+      "status": "BLOCKED",
+      "artifact": "build/goal-f/f3/backend-build-final.log",
+      "reason": "Earlier engine500/timeouts interrupted build; original failed logs retained. Explicitly approved recovery/current buildsPASS."
+    }
+  ],
+  "source_sha256": {
+    "backend/django/mining_api/management/commands/verify_pilot_delivery.py": "d0cce6e7f292c2ba3a0178dc83d265bc5aab2b0d895f0ec8b017749ffa9692e3",
+    "backend/django/mining_api/test_pilot_delivery.py": "cabe566eb041a7773ca1b3a698ddbd0878b68a27191164171c5a8957e61887e7",
+    "frontend/react/playwright.goal-f.config.ts": "4acc6a079fe2ece6adc949fa6c04e3c2ccdbd3198f3bcfa87fc72bc9c587f65f",
+    "frontend/react/tests/pilot/goal-f-live.live.ts": "11c59f3e00c73ef4739a1d3d7e3d1cd0edf8cdc39078573c29d654e10d8cca0f",
+    "tests/native/test_command_handler.cpp": "9aeebf5015fbe57b86aa552973fcbcd2e4613ccb0c3dcada4fdba098f0760d21",
+    "tests/native/command_stubs/Arduino.h": "80f38a825a31e4dcaeb2f2ea4f720635ad8be688f533a648c248961133e74cd0",
+    "tests/native/command_stubs/Preferences.h": "9d44f1248c2bc4ee2b8c3c234213f4a7b2b89412060c2c3e59e24e7446d14e5e",
+    "tools/run_native_tests.py": "eb0557005b891e02e01943b1affefc79c93b754da26f82869e10ab5684dec0b3",
+    "docker-compose.yml": "342b39929cced13306d32940067274796cd011f6058be14759b9e1d404c7fc93"
+  },
+  "prepared_harness_sha256": {
+    "build/goal-f/f3/prepare_browser.py": "5fc24cc65704beed4e8b7315b90ffd7cc322656051ea9624a08ba5718a13dcf9",
+    "build/goal-f/f3/prepare_mqtt.py": "977c6ffa259362774e42e92a772dc7ba535ad8287488c0440aef00467d3af7ec",
+    "build/goal-f/f3/run_delivery.ps1": "91507a3b3a9413659466599a18bcabb670f0f02f7ac6c7259de87fcbdf66d24a",
+    "build/goal-f/f3/recovery_driver.py": "5cddbf3eba226efabce815f66a0c1a32477de1a81dc5b51073ca2fe230ca95d1",
+    "build/goal-f/f3/run_recovery.py": "32595b67e3ff8b61cc9cdb31820eba8caab265e5a67bf667757f4c60e9823bd2"
+  },
+  "evidence_artifacts": [
+    "docs/verification/pilot-f3-integration-2026-12-06.json",
+    "docs/verification/pilot-f3-command-clock-2026-12-06.json",
+    "docs/verification/pilot-f-docker-resume-2026-12-06.json",
+    "docs/verification/pilot-f-lab-checkpoint-2026-12-06.json",
+    "docs/pilot-failure-matrix.md",
+    "build/goal-f/f3/build-source-final.json",
+    "build/goal-f/f3/prepare_browser.before-runtime-fix.py"
+  ],
+  "known_limits": [
+    "Pre-aged host-origin queue model: not a physical or wall-clock30-minute outage/flash/radio proof.",
+    "Synthetic SIGNED_SYNC timestamps do not prove real clock synchronization.",
+    "p95 is the gateway-host-model receipt upper bound including serial wait; no hardware gateway timestamp claim.",
+    "Browser timer starts before POST, so5.1399448s is a conservative commit-to-visible upper bound; one fresh incident/run, foreground connected lab only.",
+    "Localhost self-signed certificate exception is not site certificate distribution/trust proof.",
+    "Physical timing/storage/power/radio/battery/site acceptance and Feather filesystem gate remain open.",
+    "Native crypto uses OpenSSL host ports; actual ESP32 firmware/crypto/clock/RTOS/flash behavior requires physical evidence.",
+    "Site/logout race units and historical intercepted-browser cases retain their scopes; new live browser specifically proves real authenticated incident polling/visibility.",
+    "No certification, field-release or whole-Goal-F-complete claim. Feather filesystem/profile remains BLOCKED."
+  ],
+  "rollback_or_compatibility_notes": "Operational credentials, databases and device queues unchanged. Authorized engine recovery interrupted Docker applications; normal services restarted under their existing policies. Only owned lab services stopped after protected evidence/dumps; no container/volume/network deletion. Remove backend GUNICORN_CMD_ARGS override to revert that configuration-only change.",
+  "next_eligible_task": "Stop at software checkpoint for user physical testing; follow small goals in Goal F handoff, then named go/no-go and separately authorized maintenance.",
+  "release_ready": false,
+  "goal_complete": false
+}

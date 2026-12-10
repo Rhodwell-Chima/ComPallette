@@ -1,0 +1,1703 @@
+{
+  "task": "Goal F completion/source checkpoint",
+  "client_date": "2026-12-10",
+  "recorded_utc": "2026-12-10T07:25:52.474692+00:00",
+  "status": "BLOCKED",
+  "local_preparation_status": "PASS",
+  "software_application_checks": "PASS at December6 checkpoint; existing336runtime/test/tool sources unchanged",
+  "physical_site_status": "NOT RUN: user has no physical components",
+  "goal_complete": false,
+  "release_ready": false,
+  "go_no_go": "NO-GO",
+  "source_revision": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4",
+  "working_tree": [
+    " M README.md",
+    " M backend/django/mining_api/domain_models.py",
+    " M backend/django/mining_api/management/commands/verify_pilot_delivery.py",
+    " M backend/django/mining_api/models.py",
+    " M backend/django/mining_api/platform_views.py",
+    " M backend/django/mining_api/test_pilot_delivery.py",
+    " M backend/django/mining_api/views.py",
+    " M docker-compose.yml",
+    " M docs/api-integration-repair.md",
+    " M docs/pilot-goal-e-bench-checks.md",
+    " M docs/pilot-hardening.md",
+    " M frontend/react/src/pages/infrastructure/ProcessingEvidence.tsx",
+    " M tools/run_native_tests.py",
+    "?? ComPallete/.theia/",
+    "?? backend/django/mining_api/management/commands/verify_pilot_capacity.py",
+    "?? backend/django/mining_api/management/commands/verify_pilot_restore.py",
+    "?? backend/django/mining_api/migrations/0015_pilot_query_indexes.py",
+    "?? backend/django/mining_api/test_pilot_capacity.py",
+    "?? backend/django/mining_api/test_pilot_restore.py",
+    "?? backend/django/mining_api/test_query_efficiency.py",
+    "?? docs/pilot-backup-restore.md",
+    "?? docs/pilot-cutover-package.md",
+    "?? docs/pilot-database-capacity.md",
+    "?? docs/pilot-failure-matrix.md",
+    "?? docs/pilot-goal-f-handoff.md",
+    "?? docs/verification/pilot-e-cleanup-2026-12-05.json",
+    "?? docs/verification/pilot-e6-2026-12-05.json",
+    "?? docs/verification/pilot-e6-integration-2026-12-04.json",
+    "?? docs/verification/pilot-e6-processing-snapshot-2026-12-05.json",
+    "?? docs/verification/pilot-f-closeout-2026-12-10.json",
+    "?? docs/verification/pilot-f-docker-resume-2026-12-06.json",
+    "?? docs/verification/pilot-f-lab-checkpoint-2026-12-06.json",
+    "?? docs/verification/pilot-f-partition-audit-2026-12-10.json",
+    "?? docs/verification/pilot-f-schema-inventory-2026-12-10.json",
+    "?? docs/verification/pilot-f1-2026-12-05.json",
+    "?? docs/verification/pilot-f1-query-plans-2026-12-05.json",
+    "?? docs/verification/pilot-f2-2026-12-06.json",
+    "?? docs/verification/pilot-f3-2026-12-06.json",
+    "?? docs/verification/pilot-f3-command-clock-2026-12-06.json",
+    "?? docs/verification/pilot-f3-integration-2026-12-06.json",
+    "?? docs/verification/pilot-f3-native-2026-12-06.json",
+    "?? docs/verification/pilot-f4-2026-12-06.json",
+    "?? docs/verification/pilot-goal-e-source-2026-12-05.json",
+    "?? docs/verification/pilot-goal-f-source-2026-12-06.json",
+    "?? frontend/react/playwright.goal-f.config.ts",
+    "?? frontend/react/tests/pilot/goal-f-live.live.ts",
+    "?? tests/native/command_stubs/",
+    "?? tests/native/test_command_handler.cpp",
+    "?? tests/test_check_pilot_partitions.py",
+    "?? tests/test_inspect_priority_archive.py",
+    "?? tests/test_verify_pilot_bootstrap_tool.py",
+    "?? tests/test_verify_pilot_restore_tool.py",
+    "?? tools/check_pilot_partitions.py",
+    "?? tools/inspect_priority_archive.py",
+    "?? tools/verify_pilot_bootstrap.py",
+    "?? tools/verify_pilot_restore.py"
+  ],
+  "source_scope": "Prior392-file source/evidence inventory plus current offline tools/tests, source-derived schema/static-partition audit and completion record. Includes historical December6 snapshot; excludes this file, ignored/private build data, operational secrets and unrelated ComPallete/.theia.",
+  "files": [
+    {
+      "path": "ComPallete/CaptivePortalManager.cpp",
+      "sha256": "a219d4a6b63661e57a0e750b24b1e86006dfe7c74ad5e3544aa2bc74bd7213d1"
+    },
+    {
+      "path": "ComPallete/CaptivePortalManager.h",
+      "sha256": "9595273e03d3a5b948075203ba5bb6fc590bcf3aa191e94158e7075161a07a61"
+    },
+    {
+      "path": "ComPallete/CaptureMetadata.h",
+      "sha256": "929d38758f963b48b3e65073d8795fe9825d506712f848406f56f097701467e7"
+    },
+    {
+      "path": "ComPallete/ComPallete.ino",
+      "sha256": "0832e5e8d4ccbd2cb93b1c559713e8cbb157a28baa1fdcdea60629042f941080"
+    },
+    {
+      "path": "ComPallete/CommandHandler.h",
+      "sha256": "dcaaccdc3b8fb032ff08ebd8c27acc328e4507f7fa73f0605ba6193bd0c45ff6"
+    },
+    {
+      "path": "ComPallete/Config.h",
+      "sha256": "a6261282728131ed47befbf6207b00de6e5dfc9eb6391127fe729b6f967bbb71"
+    },
+    {
+      "path": "ComPallete/DeviceTrust.cpp",
+      "sha256": "c045eeae3c24930d31ad04c2e79e44b5db903ea9b46ebdb084df1ce9222f734a"
+    },
+    {
+      "path": "ComPallete/DeviceTrust.h",
+      "sha256": "065ca69e9a3dd15e81d0471a71570c29ac2516d3bf4e407ca1668a2f48e9d792"
+    },
+    {
+      "path": "ComPallete/EnrollmentValidation.h",
+      "sha256": "797b453df65760960ea334ac34205645777603d8d0ce8818dd64d660a159716a"
+    },
+    {
+      "path": "ComPallete/GatewayManager.cpp",
+      "sha256": "c20dadca3a63b978087fca145e2e359ec3c3c66fba9f78590c1b6f3029abe9f4"
+    },
+    {
+      "path": "ComPallete/GatewayManager.h",
+      "sha256": "8b74f1c54a5b8f905b700580eb128c5aad2bf8761a2b363b8ec0a6c954723e7f"
+    },
+    {
+      "path": "ComPallete/InflightDelivery.h",
+      "sha256": "ae304194e4eca2a2177ef38ed6d174be90163ce39d2fadc49bc009a5673aa24c"
+    },
+    {
+      "path": "ComPallete/LittleFsPriorityStorage.cpp",
+      "sha256": "b4151e0672d37072fe9670ebfe0b82eb2df9d093a7cf37750d54016bbbf00d5f"
+    },
+    {
+      "path": "ComPallete/LittleFsPriorityStorage.h",
+      "sha256": "1068aff9bbdb5a527d5603da9fdc4529cfd469b8f005630c264d9b26c901d570"
+    },
+    {
+      "path": "ComPallete/LocalAlarmStore.cpp",
+      "sha256": "7ce6833bceacbc35ce298924fa2c7ff7f64a8fb994712623a2fa342e03d70180"
+    },
+    {
+      "path": "ComPallete/LocalAlarmStore.h",
+      "sha256": "d144338c88e6c71dbcd26fe09e62dc1d8e99dcf9d1a41bcb1fc8dca058e1103f"
+    },
+    {
+      "path": "ComPallete/Logging.h",
+      "sha256": "b8d040f9c8eec0c9d40720917b05c6e95a410b42c09f8dffb900d2bd622e5550"
+    },
+    {
+      "path": "ComPallete/MqttUplink.cpp",
+      "sha256": "f9c43ced0376810df3d9f0f8558f2d98d37ddd5f6f4a4fe585698392d7969f82"
+    },
+    {
+      "path": "ComPallete/MqttUplink.h",
+      "sha256": "54e5d3b1dd624f3a115471b00fa45150f7051cf68bd820812f5c44c6ff79d35c"
+    },
+    {
+      "path": "ComPallete/NodeConfigManager.cpp",
+      "sha256": "c38483c68493b8a35941cf9e4e7bdda598cd71f5e5a3ee3891bcc09b43ebda4b"
+    },
+    {
+      "path": "ComPallete/NodeConfigManager.h",
+      "sha256": "d037a147aca8cad6165e20db2edce97a132cae648cd0588fe9666f61cf87c7a6"
+    },
+    {
+      "path": "ComPallete/OfflineBuffer.cpp",
+      "sha256": "6976fd1a868e0ec7aa0455834e90da96bfeef6b692d75f1efc9283bc224273e0"
+    },
+    {
+      "path": "ComPallete/OfflineBuffer.h",
+      "sha256": "00fb7dd1022854ad8c50e8097f7e3c720e11c0faa18fd5bab4a2585f97279650"
+    },
+    {
+      "path": "ComPallete/PriorityReplay.cpp",
+      "sha256": "d4e6beb094418ca6827b19f3d24693864ec1925271f6a808340b5e2edc683f0d"
+    },
+    {
+      "path": "ComPallete/PriorityReplay.h",
+      "sha256": "abcad9512b25763ee854501abbd67e8874a01581739cba8a24afb9657e535a1c"
+    },
+    {
+      "path": "ComPallete/PriorityStore.cpp",
+      "sha256": "d898b26fec10b58d8efaa843c69cea7a848f510808d47a8c4f690f13e11101b4"
+    },
+    {
+      "path": "ComPallete/PriorityStore.h",
+      "sha256": "9ebd9234f215090001cc2fa7150f33a1387bc14acbfc206391d7ff58af79221e"
+    },
+    {
+      "path": "ComPallete/Protocol.cpp",
+      "sha256": "68a43b00e4b1cfcd64dc931e97eda5d55f49c315fab5e8b758c0a35c6f558f39"
+    },
+    {
+      "path": "ComPallete/Protocol.h",
+      "sha256": "bd2960fe2506d1c11daf30e0e5245412b8710c55f06a30a2ab5ccc612f20bb4f"
+    },
+    {
+      "path": "ComPallete/RadioDiagnostics.cpp",
+      "sha256": "e39c4052e05041e6953d90980c085f717e26775c9e2fa4dd72ee3f26e30dfbae"
+    },
+    {
+      "path": "ComPallete/RadioDiagnostics.h",
+      "sha256": "5725e109e6a6f4e285138e6e7f14d9f79b2bb88b2a33f2a6b814ea2b02b9e114"
+    },
+    {
+      "path": "ComPallete/ReceiptValidation.h",
+      "sha256": "79d0ed3fcc32fad5d74074ca342860079a9e2e351d94d794f6a42d97540fc4d3"
+    },
+    {
+      "path": "ComPallete/RoutineStore.cpp",
+      "sha256": "c83ebd006a33be9730ec4b8568c77e40e56a1d72732d2b7d56ab2cf847337f32"
+    },
+    {
+      "path": "ComPallete/RoutineStore.h",
+      "sha256": "a0490407668cc146487d77bba7b2f43a91b0410c2c79e728d573b30abf807da8"
+    },
+    {
+      "path": "ComPallete/SafetyLogic.h",
+      "sha256": "bd62145d999cecf75f8e53f04aac5593146770b8dcd0628b6a0112bc661acc8d"
+    },
+    {
+      "path": "ComPallete/SamplingSchedule.h",
+      "sha256": "fc317cb7cd0247e087f1d8eff7ffcf0bf698f65c1d833a371f2be8fdc689133a"
+    },
+    {
+      "path": "ComPallete/SensorHAL.cpp",
+      "sha256": "10fa728aee11a32b250dd44f02ba6dc0184f35213051969c566bc08c73c152ca"
+    },
+    {
+      "path": "ComPallete/SensorHAL.h",
+      "sha256": "5e4ae1d9f544b3fc85cd1ecbbbb8ec7bbdedf07c73483405d27eb19fc02ab26e"
+    },
+    {
+      "path": "ComPallete/SensorRuntime.cpp",
+      "sha256": "348d4f0d548a1f7f27e4adc6a4f3df5760f2723c18f5a41c35ea8c87aef8d9d4"
+    },
+    {
+      "path": "ComPallete/SensorRuntime.h",
+      "sha256": "f62370e71f3f4b1b48cf9215df425decdd2c093cb443536781dff43c3db58512"
+    },
+    {
+      "path": "ComPallete/SensorWatchdog.cpp",
+      "sha256": "251a94e1a91adb28829be72aabbe0f86ae52ccfee20056e08ed7d9de8937231d"
+    },
+    {
+      "path": "ComPallete/SensorWatchdog.h",
+      "sha256": "e1891d2ae034b3ef1caaf959b4bd8d60389ede71899aeafb6e799f25b1bf4cd8"
+    },
+    {
+      "path": "ComPallete/WireAuthentication.cpp",
+      "sha256": "8cb6fbb8356a885ad57f75b06e41ec6d30ede03688a8d90f0761ee427aaa0cef"
+    },
+    {
+      "path": "ComPallete/WireAuthentication.h",
+      "sha256": "d2e263def6185065f501234ca985594cc15890e8ffca14b22f32b334f9745495"
+    },
+    {
+      "path": "ComPallete/ZoneTracker.cpp",
+      "sha256": "b2ecc21968312f1ed9b355721642c6f7a429b771ce88f0b9bf6213e4d44f1b18"
+    },
+    {
+      "path": "ComPallete/ZoneTracker.h",
+      "sha256": "fc4f6c15e5998f8133a6df4673dcdaa4c2a4bb1aa5c35c7dc117c204e2c26d61"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/bme68x.c",
+      "sha256": "bad525ea57fe57a5d7dda19d287781bcbab50fdbf2dedea737c16b206cbe0157"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/bme68x.h",
+      "sha256": "09ed6babf92955ced360790958e2e2f03efb85bc4f0a8a864a4151a905eaf0ca"
+    },
+    {
+      "path": "ComPallete/src/vendor/bme68x/bme68x_defs.h",
+      "sha256": "5f59c0bafbcc416c091a1a1cc40bb7362f0b48ea02ac7fa5197813f491de01aa"
+    },
+    {
+      "path": "README.md",
+      "sha256": "e65920f91bacfaa317882ae9f7694a380bf7fa555a26ea52d1691305919648ab"
+    },
+    {
+      "path": "SETUP.md",
+      "sha256": "7c94e03466bef66a09da0e6971c8824e955e5fb70e089ea71ceb6b6f5afa0cd5"
+    },
+    {
+      "path": "backend/django/.dockerignore",
+      "sha256": "865dbc9c3f37f71cf49ede3d2a378fd0edc0836473aa440dd3bc93aca40a13fd"
+    },
+    {
+      "path": "backend/django/Dockerfile",
+      "sha256": "7e514df02b5fd618973a23dc93c56aceb64862dba9e865900c29e047593a5be4"
+    },
+    {
+      "path": "backend/django/compallette/__init__.py",
+      "sha256": "10be0ee72f7a5939bfae45df52c742eb768bf488d8f204a43bc9dd17b3b69ef8"
+    },
+    {
+      "path": "backend/django/compallette/asgi.py",
+      "sha256": "6cb5edee50fa82a25cfae108a7353256850373d8228daebcb172755ff3ee2362"
+    },
+    {
+      "path": "backend/django/compallette/settings.py",
+      "sha256": "1225f5013a12b725d8ffecf79b9f1ec9f0b0090adb9d68da5c7cdeb9f1c140bd"
+    },
+    {
+      "path": "backend/django/compallette/urls.py",
+      "sha256": "afe3954679ed05a1d3d02d1318841347e82cfb6d8fd884a3252da2476223859e"
+    },
+    {
+      "path": "backend/django/compallette/wsgi.py",
+      "sha256": "b30984ad8c15494da4581e95f3f89cc4005350f972ad7931c4f6105b9ccd002a"
+    },
+    {
+      "path": "backend/django/manage.py",
+      "sha256": "0e2332db6996d3d30345860e813f977c02d1a058d737095f6ca2f98f948c5ed6"
+    },
+    {
+      "path": "backend/django/mining_api/__init__.py",
+      "sha256": "bf1505b82c6067c5476e395c571eb89036d00dcc7ceef6314a0f35b2af9f7f69"
+    },
+    {
+      "path": "backend/django/mining_api/access.py",
+      "sha256": "05ae329483328878f2941fcc00c39b0ddf19d36cf2848ec065febbe51e2a1a00"
+    },
+    {
+      "path": "backend/django/mining_api/account_views.py",
+      "sha256": "917f6ad47618b4c4a3b72eba4f3da631887455d52c76670e64fc06a2e6020534"
+    },
+    {
+      "path": "backend/django/mining_api/admin.py",
+      "sha256": "5ca986e4ad1968bcf7809eaebea08860149b4d9e7e6f8f52dd538d26b663e42e"
+    },
+    {
+      "path": "backend/django/mining_api/api_contract.py",
+      "sha256": "53f9d022936e233621e44e45431c7a875be88a7208253ecaadae8525ad836548"
+    },
+    {
+      "path": "backend/django/mining_api/apps.py",
+      "sha256": "611d65351ec62607dc7493736c165e635c27d11710c013d11f07670f3f6583ff"
+    },
+    {
+      "path": "backend/django/mining_api/assets.py",
+      "sha256": "86ffaf4c7e3454ce54864c484be6ab708195bd1204201f41f5feaa9a322546d1"
+    },
+    {
+      "path": "backend/django/mining_api/commands.py",
+      "sha256": "c738da8f1932668b98325b6f7f3e4ae3eb3dfae5b19e95159039b406ec48e7c0"
+    },
+    {
+      "path": "backend/django/mining_api/consumers.py",
+      "sha256": "fc2c07a74d395894406fc2d78c85c891b1a600e1c592a89b328d1ca952f059ec"
+    },
+    {
+      "path": "backend/django/mining_api/device_trust.py",
+      "sha256": "d15f6909ba4ff5e6bbbf8c08af47f14c9810b616c4ff924500fdd1975e1b4427"
+    },
+    {
+      "path": "backend/django/mining_api/domain_models.py",
+      "sha256": "065f251b218133fa3286b2f93778de3e741405dc35f3a195de965b061bf21839"
+    },
+    {
+      "path": "backend/django/mining_api/gateway_views.py",
+      "sha256": "5c6974cdb933672c45d84631bc774067688251e95c01c5b37ded5f27f587ddfd"
+    },
+    {
+      "path": "backend/django/mining_api/ingestion.py",
+      "sha256": "70ebe10f1255159e087eb6287b50400f77f5e9a1bdc6c585c5bd95fbae283475"
+    },
+    {
+      "path": "backend/django/mining_api/ingestion_diagnostics.py",
+      "sha256": "8e8b619fceed4cd6deb4cf7d6193abb556aeb2e4e385ed46f1409aa1981a5784"
+    },
+    {
+      "path": "backend/django/mining_api/installation.py",
+      "sha256": "effbfce22bc3fad9d64805afe3236f954a9eff9a774ddf3cd14036760da9aa6f"
+    },
+    {
+      "path": "backend/django/mining_api/login_security.py",
+      "sha256": "0045a89d8efaaff66877de66d169babd81a39adab0f2fcddc54cc9df364dc7a3"
+    },
+    {
+      "path": "backend/django/mining_api/management/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/bootstrap_pilot.py",
+      "sha256": "044b1b8e063ec74a194301bf0782361be3ff63f272441bf9c57a74ec4b941b36"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/check_deployment_readiness.py",
+      "sha256": "8d8fd4812d507af305ed8348b38e747e57f47d92a3ce44b8fee6084d968be0c4"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/check_worker_health.py",
+      "sha256": "34d81645bd0e72305dda0a6fa549136a0ae7e69b7813e2174a229329d0b5b5b4"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/provision_device_trust.py",
+      "sha256": "39829f83324e49bc3387976ab9b0cdbe4a4bf453fabcef4117020a731fba42b0"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/provision_gateway_credentials.py",
+      "sha256": "1b83862d028bc2a8be5b81f15efc58df22bb883ed156b01490f1d72ac86e34fe"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/run_mqtt.py",
+      "sha256": "478c539bd16c5e7c0e888f345404fe2f33fcc98fa926279340d0a08aeb41fabd"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/run_watchdog.py",
+      "sha256": "667c7ee66073aab2a534c813dfe2d9042ea861b89f256cb7709a9f7c4f2dbe41"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/verify_mqtt_integration.py",
+      "sha256": "c6dd447c3c7b40d9ea275a9b64b440d37e4a0fbdeeb131d5239e394571bc11d4"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/verify_pilot_capacity.py",
+      "sha256": "98809ae1e675f43479bc416bbbf43b2153d1220e99928aeff41eb785734beaf7"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/verify_pilot_delivery.py",
+      "sha256": "d0cce6e7f292c2ba3a0178dc83d265bc5aab2b0d895f0ec8b017749ffa9692e3"
+    },
+    {
+      "path": "backend/django/mining_api/management/commands/verify_pilot_restore.py",
+      "sha256": "3b88aaef23ae7f895f29e3aec007e4c4cd6c7ec00c3863adee0a86529114ace9"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0001_initial.py",
+      "sha256": "6176a8398d34ad365e266d9f5659bff1c4bbc5bdc7561f3fcdbb3790a8cf7e4e"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0002_provisioningrequest.py",
+      "sha256": "b86b91b5fd8dd16f1278e2409ce48970c114ce2b48c4cae58822dbb6846ab643"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0003_industrial_platform.py",
+      "sha256": "93c14be5fa7d8e1438309e63391f374c83333661dd78cec4fbed8c0ab4eb9b65"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0004_assetcustody_deviceassignment_devicecommand_and_more.py",
+      "sha256": "63b040efb908e3d8e0920efe53dc4db9710d3dcf7c53a5c381f8a537e2655de6"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0005_devicecommand_request_digest_devicediscovery_version_and_more.py",
+      "sha256": "9ebc8acc343612bd8e9f19be4b2c07b246b6405346689061683cc905422765d8"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0006_node_latest_gas_resistance_node_latest_pressure_and_more.py",
+      "sha256": "62aeb6030415b01514334b62f6c879b300d3030b96c2927ea8e4ed62c9c4934b"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0007_personnel_operational_role.py",
+      "sha256": "c041727096bcdd26fc2b51371381fbd69b27460dc47a37af07ef7b52d9b2ce96"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0008_measurement_validity.py",
+      "sha256": "074397768cf4ed4d1484b5afe76493406fd353bf9b1fbd9f4db3a6e4ce0d61b9"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0009_node_diagnostics.py",
+      "sha256": "4089952ee73d923bf58283540f8f73f261b5cceab2f4ab1f5a03245b2bad7f1b"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0010_event_body_digest.py",
+      "sha256": "27cb5d79274d6fdd8139e52e61458ea2bc1afca56364522893dcc5ccce96a597"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0011_observation_capture.py",
+      "sha256": "90bcca0b6637b97f79b2631189c036fe31f7474059db6e26c400f2ca34c366c8"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0012_login_attempt_state.py",
+      "sha256": "5fc372174c8295a58a5ddd4a3006f6e5b45c27e77d89cc05eb7da75f7e6cd219"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0013_worker_health.py",
+      "sha256": "fc6e7b6f1ac4e09243e3e9cdfe3c2d8a22b786ad0122f0610945f3b0ff1979b0"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0014_rejected_event.py",
+      "sha256": "a0a624615cfa3131ee4ea9a26870b75be868831a48399d25d476397828bff6bc"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/0015_pilot_query_indexes.py",
+      "sha256": "88de03c288d9977cf0e7e694a4e443a96835e00da6e42a006337d5c03319d85f"
+    },
+    {
+      "path": "backend/django/mining_api/migrations/__init__.py",
+      "sha256": "685829c294d23bb1fd8d8287cd0250a89a512b63d605432084c38ab8234a1a47"
+    },
+    {
+      "path": "backend/django/mining_api/models.py",
+      "sha256": "21bd7c62580be989a7937d0db1da3adfae4bc27803389c6ef4758efd50ed8a54"
+    },
+    {
+      "path": "backend/django/mining_api/operational_receipts.py",
+      "sha256": "412efa502e1c08dfd68e4c400896ad0028e0e33897110cf9687fabaf8e15926c"
+    },
+    {
+      "path": "backend/django/mining_api/operational_wire.py",
+      "sha256": "7fe4a6515c9bdf51f27c82d7226e4a0a7956dc26c8aa9129541e6f29ac5bea0f"
+    },
+    {
+      "path": "backend/django/mining_api/operations.py",
+      "sha256": "e65bd90e69cf68683da6eacbd619d736dfa83420ffc555bbb764f650e43d02a4"
+    },
+    {
+      "path": "backend/django/mining_api/personnel.py",
+      "sha256": "71063842190279a1c11f85a477c2c4a24c9419a17965d24d3a26442eff5257ff"
+    },
+    {
+      "path": "backend/django/mining_api/platform_views.py",
+      "sha256": "697a64951f6c2e20ab97543a4f68efd5e07406c908431000ce9424d75054dbb9"
+    },
+    {
+      "path": "backend/django/mining_api/routing.py",
+      "sha256": "0f283ebf162d39131e75e59229d2f8922f69f9a61b6cc0594a689dce761af472"
+    },
+    {
+      "path": "backend/django/mining_api/serializers.py",
+      "sha256": "f4f5d7c2f17ffec447ba01f3168b1fd6ccf030d3ad81f843333d12e26ef8ca9b"
+    },
+    {
+      "path": "backend/django/mining_api/test_assets.py",
+      "sha256": "56f7e26ec37e3e4fdc1b31dddbafa3a47f4ac55d9c94032395314741a8fc3494"
+    },
+    {
+      "path": "backend/django/mining_api/test_capture_time.py",
+      "sha256": "078fcc494b880c7f8a3a567184a0966a6479003ab07c19d1333fe09c527e33d5"
+    },
+    {
+      "path": "backend/django/mining_api/test_contract_integration.py",
+      "sha256": "5c2bcee80d3aa602e742d0bff8dc5359c361f2f079d62b21c031420ab8ddc228"
+    },
+    {
+      "path": "backend/django/mining_api/test_deployment_settings.py",
+      "sha256": "e3dcca11d115115d1c06fbcf7df00dc9a9586fe6cae9a079905f145e40cb17e2"
+    },
+    {
+      "path": "backend/django/mining_api/test_enrollment_security.py",
+      "sha256": "2066f93c56e747c9a6e731b38b4824b60e41f9dbf4a5f6c7b0906d5a03f48999"
+    },
+    {
+      "path": "backend/django/mining_api/test_event_receipts.py",
+      "sha256": "6180039a2cc9d416f0134bb05bfe0dad24cb0334efbf324b2742e66f1d7407f2"
+    },
+    {
+      "path": "backend/django/mining_api/test_ingestion_diagnostics.py",
+      "sha256": "f68009ff5b6d46c5b192b2ddc934ca7945e48b532f0ae3da98e6e43342b3c9df"
+    },
+    {
+      "path": "backend/django/mining_api/test_login_security.py",
+      "sha256": "26e3e04a325fd6ea2f04fbe4bb3b0912e2a8180b67d5f8b564faa056c5cf63b1"
+    },
+    {
+      "path": "backend/django/mining_api/test_mqtt_diagnostics.py",
+      "sha256": "fe9b6607381a6d41bfc8ac8000d7a7227a6a4e4530d9409ea659c0baad514b25"
+    },
+    {
+      "path": "backend/django/mining_api/test_personnel_migration.py",
+      "sha256": "342ab8077e2c97bc5ac5ca8e43bc28b7686ca2873e4f41cc31fc264aa3794fd2"
+    },
+    {
+      "path": "backend/django/mining_api/test_pilot_capacity.py",
+      "sha256": "321d9a77bdd340f0667c9aed6cec850dfc03bfef37a8cea1fc57877cf5f902b9"
+    },
+    {
+      "path": "backend/django/mining_api/test_pilot_delivery.py",
+      "sha256": "cabe566eb041a7773ca1b3a698ddbd0878b68a27191164171c5a8957e61887e7"
+    },
+    {
+      "path": "backend/django/mining_api/test_pilot_restore.py",
+      "sha256": "6999f86b07ade594851e6fbca133c43fdd124b8ab4a326a371299b85a9896128"
+    },
+    {
+      "path": "backend/django/mining_api/test_platform.py",
+      "sha256": "52f1412f9cdb59f113e2f362025c8811385fe3e39b6574641d0efa52835f5620"
+    },
+    {
+      "path": "backend/django/mining_api/test_query_efficiency.py",
+      "sha256": "d81ef60f8fd374446d696c764c69e7a5b8ef40bbb8e74b5c544015e7df4ba085"
+    },
+    {
+      "path": "backend/django/mining_api/test_queue_diagnostics.py",
+      "sha256": "c299546e248f10060e5d17beca929a4f5e90e41ecfa701b8b3f7daf343d17f5b"
+    },
+    {
+      "path": "backend/django/mining_api/test_sensor_validity.py",
+      "sha256": "84d034afbb411efc2a12fe9ef6cb12e0443c877a546c379cd6efef389e7cc2aa"
+    },
+    {
+      "path": "backend/django/mining_api/test_v2_tracking.py",
+      "sha256": "1fafbfe077a58f08e6b52ba1b0c961669e62304253a5dc43cca02f8787706414"
+    },
+    {
+      "path": "backend/django/mining_api/test_watchdog_supervision.py",
+      "sha256": "4e8a755d014d671e4470a486602a52085f6198e4a00ac351a052d4db2cce0a1b"
+    },
+    {
+      "path": "backend/django/mining_api/test_wire_v3.py",
+      "sha256": "9b6a3d5cd23e150c7e2fbfc88e4eabb41f1b89f407c6eee2a9e22e4aafadbaa3"
+    },
+    {
+      "path": "backend/django/mining_api/test_worker_recovery.py",
+      "sha256": "afc5f2977deff485d46d72e5ff281237f4efd5634f5de7351be2526df667f12e"
+    },
+    {
+      "path": "backend/django/mining_api/tests.py",
+      "sha256": "afd3ce5b45577a35930f01b3cda8cbd5003593b51cb1cc3a1eee1306385096fe"
+    },
+    {
+      "path": "backend/django/mining_api/time_policy.py",
+      "sha256": "f601c704991ffe0c94b7f2f0c9af04f64f6f000e32f6d6698f047b44ef567717"
+    },
+    {
+      "path": "backend/django/mining_api/urls.py",
+      "sha256": "dc8e9764ab06bd2b2fb7781f07d7ed429bb15947967bdcbecdcbb74345dee510"
+    },
+    {
+      "path": "backend/django/mining_api/views.py",
+      "sha256": "16a34b97564f8c40592f4f2adbabd3074bbe0d9d8d94756da3fc4cbafe810c46"
+    },
+    {
+      "path": "backend/django/mining_api/watchdog.py",
+      "sha256": "d5e7f58f4b29b96d231c67f23421a1357014e808d31940ef482020081cd1b70f"
+    },
+    {
+      "path": "backend/django/mining_api/wire_validation.py",
+      "sha256": "df86770ce4e15d2114f5028f1f0d2a6e08b619bd77dfb2545d82a2225422844e"
+    },
+    {
+      "path": "backend/django/mining_api/worker_health.py",
+      "sha256": "d7c8b0f781e1490845e71f7e8d31fe50508c1b6344bad93b9d4ef070494f3c81"
+    },
+    {
+      "path": "backend/django/requirements.lock",
+      "sha256": "65c20bd349da791a2cea4321513ebb6dcd0c75c485a505f1c4ab6b0971626026"
+    },
+    {
+      "path": "backend/django/requirements.txt",
+      "sha256": "4b838478fac50f282284a607d1adcc8878203956ecf1d79b055c0e87410a1840"
+    },
+    {
+      "path": "backend/rocket/README.md",
+      "sha256": "47e80c2e41860d5734ba2ce6fdbdd9bb1a57326ef0bf5096b3382501f505e696"
+    },
+    {
+      "path": "docker-compose.dev.yml",
+      "sha256": "dc9b0fa44e1e93fb3b7692ade3476a318375bec2857165b33009b31aab180a3b"
+    },
+    {
+      "path": "docker-compose.mqtt.yml",
+      "sha256": "ebfbd451a21903b1bf0b1b330c58162dc5cbecf4dc8110b972dee36c48268d41"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "342b39929cced13306d32940067274796cd011f6058be14759b9e1d404c7fc93"
+    },
+    {
+      "path": "docs/api-integration-repair.md",
+      "sha256": "e7a59c384672d3504cbd804548f054e4c2a40e26dc2304a33283a03608efa6d6"
+    },
+    {
+      "path": "docs/pilot-backup-restore.md",
+      "sha256": "4f2e4925ad113faae864370e2b98962f7885d574a9fb21bbce106bda9d188057"
+    },
+    {
+      "path": "docs/pilot-cutover-package.md",
+      "sha256": "dc8ab5218da0afaa8765e006fb023c3f079478637b165ab658944066c66561a4"
+    },
+    {
+      "path": "docs/pilot-database-capacity.md",
+      "sha256": "06b42a643790e1c84fe1bb69b97b819fe8feb7a915a5816abc579b1848c36fd3"
+    },
+    {
+      "path": "docs/pilot-failure-matrix.md",
+      "sha256": "25d21105496f4055ab0539f7e7d564c729c21f2f3e6c7ffda1a76797bf8ef554"
+    },
+    {
+      "path": "docs/pilot-goal-c-bench-checks.md",
+      "sha256": "ac55c20119a55eb3f7dd6e29116b8b8ce0ba74dc7b97ca69f6deb7a9db1f0826"
+    },
+    {
+      "path": "docs/pilot-goal-d-bench-checks.md",
+      "sha256": "f7a455f2fff8caa32506743a1ca42e5e3bf05d44132629c8fefe1e673ef95519"
+    },
+    {
+      "path": "docs/pilot-goal-e-bench-checks.md",
+      "sha256": "e16d49abb8105ce27883895798bc76186488cacc1523d8ef019975c66c2bf894"
+    },
+    {
+      "path": "docs/pilot-goal-f-handoff.md",
+      "sha256": "c909e9be6867d9f45b5650c71de7948ed9c1f922a15c1f27e8ec10ebbe2e2a57"
+    },
+    {
+      "path": "docs/pilot-hardening.md",
+      "sha256": "3ebdc3900b861eb32afb70793baef7d52ead4142b28aafa8d74bf6c491af172b"
+    },
+    {
+      "path": "docs/pilot-security-contract.md",
+      "sha256": "d33368e4e5c23e04fca929c3572aac242c78e41a186ecb784edb9d788c489507"
+    },
+    {
+      "path": "docs/platform-implementation.md",
+      "sha256": "7f9fc507f796b978bd90bcbe75806174fe7bfe70e089cfa4b44fc70fcb98ea83"
+    },
+    {
+      "path": "docs/verification/pilot-b1-2026-11-30.json",
+      "sha256": "088070b06029367652032ffbc8a358f250b756c0913945803deef47a72caf287"
+    },
+    {
+      "path": "docs/verification/pilot-b2-2026-11-30.json",
+      "sha256": "1618a1e01fbb9c2009c9be00e40d8bced47a55e8b09e6dde6348c01acb46fd2e"
+    },
+    {
+      "path": "docs/verification/pilot-b3-2026-11-30.json",
+      "sha256": "41cd38b20e167eb700b15e756cbc5faba2c58f3b97d0f701e886fd384989d1ae"
+    },
+    {
+      "path": "docs/verification/pilot-b4-2026-11-30.json",
+      "sha256": "a320d9ec3e6f1f27aa73936bdd350a37a4ab7b2820e3f2c4df4a452f841c147c"
+    },
+    {
+      "path": "docs/verification/pilot-b5-2026-11-30.json",
+      "sha256": "a5b2601af05f4c898eebd789ad9ea92b6bd3a6c74cf93eeea782e338d249281d"
+    },
+    {
+      "path": "docs/verification/pilot-baseline-2026-11-30.json",
+      "sha256": "0753f9215fb4f12f40a791c5ad7c44907c3ab5848a3c1497669bc81f45dd5649"
+    },
+    {
+      "path": "docs/verification/pilot-c1-2026-11-30.json",
+      "sha256": "1005d591c9cb28c896c3548c0db9a7b511698db836cb44045f4727ae05e3d283"
+    },
+    {
+      "path": "docs/verification/pilot-c2-2026-11-30.json",
+      "sha256": "f118f53db8175e43eb0836d09f1d16c9c8547cab79f3a1dc39c28a314ab93cea"
+    },
+    {
+      "path": "docs/verification/pilot-c3-2026-11-30.json",
+      "sha256": "c5639387c06186ef3f79c754786884bc09f4bc97354e2d8ffe17268b8597d7e3"
+    },
+    {
+      "path": "docs/verification/pilot-c4-2026-11-30.json",
+      "sha256": "aadf05195df537f830420e25ca01ee1f8a7d100bdffcc286e57922874d821fe3"
+    },
+    {
+      "path": "docs/verification/pilot-d1-2026-12-01.json",
+      "sha256": "963648ea261cd476e4cfef7ad1ce12d23ae8aa40a69895526c7b991b1f6dd318"
+    },
+    {
+      "path": "docs/verification/pilot-d2-2026-12-01.json",
+      "sha256": "a049ac7ae9093e0032f5004db279d8d0208f2050f69d98c15ab0666201978163"
+    },
+    {
+      "path": "docs/verification/pilot-d3-2026-12-03.json",
+      "sha256": "2277c19c6917c8be60a48f59bfd5ee33711e1bf6948d5885be5b0e9b070ffbeb"
+    },
+    {
+      "path": "docs/verification/pilot-d4-2026-12-03.json",
+      "sha256": "79164f76a61f7242c8d89da12404f053a9d1fa16d3c27acaddbc07a48252ee99"
+    },
+    {
+      "path": "docs/verification/pilot-d5-2026-12-03.json",
+      "sha256": "cbe714cd96c6cf234179775601a6991047823f7f3c470547c693bda64870bd7b"
+    },
+    {
+      "path": "docs/verification/pilot-d5-benchmark-2026-12-03.json",
+      "sha256": "89f314ee05a894c4dd23935642d880c3d0452f110fdf30185cfd9734c40495b5"
+    },
+    {
+      "path": "docs/verification/pilot-e-cleanup-2026-12-05.json",
+      "sha256": "ff208f76d5ae237db431a9055bbe14a3a13cbdaca10ee55ea8f78f7939270b00"
+    },
+    {
+      "path": "docs/verification/pilot-e1-2026-12-04.json",
+      "sha256": "e9362e79eba5648ff03603cc66086384e59aeec7ace3d3710c7d1858c79c5c10"
+    },
+    {
+      "path": "docs/verification/pilot-e2-2026-12-04.json",
+      "sha256": "93b5e49b3a2218b452d71fa7fd39c8e40247ea35d737371cf06d41fc628ec0d3"
+    },
+    {
+      "path": "docs/verification/pilot-e2-proxy-2026-12-04.json",
+      "sha256": "f134d92cfc02d71b66e9c420cce2e6377e7f0aa67d98a8a050dcbbd08f793bf1"
+    },
+    {
+      "path": "docs/verification/pilot-e2-runtime-2026-12-04.json",
+      "sha256": "2fe81914c46b05eb42ffc31cfb3583becd3b0c1d8521f3b44a43aa458db6cbb6"
+    },
+    {
+      "path": "docs/verification/pilot-e3-2026-12-04.json",
+      "sha256": "b88fde68393e5155270b6b92aa74b96c7705dff2808b6350e0a4ed5d1863781c"
+    },
+    {
+      "path": "docs/verification/pilot-e4-2026-12-04.json",
+      "sha256": "d7f3298d04fc299ad80bfbf5ee9a46124e286628297b3c62a2a47e99d4a74b66"
+    },
+    {
+      "path": "docs/verification/pilot-e4-restart-2026-12-04.json",
+      "sha256": "74f96420b68f1d1fbff3086efa9a79bbe84263830ca47f4abb39b0b5eccc9019"
+    },
+    {
+      "path": "docs/verification/pilot-e5-2026-12-04.json",
+      "sha256": "25d935914e21ae73a3e8efa2c715a080babc71d07da614b2da9dc3b83e6a49c0"
+    },
+    {
+      "path": "docs/verification/pilot-e5-runtime-2026-12-04.json",
+      "sha256": "f3bee2952e962cd229fc1f384ff6b481e63cae1eae08c2a8dd9157766db5341c"
+    },
+    {
+      "path": "docs/verification/pilot-e6-2026-12-05.json",
+      "sha256": "425e8cfce0c5b05ebd1cdc5a05b531e1aed2afd3c4c1e030a9da53fc1d60b450"
+    },
+    {
+      "path": "docs/verification/pilot-e6-integration-2026-12-04.json",
+      "sha256": "840cf22f98414f5eb6892a17fce2ec69eedbf1ed75c525a31e028161bca99459"
+    },
+    {
+      "path": "docs/verification/pilot-e6-processing-snapshot-2026-12-05.json",
+      "sha256": "aa7a60acc5fceb21d43633695ecfac35ed32a4de24a8b679222c4306a796fd6e"
+    },
+    {
+      "path": "docs/verification/pilot-f-closeout-2026-12-10.json",
+      "sha256": "fc5989e5169cad92449610015340cfffeaffd45dafab9f4718c6dd0301a56363"
+    },
+    {
+      "path": "docs/verification/pilot-f-docker-resume-2026-12-06.json",
+      "sha256": "115a721649a1deb932750fed0b0d0a66d5faae939f338691913d3f8d7d1d9d1e"
+    },
+    {
+      "path": "docs/verification/pilot-f-lab-checkpoint-2026-12-06.json",
+      "sha256": "28cf58f4cb2dda70ae9a83e12dafe901a59df724e05dae732f77e49059856b4e"
+    },
+    {
+      "path": "docs/verification/pilot-f-partition-audit-2026-12-10.json",
+      "sha256": "73bf5b8a753751db8671ed26c1d5a18a1b8a8a7d167ba7ed4798664b14bc78ea"
+    },
+    {
+      "path": "docs/verification/pilot-f-schema-inventory-2026-12-10.json",
+      "sha256": "6589691782c193e29abd8546dfb00322b793e176fccfeb36dae654b696792ac3"
+    },
+    {
+      "path": "docs/verification/pilot-f1-2026-12-05.json",
+      "sha256": "e45649c6d29426d808d6ea330c34ae53b0a231a48a26d2e465a8c5445feb0305"
+    },
+    {
+      "path": "docs/verification/pilot-f1-query-plans-2026-12-05.json",
+      "sha256": "4d175ca4e38b94ce69cf645e4d5c5eedfa71194b72be88c8b147f721563cdd1f"
+    },
+    {
+      "path": "docs/verification/pilot-f2-2026-12-06.json",
+      "sha256": "f5864e0371cc881e309db19f3fddd8867571a83e54c36fd41c92069210a1078a"
+    },
+    {
+      "path": "docs/verification/pilot-f3-2026-12-06.json",
+      "sha256": "bc0203f8c27e62b661c3d80831060f4aa1e32d57144c79348dad0cce1b415a60"
+    },
+    {
+      "path": "docs/verification/pilot-f3-command-clock-2026-12-06.json",
+      "sha256": "938cb5fd2ab89fe34d568a14eaf76ba87c88d951543ca617ed43eefb3f7a9d69"
+    },
+    {
+      "path": "docs/verification/pilot-f3-integration-2026-12-06.json",
+      "sha256": "fe2e99ca0ac55759e77b0979fe1a8113012bd00dc9bc9483b782e6843ca53511"
+    },
+    {
+      "path": "docs/verification/pilot-f3-native-2026-12-06.json",
+      "sha256": "788b9f66400c711953430feb7090b9c6c4c0a3120a27b7936ccaceebfb1b3b4b"
+    },
+    {
+      "path": "docs/verification/pilot-f4-2026-12-06.json",
+      "sha256": "3549b7f7b2f3cf21a4f7bf2012a102c86dacd167a2688dcd0ac9efdddfb82064"
+    },
+    {
+      "path": "docs/verification/pilot-goal-c-source-2026-11-30.json",
+      "sha256": "20eed18ea5b6e7197dab160306166ef5365edf8a7e16f1be04594ce32251a9bc"
+    },
+    {
+      "path": "docs/verification/pilot-goal-d-source-2026-12-03.json",
+      "sha256": "0b384d451affb7c0922fed642b62f58ad6190a2ded9fde0eea39a6286fbee854"
+    },
+    {
+      "path": "docs/verification/pilot-goal-e-source-2026-12-05.json",
+      "sha256": "107d59c5c5f7f5e39ddb50bab917dd919c1e95cff7b98aed90b946064dbda1a5"
+    },
+    {
+      "path": "docs/verification/pilot-goal-f-source-2026-12-06.json",
+      "sha256": "ff6cc242bd0955cc5ae72ce39d716877d7ae649cef80c72c23ce02ee63bcddf3"
+    },
+    {
+      "path": "frontend/react/.dockerignore",
+      "sha256": "694e2cf090e2f4e796761e7fc1062d97c0f80c2899332c80f98d042d0c0c0f83"
+    },
+    {
+      "path": "frontend/react/Dockerfile",
+      "sha256": "8ab82847c37d89f9b0f1a214e989c9cc9f43aae9c3032ea9f1a11be5b43d269d"
+    },
+    {
+      "path": "frontend/react/nginx.conf",
+      "sha256": "861d371bb15d60f32e5441f19b467966b551bc1efadc65ac6e3ed2c8ec381c9f"
+    },
+    {
+      "path": "frontend/react/package-lock.json",
+      "sha256": "09e5a5ab8926db39c704f5ff3118008e6ca14ffd8e8d435d7af3a012045dc087"
+    },
+    {
+      "path": "frontend/react/package.json",
+      "sha256": "66d5bcac69d565ce12856a8059ffbbb87544c207062a3dc2ecf2a7a46ad6fb37"
+    },
+    {
+      "path": "frontend/react/playwright.config.ts",
+      "sha256": "d067cd7557d1fbc588161e862057c33da9aaec203e09347deb648a7a4b9ca6dc"
+    },
+    {
+      "path": "frontend/react/playwright.goal-f.config.ts",
+      "sha256": "4acc6a079fe2ece6adc949fa6c04e3c2ccdbd3198f3bcfa87fc72bc9c587f65f"
+    },
+    {
+      "path": "frontend/react/src/App.tsx",
+      "sha256": "49dbb3d96cb29f347a648409f15f6b12508d4591fca12c6506143952f6dbbaef"
+    },
+    {
+      "path": "frontend/react/src/buildInfo.ts",
+      "sha256": "5237c06d0004c42ce19b7bb59287d5c731f4faa6dee45a39e18eadfd32c961ed"
+    },
+    {
+      "path": "frontend/react/src/components/AuditFeed.tsx",
+      "sha256": "dcb9765e453270ece966b6abc79da6f7c140c3011b9c767975579f61686d6028"
+    },
+    {
+      "path": "frontend/react/src/components/AuthGate.tsx",
+      "sha256": "25776aa5592cd17e72514aaca7eff51756a110003760e062d0d60caefaf8be6e"
+    },
+    {
+      "path": "frontend/react/src/components/CommissioningModal.tsx",
+      "sha256": "41fa0ab2668b4684044ca54cfc2a737a885921afe0a7b26e7b1a135ecd48d1bc"
+    },
+    {
+      "path": "frontend/react/src/components/EmergencyBanner.tsx",
+      "sha256": "433a7d2d62ea80de7f7566ae2d942486abae9e7d0ab590740dd933444553c293"
+    },
+    {
+      "path": "frontend/react/src/components/Header.tsx",
+      "sha256": "c2f602c6ccb3bca00e6c3aa8b290920432f9857a25bd93e6b4f55ff9205a4414"
+    },
+    {
+      "path": "frontend/react/src/components/KpiMetrics.tsx",
+      "sha256": "f6d7c714847909e69fbbf1aba3b22bc47bd1f8d6f8c655e31ff5e1a6f6bc577b"
+    },
+    {
+      "path": "frontend/react/src/components/MinerDetailsDrawer.tsx",
+      "sha256": "f6f1201187e1d4fd5173ace5a4a2ef67bc453db81eff0a5422fd857861137ca0"
+    },
+    {
+      "path": "frontend/react/src/components/Modals.tsx",
+      "sha256": "5ded42107144b9f807599cb55c491bc8aa74e61604c7f2b7bc735a0568ec9fe0"
+    },
+    {
+      "path": "frontend/react/src/components/PersonnelMatrix.tsx",
+      "sha256": "c974d4f4f920db8084a954b675a102df0d4417d4307d0e93db30028358d5c90b"
+    },
+    {
+      "path": "frontend/react/src/components/PrimaryTimelineChart.tsx",
+      "sha256": "4a91e3972649425e805241ed8c71c361048088991b4f819e7c50a1be0d0ae57e"
+    },
+    {
+      "path": "frontend/react/src/components/SpatialZones.tsx",
+      "sha256": "09ed51e4f44170ddff542df88c3c3aeb150ae24c39c7b01ec38d9cc06567f0fb"
+    },
+    {
+      "path": "frontend/react/src/components/TelemetryChart.tsx",
+      "sha256": "ef5868648afd7f226f665855c99c533f5dc3481fd7944921a3ac756582794491"
+    },
+    {
+      "path": "frontend/react/src/index.css",
+      "sha256": "82259003431062719d93ee5ee1867a28982b60d30d6fa8bc57021079b0bf3ce4"
+    },
+    {
+      "path": "frontend/react/src/main.tsx",
+      "sha256": "4a7abf9a7f6ad5fd7d2737f5347f719b5a5ab0c2f8d8df9a8944b89b811f2053"
+    },
+    {
+      "path": "frontend/react/src/pages/AdministrationPages.tsx",
+      "sha256": "3f9d368a8d69af9adda5118f83ceaf56250d4c09d014bac646a596ea752f503a"
+    },
+    {
+      "path": "frontend/react/src/pages/AlertsPage.tsx",
+      "sha256": "bfabd5674f8e01fc4650f3c838cd08bac25132576238516ba9de075b5704d697"
+    },
+    {
+      "path": "frontend/react/src/pages/DashboardPage.tsx",
+      "sha256": "51ea271c45c52ef22589faa24e6fa73c5f42ffa55e0e52cb31a4ab7abafcc3f0"
+    },
+    {
+      "path": "frontend/react/src/pages/EntityDetailPage.tsx",
+      "sha256": "4d587853eacafa7261898021bc6ea494a370fd189c965bbc4cf452fcac6334f7"
+    },
+    {
+      "path": "frontend/react/src/pages/GatewaysPage.tsx",
+      "sha256": "c6421564b3d5b898a77365c97226fb14bfaa5c64c3a377a46f58f8be878aa4eb"
+    },
+    {
+      "path": "frontend/react/src/pages/MonitoringPages.tsx",
+      "sha256": "74463879ea27dfebdd90bfb24701493f61eed12c1f9b40891ee7d4b3af8b9d84"
+    },
+    {
+      "path": "frontend/react/src/pages/TwinPage.tsx",
+      "sha256": "19dfc19639bfb84787a14789bb014fb90f6d35989562f601070beaf6d6277e77"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/AssetActionDialog.tsx",
+      "sha256": "6c36005d6bed0ff399bd01145b5a9c4a5236594b4a6835737c04932878ce1faf"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/AssetDetailsPage.tsx",
+      "sha256": "b187b55b4c2570b1be881279705f41d5057cb9034f03d2d6deafb315a74b2b99"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/AssetsPage.tsx",
+      "sha256": "a8d8957cb46f6383b2353c8098265f68c4e6ffc72aefa561fc234fb69030cca5"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/assets.css",
+      "sha256": "afd57e9b1ff0e29ded0c5cf54781ff11e75253fc3649e68b5e8ee3dc0578d6b3"
+    },
+    {
+      "path": "frontend/react/src/pages/assets/workflow.tsx",
+      "sha256": "76488093097e6bb3a609c05b2ec3f786936d3caeaa9355e0d5b3282e1681998c"
+    },
+    {
+      "path": "frontend/react/src/pages/dashboard/DashboardPanels.tsx",
+      "sha256": "8460df383b691e9d1076363c9b89804645c32b2892c19fb0a61018dfe677f7b4"
+    },
+    {
+      "path": "frontend/react/src/pages/dashboard/dashboard.css",
+      "sha256": "847318df3410025ec1ce105f65607c628716bd04267840280b113ab6517a416e"
+    },
+    {
+      "path": "frontend/react/src/pages/dashboard/dashboardModel.ts",
+      "sha256": "4a7b850309c8040d7637b0a5d6d5480a0db72c3fb00eaef786876a56962e08ae"
+    },
+    {
+      "path": "frontend/react/src/pages/environment/EnvironmentalPage.tsx",
+      "sha256": "96e657cc1d9cd06b0ec75020dc4b8773e3d07610903c8638bcaa7e0e74413d76"
+    },
+    {
+      "path": "frontend/react/src/pages/environment/environment.css",
+      "sha256": "a183ffba24988dd73d89e87af45af709e5fbced01146a73be8c3fd89040bef25"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/DeviceEvidence.tsx",
+      "sha256": "fe624f60881d4539387c9a466f71a4918438fd098af8c65a8cce1edb5f399017"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/ProcessingEvidence.tsx",
+      "sha256": "24e8666cbf7fe0c750641ce2144a876e5589fca6133f8ead8b00ca37ea0b4aeb"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/RegistryPages.tsx",
+      "sha256": "684dce431cc9229b46782cb2c309ae3af0911e60baa4fa2e44d289eafbc54cc9"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/infrastructure.css",
+      "sha256": "26163e5cfb9b7984d30477baca32573df85b5f35f44a737765804b22035dfe55"
+    },
+    {
+      "path": "frontend/react/src/pages/infrastructure/registry.ts",
+      "sha256": "236ffdd0f7409689554eb13af2e9c805e361e93954b60c560b882ddf25da2e78"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/PersonDetailsPage.tsx",
+      "sha256": "518b33951802c5f94ab5dbbc843a95d69281a20220844e2cd9a583cf8de6c46d"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/PersonnelPage.tsx",
+      "sha256": "aa86baa7318007618825f25ba6b2a4fbcdfc0f4e5efd8cce837909ff1edf5dbe"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/personnel.css",
+      "sha256": "2e95cc755bb492b424b92f7272fed752f89bc3e5fba248966183090121302fd6"
+    },
+    {
+      "path": "frontend/react/src/pages/personnel/workflow.tsx",
+      "sha256": "138e6736820e6911978db6cd5a4b602b074781eb28476bb3eec48783ee88e831"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/NetworkGatewayTab.tsx",
+      "sha256": "4eb681c06990c6f86a37f5dd17c0c53e98ff02ff758fc44140a8f6f8f6e5499c"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/OperatorPreferencesTab.tsx",
+      "sha256": "35af471e151cdaaf3c18776ac053685fa2919be8f2afbdfe81a693ce9f9f4e00"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SafetyThresholdsTab.tsx",
+      "sha256": "3cf5f133b988d743c4fd1ddc958ba512bc5c38e208e293c1e88d788462ef06dd"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SettingsPage.tsx",
+      "sha256": "92ff6a25396d6be1a87afb74167834060d96831a65c6fdec4924e8840215d2ad"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SiteProfileTab.tsx",
+      "sha256": "16a2c3afbb07d541c4412d207c9d9326d760b0437701b15d9b10387e6a7a6957"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/SystemIntegrationsTab.tsx",
+      "sha256": "464955c155ec5a67be1687aff726aebc7cd07e8f7866c056a100aac88dec0674"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/audio.ts",
+      "sha256": "fcdfd9a50ac8fd22f0d632a80e7b4d5ceab00c539a02bd1f6867da7369cf5460"
+    },
+    {
+      "path": "frontend/react/src/pages/settings/index.ts",
+      "sha256": "b00b26be7e3309cb95ef5563d399d7a949637d07a50c9cc031ad611279031be5"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/PlanMap.tsx",
+      "sha256": "877cdc7f094a6e937a6188127a5a306416aa603368871ef921311a767972ad66"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/SchematicMap.tsx",
+      "sha256": "a3a5cb7023204964e03f7abcb26c7a6e687c9396dd404542de8cbe4b91449484"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/model.ts",
+      "sha256": "d947a919fdab4ded333136f06cdaf37ef331fefe59945999354321f4e30be58c"
+    },
+    {
+      "path": "frontend/react/src/pages/twin/twin.css",
+      "sha256": "e520cd3616f0e2dfe3aa29703746d7b3eb2cdfc9ca05145d7288ecc3b9cf76d2"
+    },
+    {
+      "path": "frontend/react/src/platform/AlertSessionContext.tsx",
+      "sha256": "33c63368a0bcffce53b47ff29b2f2b10fcff5b5d503d3dc00030b7d8e8b94594"
+    },
+    {
+      "path": "frontend/react/src/platform/AppShell.tsx",
+      "sha256": "8c5cf71b2e81bc99e35eaa245ee791eb092beee86a95666a867dce73bcd63035"
+    },
+    {
+      "path": "frontend/react/src/platform/BackendConnection.tsx",
+      "sha256": "080d8ab3b2f776cb1ee6348622f3cc2fda7d7ffaf0996bcbda59feeae21f63b2"
+    },
+    {
+      "path": "frontend/react/src/platform/Modal.tsx",
+      "sha256": "2a87c56ffb8d8f7a1f75485b3bcb7866b533697e77f2b2484bac111ce584406b"
+    },
+    {
+      "path": "frontend/react/src/platform/Navbar.tsx",
+      "sha256": "e220bbde05a372ca2c0de65a6aeab984f1871bb4eac2635de7c2b689a76daf41"
+    },
+    {
+      "path": "frontend/react/src/platform/OperatorDataSession.tsx",
+      "sha256": "00046191d7307bd05ed47c2a8620c57c0f5f8a0f6039e4f7a17c060aff8f583c"
+    },
+    {
+      "path": "frontend/react/src/platform/PlatformContext.tsx",
+      "sha256": "d0321f9f82c8cb1a868331ee186f36b03c0ac1d94884e357879e983aa727683d"
+    },
+    {
+      "path": "frontend/react/src/platform/feed.tsx",
+      "sha256": "b748f999d74c7dc36218022610e8cd0222be6e411a258d55ada2a051a2644cb4"
+    },
+    {
+      "path": "frontend/react/src/platform/form/FileDropzone.tsx",
+      "sha256": "d80a9e97b4a7b83a90285f2d669bd241d1fa9e2202dcb31a6e97721b8b0f9586"
+    },
+    {
+      "path": "frontend/react/src/platform/form/FormField.tsx",
+      "sha256": "cf6d4afb1b55f57ee5283d280516c1d049c3a2d982e42c5c38c95ed932bcc76d"
+    },
+    {
+      "path": "frontend/react/src/platform/form/Input.tsx",
+      "sha256": "41ca4b626330a1273acc6af94c31af74b709db2afeeea94b2a53c004c0809bef"
+    },
+    {
+      "path": "frontend/react/src/platform/form/PasswordInput.tsx",
+      "sha256": "0f6936b80bdd92a72a82771df5a36fb2b9a6c509828043836e258515762af963"
+    },
+    {
+      "path": "frontend/react/src/platform/form/SearchInput.tsx",
+      "sha256": "d79805f28a0b8bee1e58ecfdf5fc73d41a45b055467b864064c7b9d354e3105f"
+    },
+    {
+      "path": "frontend/react/src/platform/form/Select.tsx",
+      "sha256": "0136c1a5b0c3ed599a8e52970169c8f50b2aeaf38a09a097ba3a7059724c124d"
+    },
+    {
+      "path": "frontend/react/src/platform/form/Textarea.tsx",
+      "sha256": "6321414821bf8851d85fd8a58a32db8b9f0f3f965bd30a052d7daa067607e1b6"
+    },
+    {
+      "path": "frontend/react/src/platform/form/index.ts",
+      "sha256": "07ad7a39287a9d1a4f28979f9be2c692463c6b2d984c17387abcfea2da380ae5"
+    },
+    {
+      "path": "frontend/react/src/platform/index.ts",
+      "sha256": "299f2959c13b7a48f85aaf032948da6e7db417725d84a5b30956efce12de7c32"
+    },
+    {
+      "path": "frontend/react/src/platform/loading.tsx",
+      "sha256": "79028fb102e8e57ddd56399cf4e10ed8276f0543b788f2e4cbd7a839a80a2922"
+    },
+    {
+      "path": "frontend/react/src/platform/motion.ts",
+      "sha256": "1406a3d3c9eb4f23cb8f7fb5a4f5dd7e959f6e55a833023a5d8f14076ae2ddcf"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/GlobalSearch.tsx",
+      "sha256": "670d29692fd0d2f93dbec7b6c558e9af7ca6824b1d4869b4cbc0e369c512ae36"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/NavigationDialog.tsx",
+      "sha256": "eaa45174c8c2185947f89563f3ba2adfaf8a9a2b01daeb73e2310591433dc603"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/NavigationList.tsx",
+      "sha256": "bb748b6950fbd9e522b2379dc77ff9228667f0ff3e615c44020e945ebbfb1b7d"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/ResponsiveNavigation.tsx",
+      "sha256": "1af7390b7a109a8e0fca53deadc1bdb7fcbc89a6cf29fe4f86255ddb87a2be93"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/config.ts",
+      "sha256": "b4c7888aa0e8f4a093dcadddd8f0e4d94477cc8ad0729afe86003192f9fc5249"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/navigation.css",
+      "sha256": "b643ea885acd1d79f4c0d637970ee04b7e06a7ab23922bf37a541b2d71da5a71"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/styles.ts",
+      "sha256": "bb0305dc8b3e9039b406c15c1233ff69485117074e94473b6a6dd65d8e5c5f20"
+    },
+    {
+      "path": "frontend/react/src/platform/navigation/useNavigationLayout.ts",
+      "sha256": "397c7e54b551e7d0375ac637806c977033630dc4d595fe5e262bd4b59dfcbc91"
+    },
+    {
+      "path": "frontend/react/src/platform/pagination.tsx",
+      "sha256": "48a77628541bea855df80ce3824a1a8671e35481a7a39d6b69f0424013ae12c7"
+    },
+    {
+      "path": "frontend/react/src/platform/queryKeys.ts",
+      "sha256": "ace3cddfc9f3a939ecf4492bfb27dc352007d06f0dde951a8199de9b5a30a78f"
+    },
+    {
+      "path": "frontend/react/src/platform/rbac/AccessDeniedPage.tsx",
+      "sha256": "36ea40ff7f231423bcc85a7bcb6ee10af27841b77eb48e293a52a85c639c1b5e"
+    },
+    {
+      "path": "frontend/react/src/platform/rbac/ProtectedRoute.tsx",
+      "sha256": "fa2c5a18f369fc31e1aa2b9450a22acc454a4367df69d0cee48e1cc901e4fc03"
+    },
+    {
+      "path": "frontend/react/src/platform/rbac/index.ts",
+      "sha256": "9ac0f64cd4057aaf8800127a39af98f700cb444418532d10b4ad0de9c064ec95"
+    },
+    {
+      "path": "frontend/react/src/platform/table/DataTable.tsx",
+      "sha256": "85909bc095d45a01030dc7bab1e1ecec2b338ca19d023879a75865eb08dea919"
+    },
+    {
+      "path": "frontend/react/src/platform/table/index.ts",
+      "sha256": "024a47a77aa1106274766cf03d796a4537ef1b153dd8d67c8dfc3953585edff7"
+    },
+    {
+      "path": "frontend/react/src/platform/table/types.ts",
+      "sha256": "7fdfeeb4ef1b779ef0a3e9756f3ba2674069e8a5eac4c250263de39c1e83a52e"
+    },
+    {
+      "path": "frontend/react/src/platform/ui.tsx",
+      "sha256": "c58787eaf700cbc984dda73c56b4bc2e747b589b28752f249888cb9948636ad8"
+    },
+    {
+      "path": "frontend/react/src/services/api.ts",
+      "sha256": "69ac397718c23cf7a493682647080f4ea131f8413bdd1c1581ca1df305a8ced1"
+    },
+    {
+      "path": "frontend/react/src/services/platformContracts.ts",
+      "sha256": "1fa125f94039c63d8e69264dcfb863664cd62b3853bd232db5e183cc230cdd5c"
+    },
+    {
+      "path": "frontend/react/src/types.ts",
+      "sha256": "f796a1fb3d675b117128129d32f8beaf510eccbafc394d862b15990306812d21"
+    },
+    {
+      "path": "frontend/react/src/utils/measurement.ts",
+      "sha256": "c37f692a024f3bffc8837f7fb1b1d0b48536db0ce3fad73fd45985f073accbd6"
+    },
+    {
+      "path": "frontend/react/src/utils/observation.tsx",
+      "sha256": "26363b745bbd01a8e73fd54b24cca57247b439b339ff42deabc370f6f9c36905"
+    },
+    {
+      "path": "frontend/react/src/vite-env.d.ts",
+      "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
+    },
+    {
+      "path": "frontend/react/tests/api-contract.test.ts",
+      "sha256": "4a79f9debd4ee506418c227915238f298be821ec247b69ffcba12fd046f75c69"
+    },
+    {
+      "path": "frontend/react/tests/assets/assets.spec.ts",
+      "sha256": "b0b6ebca658b38adc3dba38653408ee954e354a56eb9cb57184708333a7ad794"
+    },
+    {
+      "path": "frontend/react/tests/assets/fixture.ts",
+      "sha256": "7e033d96406eb2e93bc2db5c59228957c9dea09bf86599a57f9693579ad68a85"
+    },
+    {
+      "path": "frontend/react/tests/browser-fixture.html",
+      "sha256": "a506778f700d982c5334f9decaacf604d7c58ddc299e82fe00606f267bc8f0df"
+    },
+    {
+      "path": "frontend/react/tests/browser-fixture.tsx",
+      "sha256": "9963b9b91dd3030f8201ded8ba5f3d2c21965142c1ff8b488684c7875aa497fd"
+    },
+    {
+      "path": "frontend/react/tests/commissioning-modal.test.tsx",
+      "sha256": "027e67875875a4acd33e6adb5e402cfc17059d16eceabe707d24ba0711010890"
+    },
+    {
+      "path": "frontend/react/tests/dashboard-model.test.ts",
+      "sha256": "2b7cbab780dfea1d035b2dc14409d2ef9b0dcbe63c9f8a9b24c497a5d5c27613"
+    },
+    {
+      "path": "frontend/react/tests/dashboard/dashboard.spec.ts",
+      "sha256": "790d2526df3d7ae0ebae3e3fe3ec1a3a6dc358814f87043c3fdb0e9f453a2652"
+    },
+    {
+      "path": "frontend/react/tests/entity-workflows.test.tsx",
+      "sha256": "e29907005465a6bbff2446530afcce44b9e9e1c53126206292dc5989858ed19e"
+    },
+    {
+      "path": "frontend/react/tests/environment/environment.spec.ts",
+      "sha256": "2d821f9907134c61e16c9d37daf97bed7039224d67cad3318595a607d1467032"
+    },
+    {
+      "path": "frontend/react/tests/gateway-workflows.test.tsx",
+      "sha256": "ff8d61f5dfd5986aaded045c40e53bf2ce4b38f1ef1d898374f0eca226c78db5"
+    },
+    {
+      "path": "frontend/react/tests/infrastructure/fixture.ts",
+      "sha256": "f01dbfd8bc940d33e7786d51b5318ce4e879614b6c5a8001a74498080787b7bc"
+    },
+    {
+      "path": "frontend/react/tests/infrastructure/infrastructure.spec.ts",
+      "sha256": "557b176652c6337026b9879f42517573c639d5b55a49f2f3b43a63f0b6d2d04e"
+    },
+    {
+      "path": "frontend/react/tests/navigation/navigation.spec.ts",
+      "sha256": "4169e03f212a986b79b42e99cfcae6af6bd1b7aee5d5e973ceb06174a717b11a"
+    },
+    {
+      "path": "frontend/react/tests/observation-evidence.test.tsx",
+      "sha256": "fa16a248c360e2243602c234bae55fbe2d3091cdba73c3779f763d11ebc268f9"
+    },
+    {
+      "path": "frontend/react/tests/operator-scope.test.tsx",
+      "sha256": "57a6d99f4fc643ed71cbd2bec771744f2d1541a8c7450475433a7fe2ecfe93e5"
+    },
+    {
+      "path": "frontend/react/tests/personnel/fixture.ts",
+      "sha256": "f6a68430dba2d66891e6a64763bb30eea050fb4e8163414f21de7456d1557de6"
+    },
+    {
+      "path": "frontend/react/tests/personnel/personnel.spec.ts",
+      "sha256": "3b8131061e1f9d81af07348375db73214dd434c04190db8b7b2b5048e0417d43"
+    },
+    {
+      "path": "frontend/react/tests/pilot-cockpit.test.tsx",
+      "sha256": "185e753cdd42c0884c8304102bfca069ebbff998cb80f9ba40fb497faddc2922"
+    },
+    {
+      "path": "frontend/react/tests/pilot/goal-e.spec.ts",
+      "sha256": "ab74b9b51b279bead7d1dda5fef44d0382f597c84bdd2221378f706f614acbc6"
+    },
+    {
+      "path": "frontend/react/tests/pilot/goal-f-live.live.ts",
+      "sha256": "11c59f3e00c73ef4739a1d3d7e3d1cd0edf8cdc39078573c29d654e10d8cca0f"
+    },
+    {
+      "path": "frontend/react/tests/platform-settings.test.tsx",
+      "sha256": "fd39bdd11dae02c3208f47f91d677d2259e13beb89bba3c8a00816f7fb893ba4"
+    },
+    {
+      "path": "frontend/react/tests/processing-evidence.test.tsx",
+      "sha256": "422742c774afc4d8eff6041080a0457de5cde7d98560c6efebfc7b4cf5750b09"
+    },
+    {
+      "path": "frontend/react/tests/queue-diagnostics.test.tsx",
+      "sha256": "ad4ca8d0f3049adddc7708ca8a4325dbad31491056d5f7e64f445d8964023578"
+    },
+    {
+      "path": "frontend/react/tests/remediation.test.tsx",
+      "sha256": "0aaf28aca1f2efe0a740c15ea0106e3ce88e20a473cacbf13dd1d79bc21362f6"
+    },
+    {
+      "path": "frontend/react/tests/sensor-validity.test.tsx",
+      "sha256": "666fef8cefb5e797924a7861e9abaacf4bb92fbc60f62009c9153ce1d50671bb"
+    },
+    {
+      "path": "frontend/react/tests/setup.ts",
+      "sha256": "4775a0f673d9a787f8e9175932ad3910ba3fc44f685759c69f3be6b351319049"
+    },
+    {
+      "path": "frontend/react/tests/twin/fixture.ts",
+      "sha256": "193c9c388a7dcaebcfd32c75c998aebc1169e0efb33d8fd74b18d6533f7c3ee5"
+    },
+    {
+      "path": "frontend/react/tests/twin/twin.spec.ts",
+      "sha256": "e17e6652513b11df016dab58a0b024f012ee2895b206210004007d3b18ff2683"
+    },
+    {
+      "path": "frontend/react/tests/vite.fixture.config.ts",
+      "sha256": "2f87b86e2fb4ccb569dac31738c26f4296b19ba0aaa730065203449baceab9b1"
+    },
+    {
+      "path": "frontend/react/tsconfig.json",
+      "sha256": "83672d2660de080f79e2f9db04811760bc2b1ae475c3c6da33662e6b0de5a94c"
+    },
+    {
+      "path": "frontend/react/vite.config.ts",
+      "sha256": "f32bb930ba27083df45ee653b01704756257bd56f9537341519a1c7654c64b07"
+    },
+    {
+      "path": "tests/fixtures/operational-v3.json",
+      "sha256": "32f0c032e5ccadfd747d1bd7eacfef29f8acbd29a207f8cba2989d51b2cf522b"
+    },
+    {
+      "path": "tests/native/Arduino.h",
+      "sha256": "9718afa269a334801e86f0ad8594b345fe3749d52462e63e9d71a31607ca9444"
+    },
+    {
+      "path": "tests/native/command_stubs/Arduino.h",
+      "sha256": "80f38a825a31e4dcaeb2f2ea4f720635ad8be688f533a648c248961133e74cd0"
+    },
+    {
+      "path": "tests/native/command_stubs/Preferences.h",
+      "sha256": "9d44f1248c2bc4ee2b8c3c234213f4a7b2b89412060c2c3e59e24e7446d14e5e"
+    },
+    {
+      "path": "tests/native/esp_log.h",
+      "sha256": "12095e402a51c338f3dce21159d6c84a3fce51b7aa7c25935c59ed293695424b"
+    },
+    {
+      "path": "tests/native/priority_store_test_support.h",
+      "sha256": "fc684b6111d583dd9a0d67d5fd16ea9c68d1c61ce14b5e4215de5250b74d5983"
+    },
+    {
+      "path": "tests/native/runtime_stubs/Arduino.h",
+      "sha256": "45b3f54ed4f0ec80301ef787861e5827b653a0c9a07edee5e827c2c472996323"
+    },
+    {
+      "path": "tests/native/runtime_stubs/ArduinoJson.h",
+      "sha256": "c060ed45383fea300d252313b158528c62493e861a719eade36da24896c04b19"
+    },
+    {
+      "path": "tests/native/runtime_stubs/Preferences.h",
+      "sha256": "7151078428a2d972a78027f54f7c85fde7ea1026117aec6f34edc8f3bb29f591"
+    },
+    {
+      "path": "tests/native/runtime_stubs/Wire.h",
+      "sha256": "da0999fabf597e028adff9d3d24d9731aa06c9a395733454e67e3db2053f024a"
+    },
+    {
+      "path": "tests/native/runtime_stubs/esp_task_wdt.h",
+      "sha256": "5dc07636ca0935d95f62fec731e94ccbc1655da23d6a25f3c0151fcd83bfb00c"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/FreeRTOS.h",
+      "sha256": "fb236210b8937bdbaeac806b1031506907c2a3bf5b62e7a3ea7385656829186a"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/queue.h",
+      "sha256": "bd43dd46fa9c1045eb72fe98836c52f9cad0e9f41d31109deed6253668a11711"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/semphr.h",
+      "sha256": "ed7ee4e70ca7365109a6d4b1c42c2dbf97ac0531b8fe260367750a773f096224"
+    },
+    {
+      "path": "tests/native/runtime_stubs/freertos/task.h",
+      "sha256": "4e07019e3f3f93a4a971ebc07fe3ace957ba8f7f55dd9ae9d1dd94a1a3e9e77a"
+    },
+    {
+      "path": "tests/native/runtime_stubs/mbedtls/md.h",
+      "sha256": "94f77c54b13a1f4d6c37b3e0c3069f242d72e1c4575212f84db3c373e40a9f05"
+    },
+    {
+      "path": "tests/native/runtime_stubs/sdkconfig.h",
+      "sha256": "5eaf99332d333aafc6ee49d9a2a67fce31599bb3d3ef2021f3d880d63588a8f1"
+    },
+    {
+      "path": "tests/native/test_bme68x_vendor.cpp",
+      "sha256": "062ef9b4478c5abae4949e1df283e47a825aa3c40aa10f384600ba9485d4d0ac"
+    },
+    {
+      "path": "tests/native/test_capture_metadata.cpp",
+      "sha256": "4c4f45f26ac36a3aafde7998951d38617ee7abdf03bcc4a59252b649840b7dd6"
+    },
+    {
+      "path": "tests/native/test_command_handler.cpp",
+      "sha256": "9aeebf5015fbe57b86aa552973fcbcd2e4613ccb0c3dcada4fdba098f0760d21"
+    },
+    {
+      "path": "tests/native/test_diagnostic_interval.cpp",
+      "sha256": "976c49dba80eb0fd6c0aaa495859cbd58175fe5b90223669c821958647af05a1"
+    },
+    {
+      "path": "tests/native/test_enrollment_validation.cpp",
+      "sha256": "1e244ad60112a2f44273950a0c5023e8019500300848cd88fa3f4041286d0f4e"
+    },
+    {
+      "path": "tests/native/test_inflight_delivery.cpp",
+      "sha256": "7cc66f7bbefe52bf03865df9ce560f27cac9a4103386d5066abc1a9b98e71591"
+    },
+    {
+      "path": "tests/native/test_local_alarm_store.cpp",
+      "sha256": "7d8f69df297fde66759ee66dcad0f0393f1dc03a2353d2ea3af3122a14bad7b4"
+    },
+    {
+      "path": "tests/native/test_priority_replay.cpp",
+      "sha256": "4261e6db9c4f4bb5b79a331067c4d800729bc99e43b02277bc4c272a1ffced69"
+    },
+    {
+      "path": "tests/native/test_priority_store.cpp",
+      "sha256": "e637311f4d4651b0781969150a720c317b2d1b714520d07b1a47319d9865a423"
+    },
+    {
+      "path": "tests/native/test_priority_store_crypto.cpp",
+      "sha256": "e8207d0734a20d2d4b941ce553d6af3355722693ce8559d5126a6055501dbc45"
+    },
+    {
+      "path": "tests/native/test_receipt_validation.cpp",
+      "sha256": "51c2507406064207f09bada19ef8f26e000a45ab66e66a8d2d954c7b1f3b2f05"
+    },
+    {
+      "path": "tests/native/test_routine_store.cpp",
+      "sha256": "cf594a2e7f04cb3802bbc09aef900f6849c6bdcb2e582dd28033b8eca44087d2"
+    },
+    {
+      "path": "tests/native/test_safety_logic.cpp",
+      "sha256": "31355d2d38e37a19ba74cd6a04b5ef27a9640234fa37a9a919bc51e8abdedd4d"
+    },
+    {
+      "path": "tests/native/test_sampling_schedule.cpp",
+      "sha256": "d2d6fda34e63d5917130801270d0a8c66720ffa100ce06b34c30217b4994b24d"
+    },
+    {
+      "path": "tests/native/test_sensor_hal_native.cpp",
+      "sha256": "c6c6b73b5c2b2be40f33da077410be871c59eac0bc71b0e7340d7041fff597a7"
+    },
+    {
+      "path": "tests/native/test_sensor_runtime.cpp",
+      "sha256": "0e3018b657e89e5b9a3090cdec1e86976c71bb9cdbda1f4f582742f0dbb656f7"
+    },
+    {
+      "path": "tests/native/test_sensor_watchdog.cpp",
+      "sha256": "5ab4cb17d12f465f7f358f19adcbc58d972a82a5830679667634f3e1eb1f5ec4"
+    },
+    {
+      "path": "tests/native/test_wire_authentication.cpp",
+      "sha256": "18d7cde80dcc2f8812cb02c6914e3fe891107ea8070530542e75defe05573efe"
+    },
+    {
+      "path": "tests/native/test_zone_tracker.cpp",
+      "sha256": "baaf23d6d5a51954df49fbc708893d570711635757176de12e630d37e3038361"
+    },
+    {
+      "path": "tests/test_api_contract.py",
+      "sha256": "197cbf07e46a28b3e6d5d6919c0c006192430487fbee93b12865a0d0428ef565"
+    },
+    {
+      "path": "tests/test_backend.py",
+      "sha256": "43c6cefbc2c3de9c0ba5fd2faa68332462dbaf194f9b04902c76b9c344447028"
+    },
+    {
+      "path": "tests/test_broker_credentials.py",
+      "sha256": "0882d1cf1aed35ab24fc93c05cbfb6e19dc4fb2b75398c7d48512a701aedc03c"
+    },
+    {
+      "path": "tests/test_check_pilot_partitions.py",
+      "sha256": "c8a20bd20f16b5e3f84a423854503b2712229e2fc3db38f15771afed3b2a3eb6"
+    },
+    {
+      "path": "tests/test_gateway_e2e.py",
+      "sha256": "d76d7e88f78a59961bba2f0ad899c8c6a5ba5613daa8c8f3a413f84802de7967"
+    },
+    {
+      "path": "tests/test_inspect_priority_archive.py",
+      "sha256": "a0c644ab2a988e18cdeba19f3538aedc1125aefafada42acb58464ad3da7dac8"
+    },
+    {
+      "path": "tests/test_offline_buffer.py",
+      "sha256": "c52cead5f1fb0c7b8437bab5ec05b0474e2ee5674d37b0908208451b11425c3f"
+    },
+    {
+      "path": "tests/test_protocol.py",
+      "sha256": "c6113f51f8c0b7ffa6bef2f0c17f6381ae2b76b5c3baff2e95dd6536b69b5b7f"
+    },
+    {
+      "path": "tests/test_provisioning_protocol.py",
+      "sha256": "705b671cb7885104f054bac4ac845732b0ebe0ac29c76646eec4c6a9b7617961"
+    },
+    {
+      "path": "tests/test_sensor_hal.py",
+      "sha256": "fbbed08150903f28eb8ec3a83e63b09472a6c64ba85999b461e6f0b42dcead62"
+    },
+    {
+      "path": "tests/test_verify_pilot_bootstrap_tool.py",
+      "sha256": "3b7977888b56c0834f83869f2e09890ebb7f9ef069dd9bd5190ce3fca5cddb44"
+    },
+    {
+      "path": "tests/test_verify_pilot_restore_tool.py",
+      "sha256": "f76923acec90097fb825b1950572af38542106fb6ec01bfab8882c41e873efe7"
+    },
+    {
+      "path": "tools/benchmark_load.py",
+      "sha256": "f339d2fe15ae510462d10727a4688904db1ba4ccf442557c7c08449134b26ee8"
+    },
+    {
+      "path": "tools/check_pilot_partitions.py",
+      "sha256": "7477ae5e787036f0f9a699660e05a07c962fc0a67af32e3e71fba74dd5e691fe"
+    },
+    {
+      "path": "tools/inspect_priority_archive.py",
+      "sha256": "48c2cb570945f440881f24bd64c900304cae6a26fcfa0356de7125640a279a50"
+    },
+    {
+      "path": "tools/install_gateway_broker_password.py",
+      "sha256": "c33ce191b67018608e1cc182e84f9daea5ab5f3c63a7f06550e1d42519a9ffcd"
+    },
+    {
+      "path": "tools/mock_backend.py",
+      "sha256": "19547914d0e857544e10366427e5b42f331b8199c40fd81767e4d7204e3cdbfc"
+    },
+    {
+      "path": "tools/mqtt_command_probe.py",
+      "sha256": "81bb89d01c2a3486545858b81586a54b85a833752794315a20436dadc577b86e"
+    },
+    {
+      "path": "tools/mqtt_recovery_probe.py",
+      "sha256": "f1fec67cca7d03b50b9c42233ebfce193cf9d403b6f89d34c7c86dbd8accd56c"
+    },
+    {
+      "path": "tools/run_native_tests.py",
+      "sha256": "eb0557005b891e02e01943b1affefc79c93b754da26f82869e10ab5684dec0b3"
+    },
+    {
+      "path": "tools/simulate_mesh.py",
+      "sha256": "befb2cb39b587375fe85d47f6a7bb0853b14e88369a4fef6b600f4db70e2cee5"
+    },
+    {
+      "path": "tools/verify_firmware.ps1",
+      "sha256": "ed7707a65e97903a8bef79d266c929436441bdaa36dda3e6b3fc61bf54be7359"
+    },
+    {
+      "path": "tools/verify_pilot_bootstrap.py",
+      "sha256": "3b44a35560cd2f69942e91b93a94ed48e6fd19583128afa2430f22ef8917c2a2"
+    },
+    {
+      "path": "tools/verify_pilot_delivery.ps1",
+      "sha256": "7a9c13807e87870c15ff7ea40b277da1b1dd182349607d2e6d865f2f48c47b42"
+    },
+    {
+      "path": "tools/verify_pilot_restore.py",
+      "sha256": "fa93616c6a83577fff576f4ef328078a81f268551a228eec1d63fcf07c2cf92a"
+    }
+  ],
+  "owner_assignments": {
+    "deployment_database": "Admin",
+    "hardware_enrollment": "Admin",
+    "site_operations": "Admin",
+    "backup_recovery": "Admin",
+    "go_no_go": "Admin"
+  },
+  "tests_today": {
+    "unit_tests": 40,
+    "exit_status": 0,
+    "actual_offline_archive_cli_cases": 2,
+    "archive_inputs_unchanged": true,
+    "partition_audit_exit_status": 1,
+    "partition_audit_result": "ESP32/S3STATIC_PASS; FeatherBLOCKED requestedspiffsabsent; no physical proof",
+    "schema_metadata_tables": 39,
+    "schema_metadata_migrations": 33,
+    "database_connection_used_for_metadata": false,
+    "candidate_image_ids_present": true,
+    "application_suites_rerun": false
+  },
+  "prior_software_evidence": "docs/verification/pilot-goal-f-source-2026-12-06.json",
+  "current_completion_record": "docs/verification/pilot-f-closeout-2026-12-10.json",
+  "operational_actions": "Read-only image/service inspection and a network-disabled metadata container that exited; no operational services/devices/database data/configuration changed.",
+  "remaining_gates": [
+    "Physical timing/sensors/clock/flash/power/radio/12-hour battery/enclosure/site evidence",
+    "Compatible Feather storage/profile decision and actual capacity/mount verification",
+    "Actual installation, disk allocation, recovery/custody/RPO/RTO/queue-export materials and signed release decision"
+  ],
+  "next_eligible_task": "Admin obtains representative equipment and performs physical handoff goals; keep full Goal F open until its acceptance evidence exists."
+}

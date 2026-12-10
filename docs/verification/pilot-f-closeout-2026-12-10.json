@@ -1,0 +1,268 @@
+{
+  "task": "Goal F completion review / F4 offline preparation",
+  "client_date": "2026-12-10",
+  "recorded_utc": "2026-12-10T07:25:52.474692+00:00",
+  "status": "BLOCKED",
+  "local_preparation_status": "PASS",
+  "goal_complete": false,
+  "release_ready": false,
+  "go_no_go": "NO-GO",
+  "decision_type": "Evidence-gate evaluation, not operator release approval",
+  "release_approval": null,
+  "owner_assignments": {
+    "deployment_database": {
+      "owner": "Admin",
+      "basis": "Explicit user answer10December2026"
+    },
+    "hardware_enrollment": {
+      "owner": "Admin",
+      "basis": "Explicit user answer10December2026"
+    },
+    "site_operations": {
+      "owner": "Admin",
+      "basis": "Explicit user answer10December2026"
+    },
+    "backup_recovery": {
+      "owner": "Admin",
+      "basis": "Explicit user answer10December2026"
+    },
+    "go_no_go": {
+      "owner": "Admin",
+      "basis": "Explicit user answer10December2026"
+    }
+  },
+  "user_hardware_statement": "No I do not have Physical components,",
+  "source_revision_and_relevant_working_tree_state": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 plus preserved uncommitted E/F work and new offline preparation; preexisting ComPallete/.theia untouched.",
+  "problem_addressed": "User requested Goal F completion without available hardware. Close feasible offline/package gaps and assign supplied owner while preserving mandatory unperformed acceptance gates.",
+  "behavior_implemented": [
+    "Read-only port/known-USB enumeration; no port opened. User confirmed no physical components.",
+    "Admin assigned all five ownership responsibilities; actual operating/installation decisions and release approval remain separate.",
+    "Offline read-only CPQ1 archive inspector: bounded original-byte inventory, checksum/metadata consistency, corrupt/temp/foreign/copy/conflict reporting, no inferred reservation high-water.",
+    "Static generated-profile audit checks LittleFS label, layout and actual firmware capacity arithmetic; Feather mismatch remains explicit. No partition/profile/firmware edit or format.",
+    "Exact tested-image schema inventory and comprehensive read-only fresh-target inspection instructions; automatic through tables and non-seed data covered.",
+    "Historical18-suite versus current19-suite native evidence explicitly distinguished; old reports not rewritten to imply new execution."
+  ],
+  "interfaces_changed": [
+    "New offline stdlib-only CLIs tools/inspect_priority_archive.py and tools/check_pilot_partitions.py.",
+    "Repository ownership/inspection/release documentation. No production application, protocol, dependency, deployment, firmware or credential change."
+  ],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "type": "Offline preparation unit tests",
+      "command_argv": [
+        "python",
+        "-B",
+        "-c",
+        "import unittest; suites=[unittest.defaultTestLoader.discover('tests',pattern=p) for p in ('test_inspect_priority_archive.py','test_check_pilot_partitions.py')]; result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(suites)); raise SystemExit(not result.wasSuccessful())"
+      ],
+      "environment": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+      "exit_status": 0,
+      "result": "40tests:28archive and12partition/source-arithmetic/redaction; no failures/errors/skips. Input preservation checked; some Windows link behavior is modeled metadata.",
+      "artifact": "build/goal-f/closeout-20261210/offline-preparation-tests-final.log"
+    },
+    {
+      "status": "PASS",
+      "type": "Actual offline archive CLI subprocesses",
+      "result": "Synthetic clean recordexit0; committed/temp/corrupt/foreign inventoryexit1 review-required; original bytes unchanged; authenticationNOT_VERIFIED and custodyUNKNOWN retained.",
+      "artifact": "build/goal-f/closeout-20261210/archive-cli-smoke.json"
+    },
+    {
+      "status": "BLOCKED",
+      "type": "Static profile gate",
+      "command": [
+        "python",
+        "-B",
+        "tools/check_pilot_partitions.py"
+      ],
+      "exit_status": 1,
+      "result": "ESP32/S3 STATIC_PASS896KiB; FeatherBLOCKED missing spiffs despite960KiBffat. Source arithmetic minimum640KiBGW/208KiBwear; physical capacity not verified.",
+      "artifact": "docs/verification/pilot-f-partition-audit-2026-12-10.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Source and candidate identity review",
+      "result": "All392old checkpoint files matched before new work;336existing runtime/test/tool files still match; both exact tested image IDs present by read-only inspection.",
+      "artifact": "build/goal-f/closeout-20261210/candidate-image-inspection.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Schema metadata inspection",
+      "command_artifact": "build/goal-f/closeout-20261210/schema-inspection-command.json",
+      "exit_status": 0,
+      "result": "Pinned Django6.1.3 image;33migration files including15project migrations;38model/through tables plus migration table; no database connection or migration execution. Project migration hashes match current source.",
+      "artifact": "docs/verification/pilot-f-schema-inventory-2026-12-10.json"
+    },
+    {
+      "status": "PASS",
+      "type": "Documentation Python example syntax",
+      "result": "Comprehensive read-only fresh-database inspection example parses; operational execution NOT RUN."
+    }
+  ],
+  "source_sha256": {
+    "tools/inspect_priority_archive.py": "48c2cb570945f440881f24bd64c900304cae6a26fcfa0356de7125640a279a50",
+    "tests/test_inspect_priority_archive.py": "a0c644ab2a988e18cdeba19f3538aedc1125aefafada42acb58464ad3da7dac8",
+    "tools/check_pilot_partitions.py": "7477ae5e787036f0f9a699660e05a07c962fc0a67af32e3e71fba74dd5e691fe",
+    "tests/test_check_pilot_partitions.py": "c8a20bd20f16b5e3f84a423854503b2712229e2fc3db38f15771afed3b2a3eb6",
+    "docs/pilot-cutover-package.md": "dc8ab5218da0afaa8765e006fb023c3f079478637b165ab658944066c66561a4",
+    "docs/pilot-goal-f-handoff.md": "c909e9be6867d9f45b5650c71de7948ed9c1f922a15c1f27e8ec10ebbe2e2a57",
+    "README.md": "e65920f91bacfaa317882ae9f7694a380bf7fa555a26ea52d1691305919648ab",
+    "docs/pilot-hardening.md": "3ebdc3900b861eb32afb70793baef7d52ead4142b28aafa8d74bf6c491af172b"
+  },
+  "existing_changed_paths_since_december6": [
+    "README.md",
+    "docs/pilot-cutover-package.md",
+    "docs/pilot-goal-f-handoff.md",
+    "docs/pilot-hardening.md"
+  ],
+  "prior_software_evidence": {
+    "date": "2026-12-06",
+    "backend_tests": 296,
+    "native_suites": 19,
+    "bootstrap_host_tests": 20,
+    "frontend_prior_current_source_tests": 94,
+    "actual_restore_and_bootstrap": "PASS",
+    "actual_TLS_worker_DBsession_broker_recovery_and_browser": "PASS",
+    "application_suites_rerun_today": false,
+    "reason": "Existing application/runtime source is unchanged; new offline tools have their own40tests."
+  },
+  "physical_acceptance": [
+    {
+      "id": "timing",
+      "purpose": "Physical motion/SOS/man-down timing",
+      "status": "NOT RUN",
+      "criterion": "50Hz; maximum normal sampling gap40ms; SOS200ms; confirmed man-down100ms",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    },
+    {
+      "id": "sensors_clock",
+      "purpose": "Physical sensor/reference and clock-loss behavior",
+      "status": "NOT RUN",
+      "criterion": "No fabricated readings; expected-sensor fault/recovery; command expiry and local alarm independence",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    },
+    {
+      "id": "flash_capacity_power",
+      "purpose": "Actual LittleFS admission/reserve/power cuts",
+      "status": "NOT RUN",
+      "criterion": "120gateway/12wearable x2048-byte frames and128KiBfree reserve; committed records survive defined power interruptions",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    },
+    {
+      "id": "radio_outage",
+      "purpose": "Real wearable/gateway outage and replay",
+      "status": "NOT RUN",
+      "criterion": "Actual30-minute outage with bounded120priority events; no loss/duplicate incidents; valid proof clears copies",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    },
+    {
+      "id": "battery_enclosure",
+      "purpose": "Representative battery and final enclosure",
+      "status": "NOT RUN",
+      "criterion": "Actual12-hour representative shift and documented enclosure/reference response",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    },
+    {
+      "id": "site_operations",
+      "purpose": "Site coverage, power, operator workflow",
+      "status": "NOT RUN",
+      "criterion": "Documented site coverage/handover/backup power and response/uncertainty understanding",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    },
+    {
+      "id": "device_acquisition",
+      "purpose": "Hardware flash/filesystem/NVS acquisition",
+      "status": "NOT RUN",
+      "criterion": "Complete protected per-device extraction; independently verified sequence custody and original identities",
+      "measured_value": null,
+      "evidence": [],
+      "owner": "Admin",
+      "prerequisite": "Physical components unavailable; no accepted physical/site evidence supplied."
+    }
+  ],
+  "additional_release_gates": [
+    {
+      "id": "feather_profile",
+      "status": "BLOCKED",
+      "owner": "Admin",
+      "reason": "Generated ffat layout lacks requested spiffs partition; requires explicit reviewed compatible storage/profile decision and physical verification."
+    },
+    {
+      "id": "installation_recovery_manifest",
+      "status": "NOT RUN",
+      "owner": "Admin",
+      "reason": "Actual site installation/database identity, storage allocation, backup/custody/RPO/RTO and rollback set require operator decisions/materials."
+    },
+    {
+      "id": "authorized_release",
+      "status": "NOT RUN",
+      "owner": "Admin",
+      "reason": "Ownership assignment and software PASS are not release approval; mandatory gates remain open."
+    }
+  ],
+  "known_limits": [
+    "No hardware was connected or tested; no12-hour or30-minute physical experiment occurred.",
+    "CPQ1 tests use source-derived synthetic fixtures; no native encoder/hardware/acquisition executed in this step. Storage checksums are not HMAC authentication.",
+    "Static partition screening and source arithmetic do not prove actual free bytes, filesystem overhead, mounting, admission or power-loss durability.",
+    "Some symlink/hardlink negative cases use mocked metadata because Windows sandbox privileges prevent real link creation.",
+    "The provided fresh-database inspection is an authorized-maintenance procedure, not an operational database command executed today."
+  ],
+  "rollback_or_compatibility_notes": "New tools are offline readers; no production rollback required. Original tested source/images and historical reports retained. No devices, layouts, keys, databases or operating services were changed by this review; network-disabled metadata container exited.",
+  "evidence_artifacts": [
+    "build/goal-f/closeout-20261210/offline-preparation-tests-final.json",
+    "build/goal-f/closeout-20261210/offline-preparation-tests-final.log",
+    "build/goal-f/closeout-20261210/archive-cli-smoke.json",
+    "build/goal-f/closeout-20261210/candidate-image-inspection.json",
+    "build/goal-f/closeout-20261210/service-observation.json",
+    "docs/verification/pilot-f-partition-audit-2026-12-10.json",
+    "docs/verification/pilot-f-schema-inventory-2026-12-10.json",
+    "docs/pilot-cutover-package.md",
+    "docs/pilot-goal-f-handoff.md"
+  ],
+  "next_eligible_task": "Admin obtains/identifies representative hardware and site arrangements, approves storage/recovery choices, then executes the physical handoff goals. Keep Goal F open; do not waive unavailable gates or initiate operational maintenance.",
+  "hardware_inventory": {
+    "type": "Read-only Windows CIM/PnP enumeration; no serial ports opened",
+    "serial_ports": [
+      {
+        "port": "COM1",
+        "description": "Communications Port"
+      },
+      {
+        "port": "COM7",
+        "description": "Standard Serial over Bluetooth link"
+      },
+      {
+        "port": "COM8",
+        "description": "Standard Serial over Bluetooth link"
+      }
+    ],
+    "matching_known_usb_vendors_present": 0,
+    "queried_usb_vendor_ids": [
+      "303A",
+      "239A",
+      "10C4",
+      "1A86",
+      "0403"
+    ],
+    "scope_limit": "Known-vendor/serial enumeration only; user explicitly confirmed no physical components."
+  },
+  "task_report_next_eligible_task": "Admin arranges physical hardware/site acceptance and selects approved installation/recovery/storage details; no further application changes or operational cutover authorized by this record."
+}

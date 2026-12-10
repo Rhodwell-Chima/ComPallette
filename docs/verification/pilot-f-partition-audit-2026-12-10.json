@@ -1,0 +1,311 @@
+{
+  "status": "BLOCKED",
+  "exit_status": 1,
+  "source": {
+    "path": "ComPallete/LittleFsPriorityStorage.cpp",
+    "requested_label": "spiffs",
+    "reasons": [],
+    "capacity_policy": {
+      "bytes_per_event": 4096,
+      "working_margin_bytes": 16384,
+      "working_margins": 2,
+      "reserve_bytes": 131072
+    }
+  },
+  "limits": "STATIC ONLY: CSV layout and source label screening; no physical hardware verification. Budgets are lower bounds: frame payloads plus 128 KiB free reserve only; exclude record headers, filesystem overhead, working space, and other files. Neither physical capacity, actual free space, mountability, on-flash contents, nor execution of firmware capacityReady() is verified. Its source arithmetic is checked separately from the payload lower bound. A fat/ffat name does not establish LittleFS support.",
+  "profiles": [
+    {
+      "profile": "esp32",
+      "path": "build/pilot-baseline-esp32/partitions.csv",
+      "status": "STATIC_PASS",
+      "reasons": [],
+      "partitions": [
+        {
+          "label": "nvs",
+          "type": 1,
+          "subtype": 2,
+          "offset_bytes": 36864,
+          "size_bytes": 20480,
+          "size_kib": 20.0,
+          "flags": []
+        },
+        {
+          "label": "otadata",
+          "type": 1,
+          "subtype": 0,
+          "offset_bytes": 57344,
+          "size_bytes": 8192,
+          "size_kib": 8.0,
+          "flags": []
+        },
+        {
+          "label": "app0",
+          "type": 0,
+          "subtype": 16,
+          "offset_bytes": 65536,
+          "size_bytes": 3145728,
+          "size_kib": 3072.0,
+          "flags": []
+        },
+        {
+          "label": "spiffs",
+          "type": 1,
+          "subtype": 130,
+          "offset_bytes": 3211264,
+          "size_bytes": 917504,
+          "size_kib": 896.0,
+          "flags": []
+        },
+        {
+          "label": "coredump",
+          "type": 1,
+          "subtype": 3,
+          "offset_bytes": 4128768,
+          "size_bytes": 65536,
+          "size_kib": 64.0,
+          "flags": []
+        }
+      ],
+      "compatible": true,
+      "selected_partition_bytes": 917504,
+      "lower_bound_budgets": {
+        "gateway": {
+          "events": 120,
+          "frame_bytes": 2048,
+          "payload_bytes": 245760,
+          "free_reserve_bytes": 131072,
+          "required_bytes": 376832,
+          "required_kib": 368.0,
+          "fits_selected_partition": true
+        },
+        "wearable": {
+          "events": 12,
+          "frame_bytes": 2048,
+          "payload_bytes": 24576,
+          "free_reserve_bytes": 131072,
+          "required_bytes": 155648,
+          "required_kib": 152.0,
+          "fits_selected_partition": true
+        }
+      },
+      "firmware_capacity_screen": {
+        "gateway": {
+          "required_bytes": 655360,
+          "required_kib": 640.0,
+          "fits_selected_partition": true,
+          "actual_free_space_verified": false
+        },
+        "wearable": {
+          "required_bytes": 212992,
+          "required_kib": 208.0,
+          "fits_selected_partition": true,
+          "actual_free_space_verified": false
+        }
+      }
+    },
+    {
+      "profile": "s3",
+      "path": "build/pilot-baseline-s3/partitions.csv",
+      "status": "STATIC_PASS",
+      "reasons": [],
+      "partitions": [
+        {
+          "label": "nvs",
+          "type": 1,
+          "subtype": 2,
+          "offset_bytes": 36864,
+          "size_bytes": 20480,
+          "size_kib": 20.0,
+          "flags": []
+        },
+        {
+          "label": "otadata",
+          "type": 1,
+          "subtype": 0,
+          "offset_bytes": 57344,
+          "size_bytes": 8192,
+          "size_kib": 8.0,
+          "flags": []
+        },
+        {
+          "label": "app0",
+          "type": 0,
+          "subtype": 16,
+          "offset_bytes": 65536,
+          "size_bytes": 3145728,
+          "size_kib": 3072.0,
+          "flags": []
+        },
+        {
+          "label": "spiffs",
+          "type": 1,
+          "subtype": 130,
+          "offset_bytes": 3211264,
+          "size_bytes": 917504,
+          "size_kib": 896.0,
+          "flags": []
+        },
+        {
+          "label": "coredump",
+          "type": 1,
+          "subtype": 3,
+          "offset_bytes": 4128768,
+          "size_bytes": 65536,
+          "size_kib": 64.0,
+          "flags": []
+        }
+      ],
+      "compatible": true,
+      "selected_partition_bytes": 917504,
+      "lower_bound_budgets": {
+        "gateway": {
+          "events": 120,
+          "frame_bytes": 2048,
+          "payload_bytes": 245760,
+          "free_reserve_bytes": 131072,
+          "required_bytes": 376832,
+          "required_kib": 368.0,
+          "fits_selected_partition": true
+        },
+        "wearable": {
+          "events": 12,
+          "frame_bytes": 2048,
+          "payload_bytes": 24576,
+          "free_reserve_bytes": 131072,
+          "required_bytes": 155648,
+          "required_kib": 152.0,
+          "fits_selected_partition": true
+        }
+      },
+      "firmware_capacity_screen": {
+        "gateway": {
+          "required_bytes": 655360,
+          "required_kib": 640.0,
+          "fits_selected_partition": true,
+          "actual_free_space_verified": false
+        },
+        "wearable": {
+          "required_bytes": 212992,
+          "required_kib": 208.0,
+          "fits_selected_partition": true,
+          "actual_free_space_verified": false
+        }
+      }
+    },
+    {
+      "profile": "feather",
+      "path": "build/pilot-baseline-feather/partitions.csv",
+      "status": "BLOCKED",
+      "reasons": [
+        "requested partition label 'spiffs' is missing; no ffat fallback"
+      ],
+      "partitions": [
+        {
+          "label": "nvs",
+          "type": 1,
+          "subtype": 2,
+          "offset_bytes": 36864,
+          "size_bytes": 20480,
+          "size_kib": 20.0,
+          "flags": []
+        },
+        {
+          "label": "otadata",
+          "type": 1,
+          "subtype": 0,
+          "offset_bytes": 57344,
+          "size_bytes": 8192,
+          "size_kib": 8.0,
+          "flags": []
+        },
+        {
+          "label": "ota_0",
+          "type": 0,
+          "subtype": 16,
+          "offset_bytes": 65536,
+          "size_bytes": 2883584,
+          "size_kib": 2816.0,
+          "flags": []
+        },
+        {
+          "label": "uf2",
+          "type": 0,
+          "subtype": 0,
+          "offset_bytes": 2949120,
+          "size_bytes": 262144,
+          "size_kib": 256.0,
+          "flags": []
+        },
+        {
+          "label": "ffat",
+          "type": 1,
+          "subtype": 129,
+          "offset_bytes": 3211264,
+          "size_bytes": 983040,
+          "size_kib": 960.0,
+          "flags": []
+        }
+      ],
+      "compatible": false,
+      "selected_partition_bytes": null,
+      "lower_bound_budgets": {
+        "gateway": {
+          "events": 120,
+          "frame_bytes": 2048,
+          "payload_bytes": 245760,
+          "free_reserve_bytes": 131072,
+          "required_bytes": 376832,
+          "required_kib": 368.0,
+          "fits_selected_partition": null
+        },
+        "wearable": {
+          "events": 12,
+          "frame_bytes": 2048,
+          "payload_bytes": 24576,
+          "free_reserve_bytes": 131072,
+          "required_bytes": 155648,
+          "required_kib": 152.0,
+          "fits_selected_partition": null
+        }
+      },
+      "firmware_capacity_screen": {
+        "gateway": {
+          "required_bytes": 655360,
+          "required_kib": 640.0,
+          "fits_selected_partition": null,
+          "actual_free_space_verified": false
+        },
+        "wearable": {
+          "required_bytes": 212992,
+          "required_kib": 208.0,
+          "fits_selected_partition": null,
+          "actual_free_space_verified": false
+        }
+      }
+    }
+  ],
+  "task": "F4 static partition screening",
+  "client_date": "2026-12-10",
+  "recorded_utc": "2026-12-10T07:20:10.411396+00:00",
+  "command": [
+    "python",
+    "-B",
+    "tools/check_pilot_partitions.py"
+  ],
+  "process_exit_status": 1,
+  "input_sha256": {
+    "ComPallete/LittleFsPriorityStorage.cpp": "b4151e0672d37072fe9670ebfe0b82eb2df9d093a7cf37750d54016bbbf00d5f",
+    "ComPallete/PriorityStore.cpp": "d898b26fec10b58d8efaa843c69cea7a848f510808d47a8c4f690f13e11101b4",
+    "ComPallete/PriorityStore.h": "9ebd9234f215090001cc2fa7150f33a1387bc14acbfc206391d7ff58af79221e",
+    "build/pilot-baseline-esp32/partitions.csv": "46c75a0243c80cae6a1a95cc28b47a29ff6c8239d370986c39332596758c17de",
+    "build/pilot-baseline-s3/partitions.csv": "46c75a0243c80cae6a1a95cc28b47a29ff6c8239d370986c39332596758c17de",
+    "build/pilot-baseline-feather/partitions.csv": "ca4a6c615dcaaad8fb63324b939b30de9246b332f5f91861a511fc23cb8699eb"
+  },
+  "inputs_unchanged": true,
+  "source_sha256": {
+    "tools/check_pilot_partitions.py": "7477ae5e787036f0f9a699660e05a07c962fc0a67af32e3e71fba74dd5e691fe",
+    "tests/test_check_pilot_partitions.py": "c8a20bd20f16b5e3f84a423854503b2712229e2fc3db38f15771afed3b2a3eb6"
+  },
+  "physical_verification": "NOT RUN: user has no physical components",
+  "release_ready": false
+}

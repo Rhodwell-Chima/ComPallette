@@ -1,0 +1,135 @@
+{
+  "task": "F4",
+  "status": "BLOCKED",
+  "package_status": "PREPARED_NO_GO",
+  "bootstrap_status": "PASS",
+  "recorded_utc": "2026-12-06T15:02:37.743002+00:00",
+  "source_revision_and_relevant_working_tree_state": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 plus preserved E/F work; source files hashed below and in final checkpoint. No commits, operational deployment or device flashing. User explicitly approved engine force recovery.",
+  "problem_addressed": "Needed a reviewable fresh-pilot candidate/queue/backup/rollback package and actual empty bootstrap proof, without executing installation cutover.",
+  "behavior_implemented": [
+    "Coherent candidate/people/queue/backup/rollback/maintenance package; named people remainTBD and field decisionNO-GO.",
+    "Correct documented writable web enrollment versus read-only worker/watchdog mounts and actual gateway legacy archive mapping; CPQ1/wearable export not falsely claimed.",
+    "Guarded verification-only fresh-bootstrap probe: exact host/user/port/v3/install/loaded/connected context; bounded lab database suffix; output collision/symlink refusal; exclusive owner-only private credential creation.",
+    "Simulated terminal/input/getpass allow actual Django commands, password validators/hashing and persistence; no password-validation bypass or production bootstrap behavior change.",
+    "Failed non-TTY bootstrap database preserved; separate suffixed database from template0 explicitly migrated and passed valid administrator/empty layout/zero operations/occupied refusal/readiness."
+  ],
+  "interfaces_changed": [
+    "Verification-only --database optional bounded lab suffix, default original name preserved; no create/drop/reset capability in the probe.",
+    "Repository maintenance/cutover documentation; production bootstrap/schema/wire unchanged."
+  ],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "type": "Host probe guard contracts",
+      "command": "python -B -m unittest discover -s tests -p test_verify_pilot_bootstrap_tool.py -v",
+      "exit_status": 0,
+      "result": "20tests in0.304s; fake Django/database and real temporary files; no actual bootstrap claim from this suite.",
+      "artifact": "build/goal-f/f4/bootstrap-guard-tests-tty-20261206.log"
+    },
+    {
+      "status": "PASS",
+      "type": "Actual fresh PostgreSQL16 bootstrap",
+      "exit_status": 0,
+      "result": "Databasecompallete_pilot_f_bootstrap_tty20261206 created fromtemplate0 after exact absence/identity/isolation checks; explicit migrationexit0; actual corrected probeexit0; one active staff/superuser, one empty PILOT site, zero operational entities, no pending migrations; readiness and occupied-context refusalPASS.",
+      "artifact": "build/goal-f/f4/actual-tty-20261206/results/bootstrap-result.json"
+    },
+    {
+      "status": "NOT RUN",
+      "type": "Physical queue export/site cutover/rollback/operator drill",
+      "missing_prerequisite": "Named authorized people, representative hardware, complete queue export/custody and actual coherent installation materials/maintenance approval."
+    }
+  ],
+  "preserved_failed_attempts": [
+    {
+      "status": "FAIL",
+      "artifact": "build/goal-f/f4/actual-20261206T143418Z-7c81d7/execution.json",
+      "reason": "Probe used non-TTY stdin; Django skipped admin creation. Database inspected/preserved: one empty PILOT site, zero users/operations. Never reset or retried in that occupied context."
+    }
+  ],
+  "actual_bootstrap": {
+    "task": "F4",
+    "status": "PASS",
+    "scope": "Actual Django/PostgreSQL bootstrap with simulated input",
+    "installation_id": "30cd3616-4acc-4174-b531-72d7de6fbf5a",
+    "source_revision": "pilot-f-20261206-63a84a785136",
+    "database": "compallete_pilot_f_bootstrap_tty20261206",
+    "input_scope": "Simulated terminal/input/getpass; actual Django commands and validators",
+    "administrator_count": 1,
+    "site_count": 1,
+    "operational_counts": {
+      "mining_api.RejectedEvent": 0,
+      "mining_api.WorkerHealth": 0,
+      "mining_api.LoginAttemptState": 0,
+      "mining_api.Organisation": 1,
+      "mining_api.Site": 1,
+      "mining_api.Structure": 0,
+      "mining_api.Level": 0,
+      "mining_api.Zone": 0,
+      "mining_api.FacilityLayout": 1,
+      "mining_api.SiteMembership": 0,
+      "mining_api.Personnel": 0,
+      "mining_api.Asset": 0,
+      "mining_api.DeviceCapability": 0,
+      "mining_api.MeasurementReading": 0,
+      "mining_api.Node": 0,
+      "mining_api.TelemetryRecord": 0,
+      "mining_api.SafetyAlert": 0,
+      "mining_api.AuditEntry": 0,
+      "mining_api.ProvisioningRequest": 0,
+      "mining_api.DeviceAssignment": 0,
+      "mining_api.AssetCustody": 0,
+      "mining_api.PlatformOperation": 0,
+      "mining_api.SiteTransfer": 0,
+      "mining_api.GatewayRegistration": 0,
+      "mining_api.DeviceDiscovery": 0,
+      "mining_api.IngestedEvent": 0,
+      "mining_api.LocationObservation": 0,
+      "mining_api.DeviceCommand": 0,
+      "mining_api.QuarantinedEvent": 0
+    },
+    "empty_layout": true,
+    "occupied_bootstrap_refused": true,
+    "readiness": {
+      "active_staff_operators": 1,
+      "build_revision": "pilot-f-20261206-63a84a785136",
+      "database_connected": true,
+      "device_key_storage_available": true,
+      "explicit_administrator_available": true,
+      "installation_id": "30cd3616-4acc-4174-b531-72d7de6fbf5a",
+      "pending_migrations": 0,
+      "ready": true
+    },
+    "manual_operator_training": "NOT RUN",
+    "deployment_cutover_or_hardware_actions": false
+  },
+  "runtime_image": "sha256:838f5e3c2283f457757a1de9ca05ac6f0ba951c345a687b43ddc84b8b6251b8f",
+  "source_sha256": {
+    "tools/verify_pilot_bootstrap.py": "3b44a35560cd2f69942e91b93a94ed48e6fd19583128afa2430f22ef8917c2a2",
+    "tests/test_verify_pilot_bootstrap_tool.py": "3b7977888b56c0834f83869f2e09890ebb7f9ef069dd9bd5190ce3fca5cddb44",
+    "docs/pilot-cutover-package.md": "eb35c56fff6878458105b9819fedbb6ae5f46b821b3a69919f0287d870c2ac6c",
+    "docs/pilot-goal-f-handoff.md": "35ee73be0af499953a04e388b6f7c83d36e3f206d6acb54c32ebb7db3cc92777",
+    "docs/api-integration-repair.md": "e7a59c384672d3504cbd804548f054e4c2a40e26dc2304a33283a03608efa6d6"
+  },
+  "runtime_harness_sha256": {
+    "build/goal-f/f4/run_actual_f4_tty.py": "c9449a5b5d2a9675aa6a7f158eb1aa07bd1c2b51fd584063d82628100ea09023"
+  },
+  "evidence_artifacts": [
+    "docs/pilot-cutover-package.md",
+    "docs/pilot-goal-f-handoff.md",
+    "docs/pilot-failure-matrix.md",
+    "build/goal-f/f4/actual-tty-20261206/execution.json",
+    "build/goal-f/f4/actual-tty-20261206/results/bootstrap-result.json",
+    "build/goal-f/f4/actual-20261206T143418Z-7c81d7/failure-inspection.json",
+    "docs/verification/pilot-f-lab-checkpoint-2026-12-06.json"
+  ],
+  "known_limits": [
+    "Actual operator training, deployment/maintenance/site/backup/go-no-go people, real installation backup/custody/RPO/RTO and approved production identities remain open.",
+    "No verified complete CPQ1/wearable export path; read-only flash acquisition/offline extraction requires qualified physical proof; never restore stale sequence state.",
+    "Physical timing/storage/radio/battery/site and Feather filesystem gates remain open.",
+    "If actual production administrator creation fails after site commit, inspect preserved state; do not reset or silently replace credentials."
+  ],
+  "rollback_or_compatibility_notes": "No operational bootstrap/cutover or rollback executed. Failed lab database/source reports preserved. Source capacity volume and both bootstrap databases retained; lab services stopped. Protected synthetic credential saved separately from shared metadata.",
+  "next_eligible_task": "User physical feedback, named owners/manifest/custody and authorized go/no-go review; no installation actions authorized by package preparation.",
+  "release_ready": false,
+  "goal_complete": false
+}

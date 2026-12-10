@@ -1,0 +1,81 @@
+{
+  "task": "Goal F lab checkpoint",
+  "status": "PASS",
+  "recorded_utc": "2026-12-06T14:56:52.378448+00:00",
+  "engine_force_recovery": "Explicitly authorized by user and completed successfully. Operational containers could restart through their existing policies.",
+  "actions": [
+    {
+      "name": "compallete-pilot-f-browser-proxy",
+      "id": "c73c326e0e9c8c6f9d9775207984408d0ca90da301769ef2762a6c3465c49c9a",
+      "action": "STOP_ONLY",
+      "exit_status": 0
+    },
+    {
+      "name": "compallete-pilot-f-browser-backend",
+      "id": "e810246778eb046cf2e5aa57338970264508096ff43d033f291ebeb56a5dd279",
+      "action": "STOP_ONLY",
+      "exit_status": 0
+    },
+    {
+      "name": "compallete-pilot-f-mqtt",
+      "id": "050a69cfa74efa8a83e624ef97962d60d915937e5bd244eee664f5e2836346e4",
+      "action": "STOP_ONLY",
+      "exit_status": 0
+    },
+    {
+      "name": "compallete-pilot-verification-db",
+      "id": "1d84df09a7983137e3384190724a5221b020080656fe58edc92269f1a8a640af",
+      "action": "STOP_ONLY",
+      "exit_status": 0
+    },
+    {
+      "name": "compallete-pilot-f-restore-db",
+      "id": "693b8bb212e065aa7c0fcfdb81957abd30c85bb8e8137ed3d9e1095b82ccef08",
+      "action": "STOP_ONLY",
+      "exit_status": 0
+    },
+    {
+      "name": "compallete-pilot-f-db",
+      "id": "019f0cad2e758a79c3762701d62e9317ab1a805fab47f030ec1b22ce4e2216ca",
+      "action": "STOP_ONLY",
+      "exit_status": 0
+    }
+  ],
+  "deleted_containers_volumes_networks": false,
+  "operational_container_commands": false,
+  "temporary_data_note": "Small auxiliary synthetic delivery/browser dumps preserved before stop; original F2 restore proof is separate. Tmpfs data is not expected to survive.",
+  "persistent_capacity_volume": "compallete-pilot-f-data-20261205",
+  "engine_version": "29.8.0",
+  "operational_states": [
+    {
+      "name": "compallete-watchdog-1",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "compallete-mqtt-worker-1",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "compallete-backend-1",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "compallete-mqtt-1",
+      "state": "running",
+      "health": "none"
+    },
+    {
+      "name": "compallete-frontend-1",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "compallete-db-1",
+      "state": "running",
+      "health": "healthy"
+    }
+  ]
+}

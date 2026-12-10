@@ -1,0 +1,610 @@
+{
+  "django_version": "6.1.3",
+  "models": [
+    {
+      "label": "auth.Group",
+      "table": "auth_group",
+      "auto_created": false
+    },
+    {
+      "label": "auth.Group_permissions",
+      "table": "auth_group_permissions",
+      "auto_created": true
+    },
+    {
+      "label": "auth.Permission",
+      "table": "auth_permission",
+      "auto_created": false
+    },
+    {
+      "label": "auth.User",
+      "table": "auth_user",
+      "auto_created": false
+    },
+    {
+      "label": "auth.User_groups",
+      "table": "auth_user_groups",
+      "auto_created": true
+    },
+    {
+      "label": "auth.User_user_permissions",
+      "table": "auth_user_user_permissions",
+      "auto_created": true
+    },
+    {
+      "label": "admin.LogEntry",
+      "table": "django_admin_log",
+      "auto_created": false
+    },
+    {
+      "label": "contenttypes.ContentType",
+      "table": "django_content_type",
+      "auto_created": false
+    },
+    {
+      "label": "sessions.Session",
+      "table": "django_session",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Asset",
+      "table": "mining_api_asset",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.AssetCustody",
+      "table": "mining_api_assetcustody",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.AuditEntry",
+      "table": "mining_api_auditentry",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.DeviceAssignment",
+      "table": "mining_api_deviceassignment",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.DeviceCapability",
+      "table": "mining_api_devicecapability",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.DeviceCommand",
+      "table": "mining_api_devicecommand",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.DeviceDiscovery",
+      "table": "mining_api_devicediscovery",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.FacilityLayout",
+      "table": "mining_api_facilitylayout",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.GatewayRegistration",
+      "table": "mining_api_gatewayregistration",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.IngestedEvent",
+      "table": "mining_api_ingestedevent",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Level",
+      "table": "mining_api_level",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.LocationObservation",
+      "table": "mining_api_locationobservation",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.LoginAttemptState",
+      "table": "mining_api_loginattemptstate",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.MeasurementReading",
+      "table": "mining_api_measurementreading",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Node",
+      "table": "mining_api_node",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Organisation",
+      "table": "mining_api_organisation",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Personnel",
+      "table": "mining_api_personnel",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.PlatformOperation",
+      "table": "mining_api_platformoperation",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.ProvisioningRequest",
+      "table": "mining_api_provisioningrequest",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.QuarantinedEvent",
+      "table": "mining_api_quarantinedevent",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.RejectedEvent",
+      "table": "mining_api_rejectedevent",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.SafetyAlert",
+      "table": "mining_api_safetyalert",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Site",
+      "table": "mining_api_site",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.SiteMembership",
+      "table": "mining_api_sitemembership",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.SiteTransfer",
+      "table": "mining_api_sitetransfer",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Structure",
+      "table": "mining_api_structure",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.TelemetryRecord",
+      "table": "mining_api_telemetryrecord",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.WorkerHealth",
+      "table": "mining_api_workerhealth",
+      "auto_created": false
+    },
+    {
+      "label": "mining_api.Zone",
+      "table": "mining_api_zone",
+      "auto_created": false
+    }
+  ],
+  "migration_table": "django_migrations",
+  "migration_inventory": [
+    {
+      "app": "admin",
+      "name": "0001_initial",
+      "dependencies": [
+        [
+          "auth",
+          "__first__"
+        ],
+        [
+          "contenttypes",
+          "__first__"
+        ]
+      ],
+      "source_sha256": "f4716989d9815b6231f0d7291754835e008c96818447fe57984bbf8985883335"
+    },
+    {
+      "app": "admin",
+      "name": "0002_logentry_remove_auto_add",
+      "dependencies": [
+        [
+          "admin",
+          "0001_initial"
+        ]
+      ],
+      "source_sha256": "2c127e659a2236edea0ed57eccd38786ae84e365790a80b96b758c617f50be43"
+    },
+    {
+      "app": "admin",
+      "name": "0003_logentry_add_action_flag_choices",
+      "dependencies": [
+        [
+          "admin",
+          "0002_logentry_remove_auto_add"
+        ]
+      ],
+      "source_sha256": "02700a827190720e5c417495a395071b6baa28a34e74bc8f90824afaafc01841"
+    },
+    {
+      "app": "auth",
+      "name": "0001_initial",
+      "dependencies": [
+        [
+          "contenttypes",
+          "__first__"
+        ]
+      ],
+      "source_sha256": "845cff319606332f49ef20ce165d1a17e522c426c5e56d7616133e9e4eaba5ef"
+    },
+    {
+      "app": "auth",
+      "name": "0002_alter_permission_name_max_length",
+      "dependencies": [
+        [
+          "auth",
+          "0001_initial"
+        ]
+      ],
+      "source_sha256": "feaf97e0e8f7d148bec3db9bab2349c5e15888117c1ff2829deff63ef9e16cff"
+    },
+    {
+      "app": "auth",
+      "name": "0003_alter_user_email_max_length",
+      "dependencies": [
+        [
+          "auth",
+          "0002_alter_permission_name_max_length"
+        ]
+      ],
+      "source_sha256": "9d5657b4db9872dc26c2d634c2f5911a3d69ab1d8552af4c6d633bc4001dfabf"
+    },
+    {
+      "app": "auth",
+      "name": "0004_alter_user_username_opts",
+      "dependencies": [
+        [
+          "auth",
+          "0003_alter_user_email_max_length"
+        ]
+      ],
+      "source_sha256": "9538db342c9a9bec4ca12b3137fb80772c4ea4afb861e8647a2962b1ea58344a"
+    },
+    {
+      "app": "auth",
+      "name": "0005_alter_user_last_login_null",
+      "dependencies": [
+        [
+          "auth",
+          "0004_alter_user_username_opts"
+        ]
+      ],
+      "source_sha256": "79f60a35dc000fdd427bc05c85233ae5b9c4ada078ff0688fc9f78604bf7eaee"
+    },
+    {
+      "app": "auth",
+      "name": "0006_require_contenttypes_0002",
+      "dependencies": [
+        [
+          "auth",
+          "0005_alter_user_last_login_null"
+        ],
+        [
+          "contenttypes",
+          "0002_remove_content_type_name"
+        ]
+      ],
+      "source_sha256": "00cb16e3405f14b62dbeffa15c68c9030291e4ddd513d733648ba460d6c5e781"
+    },
+    {
+      "app": "auth",
+      "name": "0007_alter_validators_add_error_messages",
+      "dependencies": [
+        [
+          "auth",
+          "0006_require_contenttypes_0002"
+        ]
+      ],
+      "source_sha256": "115db87dc327530fb5e1964ba3d03f9746492f90600406947be39f54f6cc042f"
+    },
+    {
+      "app": "auth",
+      "name": "0008_alter_user_username_max_length",
+      "dependencies": [
+        [
+          "auth",
+          "0007_alter_validators_add_error_messages"
+        ]
+      ],
+      "source_sha256": "02857f65f7d648147a5d12596b200a83e29145391d3f986ceb84b3b865a2c351"
+    },
+    {
+      "app": "auth",
+      "name": "0009_alter_user_last_name_max_length",
+      "dependencies": [
+        [
+          "auth",
+          "0008_alter_user_username_max_length"
+        ]
+      ],
+      "source_sha256": "19a89500e7f108a7397da9b1733181f92105f758663b3685b60f5c2da384d76e"
+    },
+    {
+      "app": "auth",
+      "name": "0010_alter_group_name_max_length",
+      "dependencies": [
+        [
+          "auth",
+          "0009_alter_user_last_name_max_length"
+        ]
+      ],
+      "source_sha256": "0963ed6498ac0b3a8430b6ca34c1b4a4b1d5f55b43d3db902f15a03ff74b14cd"
+    },
+    {
+      "app": "auth",
+      "name": "0011_update_proxy_permissions",
+      "dependencies": [
+        [
+          "auth",
+          "0010_alter_group_name_max_length"
+        ],
+        [
+          "contenttypes",
+          "0002_remove_content_type_name"
+        ]
+      ],
+      "source_sha256": "85a5dde708dc4b6111e1bc71ce723ecfba7b1f8aedecfd130900ff7782765436"
+    },
+    {
+      "app": "auth",
+      "name": "0012_alter_user_first_name_max_length",
+      "dependencies": [
+        [
+          "auth",
+          "0011_update_proxy_permissions"
+        ]
+      ],
+      "source_sha256": "6cefbc9f80903763ff8492a537a22836ef69f2227e19d402509b8099d2baecb0"
+    },
+    {
+      "app": "contenttypes",
+      "name": "0001_initial",
+      "dependencies": [],
+      "source_sha256": "35ed8489a147e0b42a15c21b5d4f0e8940de6f73fb326e9d6dea91b4d0b953cc"
+    },
+    {
+      "app": "contenttypes",
+      "name": "0002_remove_content_type_name",
+      "dependencies": [
+        [
+          "contenttypes",
+          "0001_initial"
+        ]
+      ],
+      "source_sha256": "7d36494075750f0ed3c0f68d0cb1548eba59cc593f52f691f6cc37a043083766"
+    },
+    {
+      "app": "mining_api",
+      "name": "0001_initial",
+      "dependencies": [],
+      "source_sha256": "6176a8398d34ad365e266d9f5659bff1c4bbc5bdc7561f3fcdbb3790a8cf7e4e"
+    },
+    {
+      "app": "mining_api",
+      "name": "0002_provisioningrequest",
+      "dependencies": [
+        [
+          "mining_api",
+          "0001_initial"
+        ]
+      ],
+      "source_sha256": "b86b91b5fd8dd16f1278e2409ce48970c114ce2b48c4cae58822dbb6846ab643"
+    },
+    {
+      "app": "mining_api",
+      "name": "0003_industrial_platform",
+      "dependencies": [
+        [
+          "auth",
+          "__first__"
+        ],
+        [
+          "mining_api",
+          "0002_provisioningrequest"
+        ]
+      ],
+      "source_sha256": "93c14be5fa7d8e1438309e63391f374c83333661dd78cec4fbed8c0ab4eb9b65"
+    },
+    {
+      "app": "mining_api",
+      "name": "0004_assetcustody_deviceassignment_devicecommand_and_more",
+      "dependencies": [
+        [
+          "mining_api",
+          "0003_industrial_platform"
+        ],
+        [
+          "auth",
+          "__first__"
+        ]
+      ],
+      "source_sha256": "63b040efb908e3d8e0920efe53dc4db9710d3dcf7c53a5c381f8a537e2655de6"
+    },
+    {
+      "app": "mining_api",
+      "name": "0005_devicecommand_request_digest_devicediscovery_version_and_more",
+      "dependencies": [
+        [
+          "mining_api",
+          "0004_assetcustody_deviceassignment_devicecommand_and_more"
+        ]
+      ],
+      "source_sha256": "9ebc8acc343612bd8e9f19be4b2c07b246b6405346689061683cc905422765d8"
+    },
+    {
+      "app": "mining_api",
+      "name": "0006_node_latest_gas_resistance_node_latest_pressure_and_more",
+      "dependencies": [
+        [
+          "mining_api",
+          "0005_devicecommand_request_digest_devicediscovery_version_and_more"
+        ]
+      ],
+      "source_sha256": "62aeb6030415b01514334b62f6c879b300d3030b96c2927ea8e4ed62c9c4934b"
+    },
+    {
+      "app": "mining_api",
+      "name": "0007_personnel_operational_role",
+      "dependencies": [
+        [
+          "mining_api",
+          "0006_node_latest_gas_resistance_node_latest_pressure_and_more"
+        ]
+      ],
+      "source_sha256": "c041727096bcdd26fc2b51371381fbd69b27460dc47a37af07ef7b52d9b2ce96"
+    },
+    {
+      "app": "mining_api",
+      "name": "0008_measurement_validity",
+      "dependencies": [
+        [
+          "mining_api",
+          "0007_personnel_operational_role"
+        ]
+      ],
+      "source_sha256": "074397768cf4ed4d1484b5afe76493406fd353bf9b1fbd9f4db3a6e4ce0d61b9"
+    },
+    {
+      "app": "mining_api",
+      "name": "0009_node_diagnostics",
+      "dependencies": [
+        [
+          "mining_api",
+          "0008_measurement_validity"
+        ]
+      ],
+      "source_sha256": "4089952ee73d923bf58283540f8f73f261b5cceab2f4ab1f5a03245b2bad7f1b"
+    },
+    {
+      "app": "mining_api",
+      "name": "0010_event_body_digest",
+      "dependencies": [
+        [
+          "mining_api",
+          "0009_node_diagnostics"
+        ]
+      ],
+      "source_sha256": "27cb5d79274d6fdd8139e52e61458ea2bc1afca56364522893dcc5ccce96a597"
+    },
+    {
+      "app": "mining_api",
+      "name": "0011_observation_capture",
+      "dependencies": [
+        [
+          "mining_api",
+          "0010_event_body_digest"
+        ]
+      ],
+      "source_sha256": "90bcca0b6637b97f79b2631189c036fe31f7474059db6e26c400f2ca34c366c8"
+    },
+    {
+      "app": "mining_api",
+      "name": "0012_login_attempt_state",
+      "dependencies": [
+        [
+          "mining_api",
+          "0011_observation_capture"
+        ],
+        [
+          "auth",
+          "__first__"
+        ]
+      ],
+      "source_sha256": "5fc372174c8295a58a5ddd4a3006f6e5b45c27e77d89cc05eb7da75f7e6cd219"
+    },
+    {
+      "app": "mining_api",
+      "name": "0013_worker_health",
+      "dependencies": [
+        [
+          "mining_api",
+          "0012_login_attempt_state"
+        ]
+      ],
+      "source_sha256": "fc6e7b6f1ac4e09243e3e9cdfe3c2d8a22b786ad0122f0610945f3b0ff1979b0"
+    },
+    {
+      "app": "mining_api",
+      "name": "0014_rejected_event",
+      "dependencies": [
+        [
+          "mining_api",
+          "0013_worker_health"
+        ]
+      ],
+      "source_sha256": "a0a624615cfa3131ee4ea9a26870b75be868831a48399d25d476397828bff6bc"
+    },
+    {
+      "app": "mining_api",
+      "name": "0015_pilot_query_indexes",
+      "dependencies": [
+        [
+          "mining_api",
+          "0014_rejected_event"
+        ]
+      ],
+      "source_sha256": "88de03c288d9977cf0e7e694a4e443a96835e00da6e42a006337d5c03319d85f"
+    },
+    {
+      "app": "sessions",
+      "name": "0001_initial",
+      "dependencies": [],
+      "source_sha256": "2aa438e2393ee5135c4dda94bfde65fd49e8300f1c3f93bed25ae3a09f2f69b9"
+    }
+  ],
+  "leaf_migrations": [
+    [
+      "admin",
+      "0003_logentry_add_action_flag_choices"
+    ],
+    [
+      "auth",
+      "0012_alter_user_first_name_max_length"
+    ],
+    [
+      "contenttypes",
+      "0002_remove_content_type_name"
+    ],
+    [
+      "mining_api",
+      "0015_pilot_query_indexes"
+    ],
+    [
+      "sessions",
+      "0001_initial"
+    ]
+  ],
+  "database_connection_used": false,
+  "task": "F4 schema inventory",
+  "status": "PASS",
+  "client_date": "2026-12-10",
+  "recorded_utc": "2026-12-10T07:05:01.335508+00:00",
+  "image_id": "sha256:838f5e3c2283f457757a1de9ca05ac6f0ba951c345a687b43ddc84b8b6251b8f",
+  "scope": "Installed pinned application/migration metadata only; no database creation, connection, query, migration execution or physical verification.",
+  "source_revision": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 with unchanged recorded backend working tree",
+  "fresh_bootstrap_seed_models": [
+    "contenttypes.ContentType",
+    "auth.Permission",
+    "mining_api.Organisation",
+    "mining_api.Site",
+    "mining_api.FacilityLayout"
+  ],
+  "command_artifact": "build/goal-f/closeout-20261210/schema-inspection-command.json",
+  "command_artifact_sha256": "db28c85ba4b8b57616c7cabb6e593f6ecd4e136f641451321a1c523b7876db9e",
+  "exit_status": 0
+}

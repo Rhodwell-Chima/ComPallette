@@ -1,0 +1,131 @@
+{
+  "type": "native C++",
+  "results": [
+    {
+      "suite": "test_bme68x_vendor.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Pinned Bosch compensation register vectors and I/O failure tests passed\n"
+    },
+    {
+      "suite": "test_capture_metadata.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production frozen capture metadata, 90-second expiry, overflow and wide-uptime tests passed\n"
+    },
+    {
+      "suite": "test_diagnostic_interval.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Diagnostic interval tests passed\n"
+    },
+    {
+      "suite": "test_enrollment_validation.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Enrollment validation: key, installation and credential boundaries PASS\n"
+    },
+    {
+      "suite": "test_inflight_delivery.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "PASS one owned immutable snapshot\nPASS priority arrival preserves exact routine inflight and immediate progress\nPASS forged, malformed and identity-mismatched receipts preserve inflight\nPASS unknown, old, duplicate, late and unsubmitted receipts\nPASS five-second retries including failure, zero tick and actual attempt time\nPASS rollover and reconnect preserve retry identity\nPASS coalescing cannot delete newer routine token\nPASS cleanup failure preserves record, forwards once and allows progress\nPASS command results require ok persistence and nonempty exact identity\nProduction InflightDelivery: 9/9 groups PASS; MQTT/radio/flash NOT RUN\n"
+    },
+    {
+      "suite": "test_local_alarm_store.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production local-alarm NVS record restart, acknowledgement, failure and corruption tests passed\n"
+    },
+    {
+      "suite": "test_priority_replay.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "PASS immediate initial attempt, exponential retry and +/-10% jitter\nPASS failed mesh submission still obeys global 250-ms gap\nPASS copied keys and bounded validation before copy\nPASS 12-slot bound, orphan retirement and global pacing\nPASS restart/forget retain externally owned event bytes\nPASS retry and global pacing survive millis rollover\nPASS 30-minute, 12-event no-network virtual workload\nProduction PriorityReplay: 7/7 groups PASS; mesh/flash/hardware NOT RUN\n"
+    },
+    {
+      "suite": "test_priority_store.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "PASS roundtrip/exact duplicate/conflict\nPASS invalid identity and 2048-byte bound\nPASS invalid begin fails closed\nPASS 12/120-event maximum-size capacity\nPASS 128-KiB reserve and capacity gate\nPASS write/flush/close/rename interruption matrix\nPASS complete and incomplete temporary records ignored\nPASS uncertain committed write retry remains deliverable\nPASS corruption preserved and unrelated events readable\nPASS metadata corruption/truncation/path mismatch\nPASS old installation protected\nPASS deletion bound to complete receipt identity\nPASS exact lookup binds identity and installation\nPASS exact lookup respects initialization and bounded capacity\nPASS exact lookup revalidates current file contents\nPASS delete interruption matrix\nPASS corrupt record protected from stale-index deletion\nPASS mount failure preserves all files\nPASS checksum failure cannot accept\nPASS transient peek I/O retries without loss or starvation\nPASS begin read I/O recovers without reboot and blocks new admission\nPASS partial/failed enumeration cannot silently omit events\nPASS partial recovery retains previously known metadata\nPASS orphan temporary bytes/count/completeness and preservation\nPASS transient checksum failure is not corrupt data\nPASS filesystem info query failures never wrap free-space arithmetic\nPASS confirmed cleanup failure preserves bytes and permits other delivery\nProduction PriorityStore: 27/27 groups PASS; physical LittleFS/power-loss NOT RUN\n"
+    },
+    {
+      "suite": "test_priority_store_crypto.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "PASS wire SHA 2048/storage SHA 4096 boundaries\nPASS 2048-byte real-SHA put/get/duplicate/conflict/reboot/erase\nPASS 12/120 maximum frames with real SHA and reboot recovery\nPASS payload and metadata checksum corruption preserved\nPASS production hash failure cannot accept\nProduction PriorityStore + WireAuthentication: 5/5 groups PASS; physical LittleFS/ESP32 crypto NOT RUN\n"
+    },
+    {
+      "suite": "test_receipt_validation.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production receipt identity/digest matching and malformed identity tests passed\n"
+    },
+    {
+      "suite": "test_routine_store.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "PASS exact tokens protect coalesced inflight replacement\nPASS reserved 20/30 slots and 10/15 identity quotas\nPASS last-item removal reclaims sender quota\nPASS 32-KiB budget and safe replacement delta\nPASS separate 8-control FIFO/budget/rejection counters\nPASS capture ordering and sequence fallback\nPASS distinct same-key controls remain FIFO without coalescing\nPASS malformed and priority types cannot enter\nPASS clear preserves counters and token generation\nPASS generation exhaustion rejects without token reuse\nPASS all loss counters saturate at uint32 maximum\nProduction RoutineStore: 11/11 groups PASS; MCU heap/transport integration NOT RUN\n"
+    },
+    {
+      "suite": "test_safety_logic.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Safety state-machine tests passed\n"
+    },
+    {
+      "suite": "test_sampling_schedule.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Sampling cadence and realistic fall-sequence tests passed\n"
+    },
+    {
+      "suite": "test_sensor_hal_native.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production HAL register, fall, missing-sample, SOS and acknowledgement tests passed\n"
+    },
+    {
+      "suite": "test_sensor_runtime.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production sensor runtime scheduling, backlog, overflow and stall tests passed\n"
+    },
+    {
+      "suite": "test_sensor_watchdog.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production watchdog configuration, explicit task subscription and failure handling passed\n"
+    },
+    {
+      "suite": "test_wire_authentication.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "Production exact-UTF8 HMAC known-answer, tamper, key, numeric bytes and failure tests passed\n"
+    },
+    {
+      "suite": "test_zone_tracker.cpp",
+      "status": "PASS",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "ZoneTracker direct-anchor state-machine tests passed successfully!\n"
+    }
+  ]
+}
