@@ -7,7 +7,7 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.db import transaction, IntegrityError
-from django.db.models import Avg, Case, Count, F, IntegerField, Max, Q, Value, When, Window
+from django.db.models import Avg, Case, Count, Exists, F, IntegerField, Max, OuterRef, Q, Value, When, Window
 from django.db.models.functions import RowNumber
 from django.shortcuts import get_object_or_404
 from rest_framework import status, permissions
@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from .models import (
     Node, NodeRole, NodeStatus, TelemetryRecord, SafetyAlert, AlertSeverity,
     AlertStatus, AuditEntry, ProvisioningRequest, ProvisioningStatus,
-    Asset, DeviceCapability, FacilityLayout, Level, LocationEvidence,
+    Asset, DeviceCapability, FacilityLayout, Level, LocationEvidence, LocationObservation,
     MeasurementReading, MembershipRole, OperationalRole, Organisation, Personnel, Site,
     SiteMembership, Structure, Zone,
 )
@@ -278,7 +278,9 @@ class NodeListView(APIView):
         active_q = request.query_params.get("active")
 
         site = resolve_site(request)
-        queryset = communication_queryset(Node.objects.filter(site=site).select_related('zone_ref', 'installation_zone').order_by('node_id') if site else Node.objects.none())
+        queryset = communication_queryset(Node.objects.filter(site=site).select_related(
+            'site', 'zone_ref', 'installation_zone', 'assigned_person', 'assigned_asset',
+        ).order_by('node_id') if site else Node.objects.none())
 
         if status_q:
             sq = status_q.upper()
@@ -302,12 +304,14 @@ class NodeListView(APIView):
 
 class NodeDetailView(APIView):
     def get(self, request, node_id):
-        node = get_object_or_404(Node.objects.filter(site__in=permitted_sites(request.user)), node_id=node_id)
+        node = get_object_or_404(Node.objects.filter(site__in=permitted_sites(request.user)).select_related(
+            'site', 'zone_ref', 'installation_zone', 'assigned_person', 'assigned_asset',
+        ), node_id=node_id)
         serializer = NodeSerializer(node)
         return Response({
             'node': serializer.data,
             'capabilities': DeviceCapabilitySerializer(node.capabilities.filter(active=True), many=True).data,
-            'recent_measurements': MeasurementReadingSerializer(node.measurements.filter(site__in=permitted_sites(request.user))[:20], many=True).data,
+            'recent_measurements': MeasurementReadingSerializer(node.measurements.filter(site__in=permitted_sites(request.user)).select_related('node')[:20], many=True).data,
         })
 
 
@@ -898,7 +902,12 @@ class EnvironmentReadingsView(APIView):
         if not site:
             return Response({'readings': [], 'total': 0, 'page': 1, 'page_size': 25, 'total_pages': 1})
         
-        readings_qs = MeasurementReading.objects.filter(site=site, source_event__locationobservation__simulated=False).select_related('node', 'capability')
+        readings_qs = MeasurementReading.objects.filter(
+            site=site,
+        ).filter(Exists(LocationObservation.objects.filter(
+            event_id=OuterRef('source_event_id'), node_id=OuterRef('node_id'),
+            site_id=OuterRef('site_id'), simulated=False,
+        ))).select_related('node', 'capability')
         key = request.query_params.get('key')
         if key:
             if ':' not in key:

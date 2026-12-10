@@ -260,7 +260,12 @@ class MeasurementReading(models.Model):
     class Meta:
         ordering = ['-received_at']
         constraints = [models.UniqueConstraint(fields=['node', 'measurement_key', 'source_seq'], name='unique_measurement_source_event')]
-        indexes = [models.Index(fields=['measurement_key', '-received_at'])]
+        indexes = [
+            models.Index(fields=['measurement_key', '-received_at']),
+            models.Index(fields=['node', '-received_at'], name='reading_node_time_idx'),
+            models.Index(fields=['site', 'node', 'measurement_key', '-received_at'],
+                         include=['source_event'], name='reading_stream_time_idx'),
+        ]
 
 
 class Node(models.Model):
@@ -333,6 +338,7 @@ class TelemetryRecord(models.Model):
         ordering = ['-received_at']
         indexes = [
             models.Index(fields=['node', '-received_at']),
+            models.Index(fields=['site', '-received_at'], name='telemetry_site_time_idx'),
         ]
         verbose_name = 'Telemetry Record'
         verbose_name_plural = 'Telemetry Records'

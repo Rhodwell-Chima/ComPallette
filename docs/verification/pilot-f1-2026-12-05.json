@@ -1,0 +1,338 @@
+{
+  "task": "F1",
+  "status": "PASS",
+  "physical_status": "NOT RUN",
+  "source_revision_and_relevant_working_tree_state": "f8b92e7f940966efe276d6a9cfd8b8d6578704a4 plus preserved Goal E changes and new F1 changes; no commits, operational services or devices changed. Pre-existing ComPallete/.theia preserved.",
+  "problem_addressed": "Unmeasured pilot database growth and repeated/expensive registry, latest-reading and historical-reading queries.",
+  "behavior_implemented": [
+    "Guarded disposable-only thirty-day capacity verifier; actual signed templates expanded into synthetic storage/query fixtures, never authenticated-delivery evidence.",
+    "Real registry baseline39 queries for12 devices reduced to3 by eager loading; protected detail measurement joins explicit.",
+    "Same-event/node/immutable-site physical-observation existence check; excludes simulated/missing/inconsistent evidence while retaining valid history and pagination.",
+    "Four measured indexes: node/time readings, covering site/node/channel/time readings, site/time telemetry and partial physical observation site/node/event. PostgreSQL concurrent operations in non-atomic unshipped migration0015; SQLite local-development path preserved.",
+    "Exact six-table counts,12 contiguous sequence ranges, event/channel distributions and all child-event node/site/sequence/type references reconciled before PASS.",
+    "Seven-day or50%-allocation retention review, no automatic operational deletion and no partitioning."
+  ],
+  "interfaces_changed": [
+    "No wire, receipt, API response fields or frontend request parameters changed. Historical filtering now explicitly rejects inconsistent device/site observation references; production ingestion already creates coherent relationships.",
+    "Additive indexes in migration0015; event deduplication constraints unchanged. New guarded management command for disposable capacity measurements."
+  ],
+  "tests_executed_and_observed_results": [
+    {
+      "status": "PASS",
+      "command": "python manage.py test --noinput",
+      "environment": "Production dependencies, PostgreSQL16 disposable test database, DEBUG=1 with default local HTTP test behavior, source bind read-only",
+      "result": "269 tests passed in106.491s on the final correlated-history query and corrected four-index migration.",
+      "artifact": "build/goal-f/f1-full-backend-final.log"
+    },
+    {
+      "status": "PASS",
+      "command": "python manage.py test mining_api.test_query_efficiency mining_api.test_pilot_capacity mining_api.test_capture_time mining_api.test_contract_integration --noinput",
+      "result": "73 tests in23.087s, including corrected migration; final correlated-query behavior covered by subsequent full suite.",
+      "artifact": "build/goal-f/f1-focused-refined.log"
+    },
+    {
+      "status": "PASS",
+      "command": "python manage.py makemigrations --check --dry-run",
+      "result": "No model/migration drift on final four-index definitions.",
+      "artifact": "build/goal-f/f1-migration-drift-final.log"
+    },
+    {
+      "status": "PASS",
+      "command": "python manage.py verify_pilot_capacity --measure-existing --expected-installation <isolated fixture UUID> --output /results/f1-profile-coherent.json",
+      "result": "Full volume, exact reconciliation and all fifteen API timings PASS. Real PostgreSQL, authenticated in-process Django HTTPS requests; not a proxy/network/browser load test.",
+      "artifact": "build/goal-f/f1-profile-coherent.json"
+    }
+  ],
+  "environment": {
+    "postgres_version_number": 160015,
+    "image": "postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+    "test_image": "sha256:32110cba05fba8ccd1cf553a5e3b5bf95a398c646124e9c5ad5c7d4f076096f5",
+    "database": "compallete_pilot_f_capacity",
+    "host": "compallete-pilot-f-db",
+    "network": "compallete-pilot-f-verification (internal; no public ports)",
+    "limits": "2 CPUs,2GiB container memory,64MiB shared memory; disposable labeled volume. Existing operational resources untouched."
+  },
+  "workload": {
+    "days": 30,
+    "wearables": 10,
+    "telemetry_interval_seconds": 5,
+    "heartbeat_interval_seconds": 30,
+    "infrastructure_heartbeat_nodes": 2,
+    "expected_expanded_events": 6220800,
+    "environment_channels_per_telemetry": 4
+  },
+  "measurements": {
+    "IngestedEvent": {
+      "rows": 6220942,
+      "heap_bytes": 5627043840,
+      "index_bytes": 1118928896,
+      "total_bytes": 6747537408
+    },
+    "TelemetryRecord": {
+      "rows": 5184010,
+      "heap_bytes": 772136960,
+      "index_bytes": 907509760,
+      "total_bytes": 1679884288
+    },
+    "MeasurementReading": {
+      "rows": 20736040,
+      "heap_bytes": 4666171392,
+      "index_bytes": 5915500544,
+      "total_bytes": 10582990848
+    },
+    "LocationObservation": {
+      "rows": 6220942,
+      "heap_bytes": 787996672,
+      "index_bytes": 699179008,
+      "total_bytes": 1487413248
+    },
+    "SafetyAlert": {
+      "rows": 60,
+      "heap_bytes": 16384,
+      "index_bytes": 131072,
+      "total_bytes": 180224
+    },
+    "AuditEntry": {
+      "rows": 120,
+      "heap_bytes": 32768,
+      "index_bytes": 49152,
+      "total_bytes": 114688
+    }
+  },
+  "reconciliation": {
+    "passed": true,
+    "expected_counts": {
+      "IngestedEvent": 6220942,
+      "TelemetryRecord": 5184010,
+      "MeasurementReading": 20736040,
+      "LocationObservation": 6220942,
+      "SafetyAlert": 60,
+      "AuditEntry": 120
+    },
+    "count_mismatches": {},
+    "invalid_child_event_links": {
+      "TelemetryRecord": 0,
+      "MeasurementReading": 0,
+      "LocationObservation": 0,
+      "SafetyAlert": 0
+    },
+    "complete_sequence_ranges": {
+      "F00": true,
+      "F01": true,
+      "F02": true,
+      "F03": true,
+      "F04": true,
+      "F05": true,
+      "F06": true,
+      "F07": true,
+      "F08": true,
+      "F09": true,
+      "F10": true,
+      "F11": true
+    },
+    "event_type_counts": {
+      "ALERT": 60,
+      "HEARTBEAT": 1036812,
+      "LOCAL_ACK": 60,
+      "TELEMETRY": 5184010
+    },
+    "channel_counts": {
+      "gas_resistance_ohm": 5184010,
+      "humidity_pct": 5184010,
+      "pressure_pa": 5184010,
+      "temperature_c": 5184010
+    },
+    "event_and_channel_distributions_valid": true
+  },
+  "query_results": {
+    "incidents": {
+      "runs": [
+        {
+          "status": 200,
+          "elapsed_ms": 141.353,
+          "queries": 2,
+          "response_bytes": 32834
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 8.633,
+          "queries": 2,
+          "response_bytes": 32834
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 11.305,
+          "queries": 2,
+          "response_bytes": 32834
+        }
+      ],
+      "passed": true
+    },
+    "device_registry": {
+      "runs": [
+        {
+          "status": 200,
+          "elapsed_ms": 46.514,
+          "queries": 3,
+          "response_bytes": 14127
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 7.999,
+          "queries": 3,
+          "response_bytes": 14127
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 8.46,
+          "queries": 3,
+          "response_bytes": 14127
+        }
+      ],
+      "passed": true
+    },
+    "current_status": {
+      "runs": [
+        {
+          "status": 200,
+          "elapsed_ms": 23.724,
+          "queries": 12,
+          "response_bytes": 261
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 7.514,
+          "queries": 12,
+          "response_bytes": 261
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 6.72,
+          "queries": 12,
+          "response_bytes": 261
+        }
+      ],
+      "passed": true
+    },
+    "measurement_history": {
+      "runs": [
+        {
+          "status": 200,
+          "elapsed_ms": 368.201,
+          "queries": 3,
+          "response_bytes": 10773
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 171.488,
+          "queries": 3,
+          "response_bytes": 10773
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 183.256,
+          "queries": 3,
+          "response_bytes": 10773
+        }
+      ],
+      "passed": true
+    },
+    "device_detail": {
+      "runs": [
+        {
+          "status": 200,
+          "elapsed_ms": 11.604,
+          "queries": 3,
+          "response_bytes": 10492
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 6.927,
+          "queries": 3,
+          "response_bytes": 10492
+        },
+        {
+          "status": 200,
+          "elapsed_ms": 6.865,
+          "queries": 3,
+          "response_bytes": 10492
+        }
+      ],
+      "passed": true
+    }
+  },
+  "query_target": "Each of three calls per route <=1000ms, statuses200; serial in-process API on recorded host. No claim about cold restart, concurrent operators or site hardware.",
+  "storage_budget": {
+    "thirty_day_measured_relation_bytes": 20498120704,
+    "thirty_day_measured_relation_gib": 19.090362548828125,
+    "planning_live_plus_growth_reserve_bytes": 40996241408,
+    "additional_budget_required": "WAL, retained dumps, external secret/config archives, OS/filesystem reserve and unrelated databases. Site allocation and real backup-compression/RTO/RPO policies remain to be assigned. Twice live allocation is a planning reserve, not measured bloat.",
+    "review_point": "Seven days or50% of approved database allocation, whichever first. Optional CO/additional infrastructure/larger payloads/continuous priority storms require revised measured budget."
+  },
+  "preserved_failed_attempts": [
+    {
+      "artifact": "build/goal-f/f1-capacity-before.log",
+      "exit_status": 130,
+      "reason": "Initial fixture expansion interrupted after whole committed node/day batches; resumed without data deletion using bounded SQL and transaction-local fixture-only FK-trigger bypass."
+    },
+    {
+      "artifact": "build/goal-f/f1-focused.log",
+      "reason": "HTTP-oriented tests encountered production HTTPS redirects; fixture settings corrected, assertions preserved."
+    },
+    {
+      "artifact": "build/goal-f/f1-full-backend.log",
+      "reason": "Explicit USE_HTTPS=0 leaked into production-settings subprocess; removed redundant override and full suite passed."
+    },
+    {
+      "artifact": "build/goal-f/f1-intermediate-plans.json",
+      "reason": "Measured slow scans while fixture was growing; row totals from that concurrent intermediate snapshot are not reconciliation evidence."
+    },
+    {
+      "artifact": "build/goal-f/f1-profile-initial.json",
+      "reason": "Full-volume latency target FAIL before indexes."
+    },
+    {
+      "artifact": "build/goal-f/f1-profile-final.json",
+      "reason": "First index ordering could not satisfy permitted historical-site ordering; history first-call target also missed."
+    },
+    {
+      "artifact": "build/goal-f/f1-profile-refined.json",
+      "reason": "Detail corrected; history first call1.252s still missed target."
+    },
+    {
+      "artifact": "build/goal-f/f1-profile-maintained.json",
+      "reason": "After serial maintenance, history first call1.216s still missed target; final coherent evidence predicate/index solved full scan."
+    },
+    {
+      "artifact": "build/goal-f/f1-vacuum.log",
+      "reason": "Parallel vacuum exceeded64MiB Docker shared memory; no production change. Serial maintenance succeeded."
+    }
+  ],
+  "known_limits": [
+    "Synthetic expanded signed-body contents do not authenticate expanded event identities. No ingestion throughput, radio, flash or hardware capacity claim.",
+    "Expansion skips FK triggers transaction-locally for speed; unique indexes remain active. Explicit final full child/event reconciliation passed.",
+    "Live relation sizes exclude WAL, backup copies, external secrets and bloat; actual site disk allocation remains unapproved.",
+    "Priority sample is one120-event burst, not continuous maximum-rate safety traffic. Four BME channels, no optional CO.",
+    "Physical/site checks and Feather filesystem release blocker remain open."
+  ],
+  "rollback_or_compatibility_notes": "No operational migrations applied. Migration0015 refined before shipping; only the disposable fixture had intermediate index definitions, explicitly replaced and measured. Future failed concurrent builds require reviewed named-index/validity reconciliation, never blind fake-apply or deduplication removal. API fields and valid historical results remain compatible.",
+  "evidence_artifacts": [
+    "docs/pilot-database-capacity.md",
+    "docs/verification/pilot-f1-query-plans-2026-12-05.json",
+    "build/goal-f/f1-profile-coherent.json",
+    "build/goal-f/f1-index-generated-final.sql",
+    "build/goal-f/f1-source-final.json"
+  ],
+  "next_eligible_task": "F2: separate protected custom-format backup and disposable restoration proof. No deployment/cutover authorized.",
+  "release_ready": false,
+  "source_sha256": {
+    "backend/django/mining_api/views.py": "16a34b97564f8c40592f4f2adbabd3074bbe0d9d8d94756da3fc4cbafe810c46",
+    "backend/django/mining_api/platform_views.py": "697a64951f6c2e20ab97543a4f68efd5e07406c908431000ce9424d75054dbb9",
+    "backend/django/mining_api/models.py": "21bd7c62580be989a7937d0db1da3adfae4bc27803389c6ef4758efd50ed8a54",
+    "backend/django/mining_api/domain_models.py": "065f251b218133fa3286b2f93778de3e741405dc35f3a195de965b061bf21839",
+    "backend/django/mining_api/migrations/0015_pilot_query_indexes.py": "88de03c288d9977cf0e7e694a4e443a96835e00da6e42a006337d5c03319d85f",
+    "backend/django/mining_api/management/commands/verify_pilot_capacity.py": "98809ae1e675f43479bc416bbbf43b2153d1220e99928aeff41eb785734beaf7",
+    "backend/django/mining_api/test_pilot_capacity.py": "321d9a77bdd340f0667c9aed6cec850dfc03bfef37a8cea1fc57877cf5f902b9",
+    "backend/django/mining_api/test_query_efficiency.py": "d81ef60f8fd374446d696c764c69e7a5b8ef40bbb8e74b5c544015e7df4ba085"
+  }
+}

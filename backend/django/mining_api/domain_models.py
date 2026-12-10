@@ -121,6 +121,10 @@ class LocationObservation(models.Model):
     reported_zone = models.CharField(max_length=64, blank=True)
     anchor_id = models.CharField(max_length=32, null=True, blank=True)
 
+    class Meta:
+        indexes = [models.Index(fields=['site', 'node', 'event'], condition=Q(simulated=False),
+                               name='location_physical_event_idx')]
+
 
 class DeviceCommand(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

@@ -93,7 +93,7 @@ def entity_data(entity, kind, user):
         item['received_at'] = int(observation.received_at.timestamp() * 1000)
         item['captured_at'] = (int(observation.captured_at.timestamp() * 1000)
                                if observation.captured_at else None)
-    data['measurements'] = MeasurementReadingSerializer(node.measurements.filter(site=entity.site).order_by('-received_at')[:25], many=True).data if node else []
+    data['measurements'] = MeasurementReadingSerializer(node.measurements.filter(site=entity.site).select_related('node').order_by('-received_at')[:25], many=True).data if node else []
     # These are explicitly device incidents, not inferred historical personal exposure.
     data['device_alerts'] = SafetyAlertSerializer(SafetyAlert.objects.filter(node=node, site=entity.site).select_related('node', 'assigned_to', 'source_event').order_by('-created_at')[:25], many=True).data if node else []
     data['audit'] = AuditEntrySerializer(AuditEntry.objects.filter(entity_type=entity._meta.model_name, entity_id=str(entity.pk), site_id__in=audit_sites)[:50], many=True).data
