@@ -30,8 +30,20 @@ DATABASE = {'NAME': 'compallete_pilot_verification', 'HOST': 'compallete-pilot-v
 PREFIX = 'compallette/v1/gateways/GW-VERIFY/'
 
 
+def environment_channels(config):
+    """Keep historical workloads unchanged unless four BME channels are explicit."""
+    workload = config.get('workload', {})
+    if not isinstance(workload, dict):
+        raise CommandError('Fixture workload must be an object.')
+    channels = workload.get('environment_channels', 1)
+    if type(channels) is not int or channels not in (1, 4):
+        raise CommandError('Fixture workload.environment_channels must be integer 1 or 4.')
+    return channels
+
+
 def guard(config, expected_installation, database=connection):
     """Static checks precede even opening a database connection."""
+    environment_channels(config)
     if database.vendor != 'postgresql' or any(
             str(database.settings_dict.get(k)) != v for k, v in DATABASE.items()):
         raise CommandError('Only the exact isolated PostgreSQL fixture host/name/user/port is allowed.')
@@ -88,6 +100,8 @@ def classify_worker_output(lines):
 def frame(node, key, event_type, sequence, installation, *, historical=False, cleared_sequence=1):
     captured = int(time.time() * 1000) - (1800000 if historical else 0)
     payload = {'heap': 100000, 'batt': 4.1} if event_type == 'HEARTBEAT' else {'temp': 22, 'batt': 4.1, 'sim': False}
+    if event_type == 'TELEMETRY' and getattr(node, '_d5_environment_channels', 1) == 4:
+        payload.update(hum=48, press=101325, gas_res=90000)
     if event_type == 'ALERT':
         payload = {'severity': 'CRITICAL', 'code': 'PANIC_SOS', 'details': 'Isolated D5 host simulator', 'val': 1}
     elif event_type == 'LOCAL_ACK':
@@ -267,6 +281,7 @@ class Probe:
 
 
 def fixtures(config, password):
+    channels = environment_channels(config)
     token = hashlib.sha256((config['guards']['installation_id'] + config['run_id']).encode()).hexdigest()[:12]
     slug = 'd5-' + config['guards']['installation_id']
     identities = [f'D5{token}{i:02d}' for i in range(11)]
@@ -301,6 +316,7 @@ def fixtures(config, password):
                                        is_simulated=False) for i, name in enumerate(identities)]
     for node in devices:
         node._d5_anchor = devices[10]
+        node._d5_environment_channels = channels
     return [(node, ensure_device_key(node.hardware_id, site.pk)) for node in devices]
 
 
@@ -320,6 +336,7 @@ class Command(BaseCommand):
         if Path('/tmp') not in output.parents or output.exists():
             raise CommandError('Use a fresh result path below /tmp; existing artifacts are never overwritten.')
         report = {'context': 'HOST_SIMULATOR_REAL_DJANGO_TLS_POSTGRESQL', 'run_id': config['run_id'],
+                  'environment_channels_per_telemetry': environment_channels(config),
                   'backlog_mode': 'PRE_STAGED_NOT_30_MINUTE_WALL_OUTAGE',
                   'device_profile': 'EMULATED_PHYSICAL_PROFILE: is_simulated=False, synthetic SIGNED_SYNC capture',
                   'device_clock_sync_proof': 'NOT RUN',

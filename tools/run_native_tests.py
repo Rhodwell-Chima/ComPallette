@@ -1,9 +1,15 @@
 """Compile and execute the real portable firmware modules; no device access.
 
-Run in a host/container with g++: python tools/run_native_tests.py
+Requires g++, gcc, OpenSSL development headers/libcrypto, and real ArduinoJson
+headers for CommandHandler (the declaration-only runtime stub is insufficient).
+Run: python tools/run_native_tests.py --arduinojson-include /path/to/ArduinoJson/src
+Without that option, searches ARDUINOJSON_INCLUDE, Arduino IDE user libraries,
+and /usr/local/include or /usr/include. Missing headers fail before compilation;
+the CommandHandler suite is never skipped. No package is installed by this tool.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,7 +19,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compiler', default='g++')
     parser.add_argument('--c-compiler', default='gcc')
+    parser.add_argument('--arduinojson-include', type=Path,
+                        help='ArduinoJson src directory (6 or 7) for the production CommandHandler test')
     args = parser.parse_args()
+    candidates = [args.arduinojson_include] if args.arduinojson_include else [
+        Path(os.environ['ARDUINOJSON_INCLUDE']) if os.environ.get('ARDUINOJSON_INCLUDE') else None,
+        Path.home() / 'Documents/Arduino/libraries/ArduinoJson/src',
+        Path.home() / 'Arduino/libraries/ArduinoJson/src',
+        Path('/usr/local/include'), Path('/usr/include'),
+    ]
+    arduinojson_include = next((path for path in candidates if path is not None
+                               and (path / 'ArduinoJson.h').is_file()
+                               and (path / 'ArduinoJson.hpp').is_file()), None)
+    if arduinojson_include is None:
+        parser.error('CommandHandler requires real ArduinoJson headers. Install ArduinoJson '
+                     'and pass --arduinojson-include /path/to/ArduinoJson/src '
+                     '(containing ArduinoJson.h and ArduinoJson.hpp), or set ARDUINOJSON_INCLUDE. '
+                     'No tests were run or skipped.')
     root = Path(__file__).resolve().parent.parent
     results = []
     with tempfile.TemporaryDirectory(prefix='compallete-native-') as temporary:
@@ -21,6 +43,11 @@ def main():
             executable = Path(temporary) / (source.stem + '.exe')
             command = [args.compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror',
                        '-I' + str(root / 'tests/native'), str(source)]
+            if source.stem == 'test_command_handler':
+                command[1:1] = ['-I' + str(root / 'tests/native/command_stubs')]
+                command[1:1] = ['-I' + str(arduinojson_include)]
+                # Production uses the v6 compatibility API, deprecated in v7.
+                command.append('-Wno-deprecated-declarations')
             if source.stem == 'test_zone_tracker':
                 command.append(str(root / 'ComPallete/ZoneTracker.cpp'))
             if source.stem in {'test_priority_store', 'test_priority_store_crypto'}:
