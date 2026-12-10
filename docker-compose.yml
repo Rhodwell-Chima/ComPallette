@@ -51,6 +51,11 @@ services:
 
   backend:
     <<: *django-runtime
+    environment:
+      <<: *django-environment
+      # The polling pilot does not use Gunicorn's local control interface.
+      # Its default socket directory is outside the read-only runtime mounts.
+      GUNICORN_CMD_ARGS: "--no-control-socket"
     volumes:
       # Existing authorized web commissioning persists enrollment keys here.
       # Worker/watchdog mounts remain read-only; restrict this directory by ACL.
