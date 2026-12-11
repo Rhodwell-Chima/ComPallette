@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronRight, MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { usePlatform } from '../../platform/PlatformContext';
-import { ErrorState, NodeStatusPill } from '../../platform/ui';
+import { DirectoryBreadcrumb, ErrorState, NodeStatusPill, StatusPill } from '../../platform/ui';
 import { platformApi } from '../../services/api';
 import type { AssetDetail, AssetRegistry, AssetRelationship } from '../../types';
 import { EvidenceTime } from '../personnel/workflow';
@@ -124,10 +124,7 @@ function AssetRecord({ id }: { id: string }) {
     onSaved={saved} onReconcile={() => record.refetch()} />;
 
   return <div className="asset-page asset-detail grid min-w-0 gap-4">
-    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-[var(--muted)]">
-      <Link className="asset-link font-semibold" {...back}>Assets</Link>
-      {identity && <><ChevronRight aria-hidden="true" size={15} /><span aria-current="page">{identity.name}</span></>}
-    </nav>
+    <DirectoryBreadcrumb link={back} label="Assets" current={identity?.name ?? 'Asset details'} />
     {destinationSite && !asset && <div ref={noticeRef} tabIndex={-1} className="panel grid justify-items-start gap-3 p-4">
       <h1 className="asset-title">{moved ? 'Asset transferred' : 'Asset registered at another site'}</h1>
       <p>{moved ? `The asset is now registered at ${destinationSite.name}. Physical arrival requires location evidence.`
@@ -148,15 +145,20 @@ function AssetRecord({ id }: { id: string }) {
       message={!selectedSite ? 'Select a site to inspect assets.' : denied || !/^\d+$/.test(id) ? 'Asset could not be found at a site you can access.' : 'Asset details could not be loaded.'}
       retry={selectedSite && /^\d+$/.test(id) ? () => void record.refetch() : undefined} />}
     {!moved && (identity || record.isPending && selectedSite && /^\d+$/.test(id)) && <>
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="page-header">
         <div className="min-w-0">
           <h1 ref={title} tabIndex={-1} className="asset-title">{identity?.name ?? 'Asset details'}</h1>
-          {identity && <p className="mt-1 text-sm text-[var(--muted)]">
-            <strong>{identity.identifier}</strong> · {identity.asset_type || 'Unclassified'} · {statusLabel(identity.operational_status)} · {selectedSite?.name}
-            {asset?.archived && <strong className="ml-2 rounded-md bg-[var(--surface-muted)] px-2 py-1 text-[var(--text)]">Archived</strong>}
-          </p>}
+          {identity && <dl className="asset-record-meta">
+            <div><dt>Asset ID</dt><dd>{identity.identifier}</dd></div>
+            <div><dt>Classification</dt><dd>{identity.asset_type || 'Unclassified'}</dd></div>
+            <div><dt>Registered site</dt><dd>{selectedSite?.name}</dd></div>
+            <div><dt>Operational status</dt><dd>
+              <StatusPill value={statusLabel(identity.operational_status)} tone={identity.operational_status === 'MAINTENANCE' ? 'warning' : 'info'} />
+              {identity.archived && <StatusPill value="Archived" tone="info" />}
+            </dd></div>
+          </dl>}
         </div>
-        {mayManage && <div className="flex flex-wrap items-center gap-2">
+        {mayManage && <div className="page-actions shrink-0">
           <button type="button" className="button secondary" onClick={() => open('edit')}>Edit asset</button>
           <DropdownMenu.Root modal={false}>
             <DropdownMenu.Trigger ref={moreTrigger} className="button secondary" aria-label="More asset actions"><MoreHorizontal size={19} /></DropdownMenu.Trigger>
@@ -178,8 +180,8 @@ function AssetRecord({ id }: { id: string }) {
         </section>)}
       </div>}
       {asset && <div className="asset-overview grid gap-3 lg:grid-cols-3">
-        <section className="panel flex min-w-0 flex-col items-start gap-2 p-4">
-          <h2 ref={custodyHeading} tabIndex={-1} className="font-semibold">Custody</h2>
+        <section className="panel flex min-w-0 flex-col items-start gap-2 p-4" aria-labelledby="asset-custody">
+          <h2 ref={custodyHeading} tabIndex={-1} className="font-semibold" id="asset-custody">Custody</h2>
           {asset.custodian ? <>
             <Link className="asset-link font-bold" to={`/personnel/${asset.custodian.id}`}>{asset.custodian.name}</Link>
             <small className="text-[var(--muted)]">{asset.custodian.identifier}</small>
@@ -188,8 +190,8 @@ function AssetRecord({ id }: { id: string }) {
           {mayManage && <button className="button secondary mt-auto" type="button" onClick={() => open(custody ? 'return' : 'custody')}>
             {custody ? 'Return custody' : 'Issue custody'}</button>}
         </section>
-        <section className="panel flex min-w-0 flex-col items-start gap-2 p-4">
-          <h2 ref={trackingHeading} tabIndex={-1} className="font-semibold">Tracking device</h2>
+        <section className="panel flex min-w-0 flex-col items-start gap-2 p-4" aria-labelledby="asset-tracker">
+          <h2 ref={trackingHeading} tabIndex={-1} className="font-semibold" id="asset-tracker">Tracking device</h2>
           {asset.node_id ? <>
             <div className="flex flex-wrap items-center gap-2">
               <Link className="asset-link font-bold" to={`/devices/${encodeURIComponent(asset.node_id)}`}>{asset.node_id}</Link>
@@ -200,8 +202,8 @@ function AssetRecord({ id }: { id: string }) {
           {mayManage && (assignment || !asset.node_id) && <button type="button" className="button secondary mt-auto"
             onClick={() => open(assignment ? 'release' : 'assign')}>{assignment ? 'Release tracker' : 'Assign tracker'}</button>}
         </section>
-        <section className="panel grid min-w-0 content-start gap-2 p-4">
-          <h2 className="font-semibold">Last reported location</h2>
+        <section className="panel grid min-w-0 content-start gap-2 p-4" aria-labelledby="asset-location">
+          <h2 className="font-semibold" id="asset-location">Last reported location</h2>
           <AssetEvidence asset={asset} detail timezone={selectedSite?.timezone} />
         </section>
         <AssetHistory asset={asset} timezone={selectedSite?.timezone} audit={can('view_audit') && Boolean(asset.capabilities?.includes('view_audit'))} />

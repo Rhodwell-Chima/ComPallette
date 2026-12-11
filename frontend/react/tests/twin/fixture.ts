@@ -36,6 +36,14 @@ export function twinFixture(site: Site, scenario: string | null): TwinData {
   ] : [
     { id: 'TRK-104', node_id: 'TRK-104', label: 'South survey kit', kind: 'asset', role: 'WEARABLE', status: 'ONLINE', evidence: 'CURRENT', observed_at: observed, ...at(3) },
   ];
+  if (first && scenario === 'twin-evidence') {
+    const current = Date.now() - 12_000;
+    const freshness = { captured_at_ms: current, clock_quality: 'SIGNED_SYNC', time_quality: 'TRUSTED',
+      observation_age_ms: 12_000, authenticated: true, is_current: true, location_is_current: true,
+      location_captured_at_ms: current, location_observation_age_ms: 12_000 } as const;
+    entities[0] = { ...entities[0], evidence: 'CURRENT', observed_at: current, ...freshness };
+    entities[2] = { ...entities[2], observed_at: current, ...freshness };
+  }
   if (first && scenario === 'twin-pagination') {
     for (let index = 1; index <= 10; index++) {
       const id = `PAGE-${String(index).padStart(2, '0')}`;

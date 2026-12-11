@@ -58,43 +58,56 @@ export function DeviceSummary({ device, fetchedAt, timeZone }: { device: DeviceD
     : device.commissioned === false ? 'Not commissioned' : 'Unknown';
   return <section className="panel infra-evidence" aria-labelledby="device-reporting-heading">
     <h2 id="device-reporting-heading">Device reporting</h2>
-    <dl className="infra-device-facts">
-      <div><dt>Reporting status</dt><dd><ReportingLabel state={reportingStatus(device, fetchedAt)} /></dd></div>
-      <div><dt>Last report received</dt><dd>{hasReport
-        ? <time dateTime={new Date(device.last_seen_ts).toISOString()}>{format(device.last_seen_ts)}</time>
-        : 'Unavailable'}</dd></div>
-      <div><dt>Communication observation</dt><dd>{observationTimestamp(device.communication_observed_at_ms)
-        ? format(device.communication_observed_at_ms) : 'Capture time unknown'}
-        <small>{ageLabel(device.communication_observation_age_ms)} · As of last refresh</small></dd></div>
-      <div><dt>Role</dt><dd>{roleLabels[device.role] ?? 'Unknown'}</dd></div>
-      <div><dt>Commissioning</dt><dd>{commissioning}</dd></div>
-      <div><dt>Installation zone</dt><dd>{zone ? `${zone.name} (${zone.code})`
-        : configuredZone ? `Zone #${configuredZone}${zones.isError ? ' · Name unavailable' : ''}` : 'Unassigned'}</dd></div>
-      <div><dt>Recorded zone</dt><dd><LocationLabel evidence={device.location_evidence ?? 'UNKNOWN'} zone={device.zone_name || device.current_zone} isCurrent={currentLocation(device)} />
-        <small>{observationTimestamp(locationObservation(device).captured_at_ms)
-          ? `Captured ${format(locationObservation(device).captured_at_ms)}` : 'Capture time unknown'}</small>
-        <small>{ageLabel(device.location_observation_age_ms)} · As of last refresh</small></dd></div>
-      <div><dt>Stored battery voltage</dt><dd>{hasReport && numberValue(device.battery_v) && device.battery_v > 0
-        ? `${device.battery_v.toFixed(2)} V` : 'Not reported'}
-        <small>{projectionIsCurrent(device.battery_is_current, device.battery_observed_at_ms, device.battery_observation_age_ms) ? 'Current battery observation' : 'Historical battery observation'} · {ageLabel(device.battery_observation_age_ms)} · As of last refresh</small></dd></div>
-      <div><dt>Stored sensor flag</dt><dd>{hasReport && device.sensor_ok === true ? 'OK in stored report' : 'Unconfirmed'}
-        <small>{projectionIsCurrent(device.telemetry_is_current, device.telemetry_observed_at_ms, device.telemetry_observation_age_ms) ? 'Current sensor observation' : 'Historical sensor observation'} · {ageLabel(device.telemetry_observation_age_ms)} · As of last refresh</small></dd></div>
-      {hasReport && device.is_simulated && <div><dt>Report source</dt><dd>Simulated</dd></div>}
-      {device.diagnostics && <>
-        <div><dt>Stored boot diagnostics</dt><dd>Reset reason {device.diagnostics.reset_reason}
-          <small>Boot {device.diagnostics.boot_nonce}</small>
-          <small>{validTimestamp(device.diagnostics.received_at_ms)
-            ? `Received ${format(device.diagnostics.received_at_ms)}` : 'Receipt time unavailable'}</small></dd></div>
-        <div><dt>Sensor task watchdog</dt><dd>{device.diagnostics.watchdog_registered && device.diagnostics.watchdog_error === 0
-          ? 'Registered in last report' : 'Degraded in last report'}
-          <small>{device.diagnostics.watchdog_failures} API failures since this boot</small></dd></div>
-        <div><dt>Sampling gaps since this boot</dt><dd>Maximum {device.diagnostics.sample_max_gap_ms} ms
-          <small>{device.diagnostics.sample_missed} missed deadlines · {device.diagnostics.event_overflows} notification overflows</small></dd></div>
-        <div><dt>Local alarm state storage</dt><dd>{device.diagnostics.persistence_degraded
-          ? 'Degraded in last report' : 'No failure reported for this boot'}</dd></div>
-      </>}
-      <QueueEvidence diagnostics={device.diagnostics} />
-    </dl>
+    <div className="infra-evidence-group">
+      <h3>Communication</h3>
+      <dl className="infra-device-facts">
+        <div><dt>Reporting status</dt><dd><ReportingLabel state={reportingStatus(device, fetchedAt)} /></dd></div>
+        <div><dt>Last report received</dt><dd>{hasReport
+          ? <time dateTime={new Date(device.last_seen_ts).toISOString()}>{format(device.last_seen_ts)}</time>
+          : 'Unavailable'}</dd></div>
+        <div><dt>Communication observation</dt><dd>{observationTimestamp(device.communication_observed_at_ms)
+          ? format(device.communication_observed_at_ms) : 'Capture time unknown'}
+          <small>{ageLabel(device.communication_observation_age_ms)} · As of last refresh</small></dd></div>
+        {hasReport && device.is_simulated && <div><dt>Report source</dt><dd>Simulated</dd></div>}
+      </dl>
+    </div>
+    <div className="infra-evidence-group">
+      <h3>Commissioning and location</h3>
+      <dl className="infra-device-facts">
+        <div><dt>Role</dt><dd>{roleLabels[device.role] ?? 'Unknown'}</dd></div>
+        <div><dt>Commissioning</dt><dd>{commissioning}</dd></div>
+        <div><dt>Installation zone</dt><dd>{zone ? `${zone.name} (${zone.code})`
+          : configuredZone ? `Zone #${configuredZone}${zones.isError ? ' · Name unavailable' : ''}` : 'Unassigned'}</dd></div>
+        <div><dt>Recorded zone</dt><dd><LocationLabel evidence={device.location_evidence ?? 'UNKNOWN'} zone={device.zone_name || device.current_zone} isCurrent={currentLocation(device)} />
+          <small>{observationTimestamp(locationObservation(device).captured_at_ms)
+            ? `Captured ${format(locationObservation(device).captured_at_ms)}` : 'Capture time unknown'}</small>
+          <small>{ageLabel(device.location_observation_age_ms)} · As of last refresh</small></dd></div>
+      </dl>
+    </div>
+    <div className="infra-evidence-group">
+      <h3>Stored diagnostics</h3>
+      <dl className="infra-device-facts">
+        <div><dt>Stored battery voltage</dt><dd>{hasReport && numberValue(device.battery_v) && device.battery_v > 0
+          ? `${device.battery_v.toFixed(2)} V` : 'Not reported'}
+          <small>{projectionIsCurrent(device.battery_is_current, device.battery_observed_at_ms, device.battery_observation_age_ms) ? 'Current battery observation' : 'Historical battery observation'} · {ageLabel(device.battery_observation_age_ms)} · As of last refresh</small></dd></div>
+        <div><dt>Stored sensor flag</dt><dd>{hasReport && device.sensor_ok === true ? 'OK in stored report' : 'Unconfirmed'}
+          <small>{projectionIsCurrent(device.telemetry_is_current, device.telemetry_observed_at_ms, device.telemetry_observation_age_ms) ? 'Current sensor observation' : 'Historical sensor observation'} · {ageLabel(device.telemetry_observation_age_ms)} · As of last refresh</small></dd></div>
+        {device.diagnostics && <>
+          <div><dt>Stored boot diagnostics</dt><dd>Reset reason {device.diagnostics.reset_reason}
+            <small>Boot {device.diagnostics.boot_nonce}</small>
+            <small>{validTimestamp(device.diagnostics.received_at_ms)
+              ? `Received ${format(device.diagnostics.received_at_ms)}` : 'Receipt time unavailable'}</small></dd></div>
+          <div><dt>Sensor task watchdog</dt><dd>{device.diagnostics.watchdog_registered && device.diagnostics.watchdog_error === 0
+            ? 'Registered in last report' : 'Degraded in last report'}
+            <small>{device.diagnostics.watchdog_failures} API failures since this boot</small></dd></div>
+          <div><dt>Sampling gaps since this boot</dt><dd>Maximum {device.diagnostics.sample_max_gap_ms} ms
+            <small>{device.diagnostics.sample_missed} missed deadlines · {device.diagnostics.event_overflows} notification overflows</small></dd></div>
+          <div><dt>Local alarm state storage</dt><dd>{device.diagnostics.persistence_degraded
+            ? 'Degraded in last report' : 'No failure reported for this boot'}</dd></div>
+        </>}
+        <QueueEvidence diagnostics={device.diagnostics} />
+      </dl>
+    </div>
   </section>;
 }
 

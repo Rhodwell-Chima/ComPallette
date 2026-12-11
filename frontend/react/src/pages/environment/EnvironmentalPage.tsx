@@ -6,10 +6,10 @@ import { usePlatform } from '../../platform/PlatformContext';
 import { Pagination } from '../../platform/pagination';
 import { EmptyState, ErrorState, LoadingState, StatusPill } from '../../platform/ui';
 import { ApiError, platformApi } from '../../services/api';
-import type { EnvironmentChannel, MeasurementReading } from '../../types';
+import type { EnvironmentChannel, MeasurementReading, ObservationMetadata } from '../../types';
+import { ageLabel, isCurrentObservation, trustedObservation } from '../../utils/observation';
 import { monitoringTimeZone, numberValue, validTimestamp } from '../dashboard/dashboardModel';
 import './environment.css';
-import { isCurrentObservation, ObservationText } from '../../utils/observation';
 
 const pageSizes = [10, 25, 50, 100];
 const previewSize = 100;
@@ -42,6 +42,40 @@ function readingValue(value: unknown, unit: string) {
   return numberValue(value) ? `${value} ${unit}` : 'Invalid value';
 }
 
+function observationState(observation: ObservationMetadata) {
+  if (isCurrentObservation(observation)) return 'Current at refresh';
+  return trustedObservation(observation) ? 'Historical' : 'Capture unverified';
+}
+
+function captureTime(observation: ObservationMetadata, formatter: Intl.DateTimeFormat) {
+  if (observation.time_quality === 'INVALID_FUTURE') return 'Invalid future capture';
+  if (observation.time_quality === 'UNSYNCHRONIZED' || observation.clock_quality === 'UNSYNCHRONIZED') return 'Clock unsynchronized';
+  const captured = observation.captured_at_ms;
+  if (!trustedObservation(observation) || !validTimestamp(captured)) return 'Time not verified';
+  return <time dateTime={new Date(captured).toISOString()}>{formatter.format(captured)}</time>;
+}
+
+function invalidSample(reading: MeasurementReading) {
+  return reading.quality?.valid === false
+    || (reading.measurement_key === 'gas_resistance_ohm' && reading.quality?.gas_valid === false);
+}
+
+function sampleQuality(reading: MeasurementReading | undefined) {
+  if (!reading) return 'Validity unreported';
+  if (invalidSample(reading)) return 'Invalid sample';
+  const gas = reading.measurement_key === 'gas_resistance_ohm';
+  if (gas && reading.quality?.warming === true) return 'Gas sensor warming';
+  return reading.quality?.valid === true || (gas && reading.quality?.gas_valid === true)
+    ? 'Valid when recorded' : 'Validity unreported';
+}
+
+function matchingSnapshotReading(channel: EnvironmentChannel, readings: MeasurementReading[]) {
+  const matches = readings.filter(reading => reading.node_id === channel.node_id
+    && reading.measurement_key === channel.measurement_key && reading.unit === channel.unit
+    && reading.received_at === channel.latest_at && reading.captured_at_ms === channel.captured_at_ms);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 function receiptTime(value: unknown, formatter: Intl.DateTimeFormat, verifiedAt: number) {
   if (value == null) return 'Time not reported';
   if (!validTimestamp(value)) return 'Invalid timestamp';
@@ -58,7 +92,7 @@ function receiptSeries(readings: MeasurementReading[], unit: string, fetchedAt: 
   return readings.filter(reading => {
     if (seen.has(reading.id)) return false;
     seen.add(reading.id);
-    return reading.unit === unit && numberValue(reading.value) && validTimestamp(reading.received_at)
+    return reading.unit === unit && !invalidSample(reading) && numberValue(reading.value) && validTimestamp(reading.received_at)
       && reading.received_at <= fetchedAt;
   });
 }
@@ -222,8 +256,8 @@ function EnvironmentalSitePage() {
     void readings.refetch();
     if (scopedPage !== 1 || pageSize !== previewSize) void preview.refetch();
   };
-  const flagCount = new Set(channels.filter(item => item.sensor_ok === false).map(item => item.node_id)).size;
   const nodes = zone?.nodes ?? new Set(channels.map(item => item.node_id));
+  const channelReading = channel && overview.data ? matchingSnapshotReading(channel, overview.data.readings) : undefined;
   const historyRows = readings.data?.readings ?? [];
   const uniqueRows = [...new Map(historyRows.map(item => [item.id, item])).values()];
   const historyMessage = readings.isPlaceholderData
@@ -266,25 +300,23 @@ function EnvironmentalSitePage() {
             </label>
             <div className="env-scope-info">
               <strong>{nodes.size} recorded {nodes.size === 1 ? 'source' : 'sources'} · {channels.length} {channels.length === 1 ? 'stream' : 'streams'}</strong>
-              <span>{flagCount ? `Sensor health unconfirmed for ${flagCount} ${flagCount === 1 ? 'source' : 'sources'}. ` : ''}Expected coverage and freshness are unknown.</span>
+              <span>Expected reporting coverage is unknown.</span>
             </div>
             <span className="env-fetched">Snapshot fetched {formatter.format(overview.dataUpdatedAt)}</span>
           </section>
           {!channel ? <EmptyState title="No environmental readings recorded" detail="Streams appear after a physical measurement is recorded for this site." />
             : <div className="env-layout">
               <section className="panel env-streams" aria-labelledby="env-stream-heading">
-                <div className="panel-heading"><h2 id="env-stream-heading">Latest readings</h2></div>
+                <div className="panel-heading"><h2 id="env-stream-heading">Measurement streams</h2></div>
                 <ul>
                   {channels.slice((streamsPage - 1) * streamPageSize, streamsPage * streamPageSize).map(item => (
                     <li key={item.key}>
                       <button type="button" aria-pressed={item.key === stream}
                         onClick={() => updateParams({ zone: zone ? requestedZone : null, stream: item.key, page: null, streams: streamsPage })}>
                         <strong>{item.display_name}</strong>
-                        <b>{readingValue(item.latest_value, item.unit)}</b>
+                        <b>{item.latest_value == null ? 'Unavailable' : readingValue(item.latest_value, item.unit)}</b>
                         <span>{item.node_id} · {zoneLabel(item.zone)}</span>
-                        <span>Received {receiptTime(item.latest_at, formatter, overview.dataUpdatedAt)}</span>
-                        <span><ObservationText observation={item} formatTime={value => formatter.format(value)} /></span>
-                        {item.sensor_ok === false && <span className="env-health-note">Sensor health unconfirmed</span>}
+                        <span className="env-stream-evidence">{observationState(item)}</span>
                       </button>
                     </li>
                   ))}
@@ -297,22 +329,29 @@ function EnvironmentalSitePage() {
                 <div className="env-detail-heading">
                   <div>
                     <h2 id="env-detail-heading">{channel.display_name}</h2>
-                    <p>{channel.node_id} · Latest zone {zoneLabel(channel.zone)}</p>
+                    <p>{channel.node_id} · Recorded zone {zoneLabel(channel.zone)}</p>
                   </div>
                   <Link className="button secondary" to={`/devices/${encodeURIComponent(channel.node_id)}`}>
                     Device details <ArrowUpRight size={14} aria-hidden="true" />
                   </Link>
                 </div>
                 <dl className="env-reading">
-                  <div><dt>Latest value</dt><dd className="env-value">{readingValue(channel.latest_value, channel.unit)}</dd></div>
-                  <div><dt>Received</dt><dd>{receiptTime(channel.latest_at, formatter, overview.dataUpdatedAt)}</dd></div>
-                  <div><dt>Observation</dt><dd><ObservationText observation={channel} formatTime={value => formatter.format(value)} /></dd></div>
-                  <div><dt>Node sensor flag</dt><dd><StatusPill value={channel.sensor_ok === true ? isCurrentObservation(channel) ? 'OK' : 'OK in stored report' : 'Unconfirmed'} tone={channel.sensor_ok === false ? 'warning' : 'info'} /></dd></div>
+                  <div><dt>Latest value</dt><dd className="env-value">
+                    <strong>{channel.latest_value == null ? 'Unavailable' : readingValue(channel.latest_value, channel.unit)}</strong>
+                    <StatusPill value={observationState(channel)} tone={isCurrentObservation(channel) ? 'success' : 'warning'} />
+                  </dd></div>
+                  <div><dt>Captured</dt><dd>
+                    {captureTime(channel, formatter)}
+                    {trustedObservation(channel) && <small className="env-record-state">{ageLabel(channel.observation_age_ms)} at refresh</small>}
+                  </dd></div>
+                  <div><dt>Received by server</dt><dd>{receiptTime(channel.latest_at, formatter, overview.dataUpdatedAt)}</dd></div>
+                  <div><dt>Recorded sample quality</dt><dd>{sampleQuality(channelReading)}</dd></div>
                 </dl>
                 <details className="env-method">
                   <summary>Measurement and data quality</summary>
                   <p>{metricNotes[channel.measurement_key ?? ''] ?? `The device reports this measurement in ${channel.unit}.`}</p>
-                  <p>Receipt times describe server acceptance. Capture times and observation ages are shown separately when reported. Historical or unknown-age readings do not establish current conditions. The zone is the code stored with each record and may vary over a stream’s history.</p>
+                  <p>Receipt marks server acceptance. Capture marks when the device collected the reading. Current status reflects the last successful refresh. The recorded zone may vary over a stream’s history.</p>
+                  <p>Latest stored node sensor flag · {channel.sensor_ok === true ? 'Reported OK' : 'Unconfirmed'}</p>
                 </details>
                 <section className="env-history" aria-labelledby="env-preview-heading">
                   <h3 id="env-preview-heading">Recent readings preview</h3>
@@ -344,13 +383,14 @@ function EnvironmentalSitePage() {
                     {uniqueRows.length ? (
                       <div className="table-scroll env-table" role="region" aria-label="Historical readings" tabIndex={0}>
                         <table>
-                          <thead><tr><th scope="col">Received</th><th scope="col">Observation</th><th scope="col">Recorded zone</th><th scope="col">Value</th><th scope="col">Source sequence</th></tr></thead>
+                          <thead><tr><th scope="col">Value</th><th scope="col">Captured</th><th scope="col">Received by server</th><th scope="col">Sample quality</th><th scope="col">Recorded zone</th><th scope="col">Source sequence</th></tr></thead>
                           <tbody>
                             {uniqueRows.map(item => <tr key={item.id}>
-                              <td>{receiptTime(item.received_at, formatter, readings.dataUpdatedAt)}</td>
-                              <td><ObservationText observation={item} formatTime={value => formatter.format(value)} /></td>
-                              <td>{zoneLabel(item.zone)}</td>
                               <td><b>{readingValue(item.value, item.unit)}</b></td>
+                              <td>{captureTime(item, formatter)}<small className="env-record-state">{observationState(item)}</small></td>
+                              <td>{receiptTime(item.received_at, formatter, readings.dataUpdatedAt)}</td>
+                              <td>{sampleQuality(item)}</td>
+                              <td>{zoneLabel(item.zone)}</td>
                               <td>{item.source_seq ?? 'Not reported'}</td>
                             </tr>)}
                           </tbody>

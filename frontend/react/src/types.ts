@@ -442,7 +442,7 @@ export interface EnvironmentChannel extends ObservationMetadata {
   measurement_key?: string;
   display_name: string;
   unit: string;
-  latest_value: number;
+  latest_value: number | null;
   latest_at: number;
   node_id: string;
   zone: string;

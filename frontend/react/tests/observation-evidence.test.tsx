@@ -63,7 +63,9 @@ describe('observation provenance', () => {
 
   it('labels invalid future time and keeps a trusted delayed sample historical', () => {
     const view = render(<ObservationText observation={{ ...fresh, is_current: false, observation_age_ms: 1_800_000 }} formatTime={() => 'capture'} />);
-    expect(screen.getByText(/Historical observation · Captured capture · Observation age 30 min/)).toBeVisible();
+    const capture = screen.getByText('capture', { selector: 'time' });
+    expect(capture).toHaveAttribute('datetime', new Date(now - 1000).toISOString());
+    expect(capture.parentElement).toHaveTextContent('Historical observation · Captured capture · Observation age 30 min');
     view.rerender(<ObservationText observation={{ ...fresh, is_current: false, time_quality: 'INVALID_FUTURE', observation_age_ms: null }} />);
     expect(screen.getByText(/Invalid future capture time · Observation age unknown/)).toBeVisible();
   });
@@ -80,7 +82,7 @@ describe('observation provenance', () => {
   it('renders receipt and capture labels separately while preserving measured zero', () => {
     render(<MemoryRouter><ReadingPanel readings={[reading]} available formatTime={value => value === reading.received_at ? 'receipt' : 'capture'} /></MemoryRouter>);
     expect(screen.getByText('Received receipt')).toBeVisible();
-    expect(screen.getByText(/Current observation · Captured capture/)).toBeVisible();
+    expect(screen.getByText('capture', { selector: 'time' }).parentElement).toHaveTextContent('Current observation · Captured capture');
     expect(screen.getByText('0')).toBeVisible();
   });
 

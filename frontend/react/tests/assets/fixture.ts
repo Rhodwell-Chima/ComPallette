@@ -32,6 +32,8 @@ export async function assetResponse(url: URL, init: RequestInit | undefined, cap
   const saved = localStorage.getItem(key);
   const priorTracker = { ...historyRow(2), node_id: 'TAG-014', started_at: new Date(Date.now() - 14_400_000).toISOString() };
   const priorCustody = { ...historyRow(1), ...named() };
+  const captureAge = 7_200_000;
+  const captured = Date.now() - captureAge;
   const catalog: AssetDetail[] = saved ? JSON.parse(saved) : [
     ...Array.from({ length: assetScenario === 'assets-clamp' ? 50 : 57 }, (_, i) => base(i + 10, `Service pump ${String(i + 1).padStart(2, '0')}`)),
     base(70, 'Ventilation drill', 'Drill'),
@@ -42,7 +44,8 @@ export async function assetResponse(url: URL, init: RequestInit | undefined, cap
       custodian: { id: person.id, name: person.display_name, identifier: person.identifier, started_at: priorCustody.started_at },
       tracker_started_at: priorTracker.started_at, current_assignments: [priorTracker], assignment_history: [priorTracker],
       current_zone: 'Level 2 Haulage West Ventilation and Return Passage', location_evidence: 'LAST_KNOWN' as const,
-      location_observed_at: Date.now() - 7_200_000 }] : []),
+      location_observed_at: captured, captured_at_ms: captured, observation_age_ms: captureAge,
+      authenticated: true, clock_quality: 'SIGNED_SYNC' as const, time_quality: 'TRUSTED' as const, is_current: false }] : []),
   ];
   const store = () => localStorage.setItem(key, JSON.stringify(catalog));
   const term = (query.get('q') ?? '').toLowerCase();

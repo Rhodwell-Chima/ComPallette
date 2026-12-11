@@ -1,0 +1,91 @@
+.alert-refresh {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 16px;
+  padding: 8px 12px;
+}
+
+.alert-refresh > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.alert-refresh p { margin: 0; }
+.alert-refresh time { font-weight: 650; }
+.alert-refresh [role="status"] { font-size: .8125rem; }
+
+.alert-refresh[data-degraded] {
+  border-color: color-mix(in srgb, var(--warning) 50%, var(--border));
+  background: color-mix(in srgb, var(--warning) 6%, var(--surface));
+}
+
+.alert-refresh-error {
+  display: flex;
+  align-items: center;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+  font-size: .8125rem;
+}
+
+.alert-queue { align-self: start; }
+.alert-queue .alert-filters { margin-inline: 12px; }
+
+.alert-queue-list {
+  max-block-size: 34rem;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px;
+}
+
+.alert-queue-list li { border-block-start: 1px solid var(--border); }
+
+.alert-queue-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.alert-queue-item:hover { background: var(--surface-muted); }
+.alert-queue-item[aria-pressed="true"] { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+.alert-queue-item:focus-visible { outline-offset: -3px; }
+.alert-queue-item strong { font-size: .875rem; }
+
+.alert-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.alert-detail-heading { flex-wrap: wrap; }
+.alert-detail-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.alert-detail-heading p { margin: 4px 0 0; }
+
+.incident-detail .alert-evidence {
+  margin: 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.alert-observation { grid-column: 1 / -1; }
+.alert-detail-refresh { margin: 12px 16px 0; }
+
+@media (max-width: 820px) {
+  .alert-queue-list { max-block-size: 16rem; }
+}

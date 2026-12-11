@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Plus, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Plus } from 'lucide-react';
 import { usePlatform } from '../../platform/PlatformContext';
 import { Modal } from '../../platform/Modal';
-import { EmptyState, ErrorState, LoadingState } from '../../platform/ui';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../platform/ui';
+import { SearchInput } from '../../platform/form';
 import { Pagination } from '../../platform/pagination';
 import { platformApi } from '../../services/api';
 import type { PersonnelFields, PersonnelItem } from '../../types';
@@ -71,6 +72,7 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
   const [draft, setDraft] = useState(newPerson);
   const [registered, setRegistered] = useState<PersonnelItem>();
   const [returnNotice, setReturnNotice] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const registrationStatus = useRef<HTMLDivElement>(null);
   const tableFrame = useRef<HTMLDivElement>(null);
@@ -109,6 +111,7 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
   const page = Math.min(totalPages, Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1);
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const activeColumns = columns.filter(([key]) => preferences.columns.includes(key));
+  const isFiltered = Boolean(search || role || wearable);
   const rowsReady = Boolean(data && !records.isFetching);
 
   useEffect(() => {
@@ -136,6 +139,18 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
     setReturnNotice('');
   }
 
+  function updateSearch(value: string) {
+    setSearch(value);
+    if (params.has('page')) setFilters({ page: '' });
+    else setReturnNotice('');
+  }
+
+  function clearFilters() {
+    setSearch('');
+    setFilters({ role: '', wearable: '', page: '' });
+    searchInput.current?.focus();
+  }
+
   function updatePreferences(next: Preferences) {
     setPreferences(next);
     try { localStorage.setItem(preferencesKey, JSON.stringify(next)); } catch { /* The table still works in this session. */ }
@@ -158,7 +173,8 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
         <Link id={`person-link-${person.id}`} className="personnel-name" {...personLink(person)}>{person.display_name}</Link>
         <small>{person.identifier}</small>
         <div className="personnel-mobile-summary"><span>{personRole(person)}</span>
-          <span>{person.node_id || 'No wearable assigned'}</span><PersonEvidence person={person} timezone={timezone} /></div>
+          <span>{person.node_id || 'No wearable assigned'}</span>{person.node_id && <WearableState person={person} />}
+          <PersonEvidence person={person} timezone={timezone} /></div>
       </>;
       case 'role': return personRole(person);
       case 'team': return person.team || 'Unassigned';
@@ -170,12 +186,10 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
   }
 
   return <div className="personnel-page">
-    <header className="personnel-heading">
-      <div><h1>Personnel</h1><p>{siteName}</p></div>
-      {canRegister && <button type="button" className="button primary" onClick={() => {
+    <PageHeader title="Personnel" description={siteName}
+      actions={canRegister && <button type="button" className="button primary" onClick={() => {
         setDraft(newPerson); setRegistered(undefined); registration.reset(); setDialog(true);
-      }}><Plus size={17} /> Register person</button>}
-    </header>
+      }}><Plus size={17} aria-hidden="true" /> Register person</button>} />
     <Modal isOpen={dialog && canRegister} title="Register person" subtitle={siteName} className="personnel-dialog"
       onClose={() => { if (!registration.isPending) setDialog(false); }}>
       <PersonForm register value={draft} options={data ?? {}} pending={registration.isPending}
@@ -191,12 +205,9 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
     <section className="panel personnel-roster" aria-labelledby="personnel-results">
       <div className="personnel-toolbar">
         <div className="personnel-search">
-          <label className="sr-only" htmlFor="personnel-search">Search personnel</label><Search size={16} aria-hidden />
-          <input id="personnel-search" type="search" placeholder="Search name, ID, crew, or role" value={search}
-            onChange={event => { setSearch(event.target.value); if (params.has('page')) setFilters({ page: '' }); }} />
-          {search && <button type="button" className="icon-button" aria-label="Clear search" onClick={() => {
-            setSearch(''); setFilters({ page: '' }); document.getElementById('personnel-search')?.focus();
-          }}><X size={16} /></button>}
+          <SearchInput ref={searchInput} role="searchbox" aria-label="Search personnel" placeholder="Search name, ID, crew, or role" value={search}
+            onChange={event => updateSearch(event.target.value)} onClear={() => searchInput.current?.focus()}
+            onKeyDown={event => { if (event.key === 'Escape' && search) { event.preventDefault(); updateSearch(''); } }} />
         </div>
         <label className="personnel-filter">Role<select value={role} onChange={e => setFilters({ role: e.target.value, page: '' })}>
           <option value="">All roles</option><option value="unassigned">Unassigned</option>
@@ -205,9 +216,6 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
         <label className="personnel-filter">Wearable<select value={wearable} onChange={e => setFilters({ wearable: e.target.value, page: '' })}>
           <option value="">All assignments</option><option value="assigned">Assigned</option><option value="unassigned">Unassigned</option>
         </select></label>
-        {(search || role || wearable) && <button type="button" className="button ghost" onClick={() => {
-          setSearch(''); setFilters({ role: '', wearable: '', page: '' });
-        }}>Clear filters</button>}
         <div className="personnel-table-settings">
           <button type="button" className="button secondary" aria-label="Toggle roster density" onClick={() => updatePreferences({
             ...preferences, density: preferences.density === 'compact' ? 'comfortable' : 'compact',
@@ -223,7 +231,10 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
       </div>
       <div className="personnel-results">
         <h2 id="personnel-results" tabIndex={-1} ref={resultHeading}>Roster</h2>
-        {data && <span>{filtered.length} {filtered.length === 1 ? 'result' : 'results'} · {total.length} on this site’s roster</span>}
+        <div className="personnel-result-actions">
+          {data && <span className="personnel-muted">{isFiltered && <>{filtered.length} matching · </>}{total.length} on this site’s roster</span>}
+          {isFiltered && <button type="button" className="button ghost" onClick={clearFilters}>Clear filters</button>}
+        </div>
       </div>
       {returnNotice && <p className="personnel-inline-status" role="status">{returnNotice}</p>}
       {records.isError && data && <div className="personnel-notice" role="status">The roster could not refresh. Showing the last received records.
@@ -249,7 +260,7 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
               onPageChange={next => { setFilters({ page: next > 1 ? String(next) : '' }); if (tableFrame.current) tableFrame.current.scrollTop = 0; }} />
           </nav>}
         </> : total.length ? <EmptyState title="No matching personnel" detail="Try another search or clear the filters."
-          action={<button type="button" className="button secondary" onClick={() => { setSearch(''); setFilters({ role: '', wearable: '', page: '' }); }}>Clear roster filters</button>} /> :
+          action={<button type="button" className="button secondary" onClick={clearFilters}>Clear roster filters</button>} /> :
           <EmptyState title={data.personnel.length ? 'No people on the current roster' : 'No personnel registered at this site'}
             detail={data.personnel.length ? 'This site has archived records.' : 'Registered people will appear here.'} />}
     </section>

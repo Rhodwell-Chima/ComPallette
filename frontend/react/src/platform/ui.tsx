@@ -1,5 +1,5 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, Clock3, LoaderCircle, MapPin, Radio, XCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleDashed, Clock3, LoaderCircle, MapPin, Radio, XCircle } from 'lucide-react';
+import { Link, type LinkProps } from 'react-router-dom';
 import { AlertSeverity, LocationEvidence, NodeStatus } from '../types';
 import { qualifiedEvidence } from '../utils/observation';
 
@@ -34,8 +34,22 @@ export function NodeStatusPill({ status }: { status?: NodeStatus }) {
   return <span className={`node-status ${status?.toLowerCase() ?? 'offline'}`}>{icon}{status ?? 'UNKNOWN'}</span>;
 }
 
-export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: string; title: string; description?: string; actions?: React.ReactNode }) {
-  return <header className="page-header"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{actions && <div className="page-actions">{actions}</div>}</header>;
+export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: string; description?: string; actions?: React.ReactNode }) {
+  return <header className="page-header"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{actions && <div className="page-actions">{actions}</div>}</header>;
+}
+
+export function DirectoryBreadcrumb({ link, label, current }: {
+  link: Pick<LinkProps, 'to' | 'state'>;
+  label: string;
+  current: string;
+}) {
+  return (
+    <nav aria-label="Breadcrumb" className="directory-breadcrumb flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-[var(--muted)]">
+      <Link {...link} className="font-semibold">{label}</Link>
+      <ChevronRight size={15} aria-hidden="true" />
+      <span aria-current="page" className="[overflow-wrap:anywhere]">{current}</span>
+    </nav>
+  );
 }
 
 export function MetricCard({ label, value, note, tone = 'neutral', href }: { label: string; value: string | number; note?: string; tone?: 'neutral' | 'critical' | 'warning' | 'success'; href?: string }) {

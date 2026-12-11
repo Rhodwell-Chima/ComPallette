@@ -115,13 +115,17 @@
 .dt-map-button + .dt-map-button { border-inline-start: 1px solid var(--stage-border); }
 .dt-map-button:focus-visible { outline-offset: -3px; }
 .dt-map-button:hover:not(:disabled) { background: color-mix(in srgb, var(--map-accent) 17%, var(--stage-control)); }
-.dt-map-key { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; padding: 11px 13px; color: var(--muted); font-size: .71rem; line-height: 1.4; }
-.dt-map-key > span { display: inline-flex; align-items: center; gap: 6px; }
-.dt-map-key .dt-map-note { margin-inline-start: auto; }
+.dt-map-key { display: grid; gap: 8px; padding: 12px; color: var(--dt-subtle); font-size: .75rem; line-height: 1.4; }
+.dt-key-items, .dt-key-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.dt-key-items > span { display: inline-flex; align-items: center; gap: 6px; }
+.dt-key-selection { padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-muted); overflow-wrap: anywhere; }
+.dt-key-selection strong { color: var(--text); }
+.dt-map-note { margin: 0; }
 .dt-zone-picker { width: 100%; }
 .dt-zone-picker select { width: min(54%, 230px); }
 .dt-key-swatch { display: inline-block; width: 12px; height: 10px; border: 1px solid var(--muted); border-radius: 2px; background: color-mix(in srgb, var(--muted) 20%, var(--surface)); }
 .dt-key-swatch.zone { background: var(--surface); }
+.dt-key-swatch.selected { background: color-mix(in srgb, var(--primary) 20%, var(--surface)); border-color: var(--primary); }
 .dt-key-swatch.uncertain { background: color-mix(in srgb, var(--warning) 20%, var(--surface)); border-color: var(--warning); border-style: dashed; }
 .dt-topology { display: flex; align-items: start; gap: 9px; padding: 12px 14px; border-top: 1px solid var(--border); color: var(--muted); line-height: 1.35; }
 .dt-topology strong { color: var(--text); font-size: .78rem; }
@@ -160,6 +164,7 @@
 .dt-tracker .location-label { display: flex; align-items: flex-start; margin-top: 2px; font-size: .73rem; }
 .dt-tracker .location-label svg { margin-top: 1px; }
 .dt-tracker-arrow { align-self: center; color: var(--muted); }
+.dt-workspace .location-label.current { color: var(--success); }
 .dt-workspace .location-label.last_known, .dt-workspace .location-label.estimated,
 .dt-workspace .location-label.ambiguous, .dt-workspace .location-label.transitioning { color: var(--dt-caution); }
 .dt-list-empty { display: grid; justify-items: start; padding: 10px 2px; color: var(--muted); font-size: .78rem; }
@@ -167,12 +172,17 @@
 .dt-detail-bar { padding-block: 4px; }
 .dt-detail { padding: 13px 14px; font-size: .82rem; overflow-wrap: anywhere; }
 .dt-detail h2 { scroll-margin-top: 84px; }
-.dt-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 6px; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.dt-identity { margin: 4px 0 0; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
 .dt-fields { display: grid; margin: 12px 0 0; }
 .dt-fields > div { padding: 7px 0; border-top: 1px solid var(--border); }
 .dt-fields dt { color: var(--muted); font-weight: 650; font-size: .72rem; }
 .dt-fields dd { margin: 3px 0 0; }
-.dt-fields dd small { display: block; color: var(--muted); margin-top: 2px; }
+.dt-fields > .dt-location-field { padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-muted); }
+.dt-location-field + div { border-top: 0; }
+.dt-location-field dd { display: grid; justify-items: start; gap: 4px; }
+.dt-location-field .location-label { align-items: flex-start; }
+.dt-location-field .observation-evidence { color: var(--dt-subtle); font-size: .75rem; line-height: 1.4; }
+.dt-location-name { font-size: .92rem; }
 .dt-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .dt-detail-actions .button { min-height: 42px; }
 .dt-context { margin: 7px 0; color: var(--muted); }
@@ -195,7 +205,6 @@
   .dt-map-button { min-height: 44px; min-width: 40px; }
   .dt-modes button, .dt-layer-controls button, .dt-select-label select, .dt-list-category select { min-height: 44px; }
   .dt-viewport { margin-inline: 3px; }
-  .dt-map-key .dt-map-note { margin-inline-start: 0; }
 }
 @media (pointer: coarse) {
   .dt-workspace :where(.dt-quiet,.dt-square,.dt-map-button) { min-height: 44px; }

@@ -57,9 +57,10 @@ export function IncidentPanel({ alerts, metrics, formatTime, current }: {
         <Link className="dashboard-incident-row" to={`/alerts?alert=${alert.id}&review=1`} tabIndex={0}>
           <span className="dashboard-row-content">
             <strong>{alert.alert_code}</strong>
-            {alert.details && <span className="dashboard-row-note">{alert.details}</span>}
-            <span className="dashboard-row-note">{alert.zone || 'Zone not reported'} · {alert.node_id || 'Device not reported'} · Recorded {formatTime(alert.created_at)}</span>
+            <span className="dashboard-row-note">{alert.zone || 'Zone not reported'} · {alert.node_id || 'Device not reported'}</span>
+            <span className="dashboard-row-note">Recorded {formatTime(alert.created_at)}</span>
             <span className="dashboard-row-note"><ObservationText observation={alert} formatTime={formatTime} /></span>
+            {alert.details && <span className="dashboard-row-note">{alert.details}</span>}
           </span>
           <span className="dashboard-row-badges">
             <StatusPill value={alert.severity} tone={severityClass(alert.severity)} />

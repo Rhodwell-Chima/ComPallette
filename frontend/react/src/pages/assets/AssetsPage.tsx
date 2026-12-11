@@ -7,7 +7,7 @@ import { Modal } from '../../platform/Modal';
 import { FormField, SearchInput, Select } from '../../platform/form';
 import { DataTable, type ColumnDef } from '../../platform/table';
 import { Pagination } from '../../platform/pagination';
-import { EmptyState, ErrorState } from '../../platform/ui';
+import { EmptyState, ErrorState, PageHeader } from '../../platform/ui';
 import { platformApi } from '../../services/api';
 import type { AssetFields, AssetItem, Site } from '../../types';
 import {
@@ -154,7 +154,11 @@ function AssetRegistry({ site, canRegister }: { site: Site; canRegister: boolean
     { key: 'name', header: 'Asset', required: true, sortable: true, render: asset => <div className="min-w-0 wrap-anywhere">
       <Link className="asset-link font-bold" id={`asset-link-${asset.id}`} {...linkProps(asset)}>{asset.name}</Link>
       <small className="mt-1 block text-[var(--muted)]">{asset.identifier}{asset.archived ? ' · Archived' : ''}</small>
-      <div className="mt-1 text-xs text-[var(--muted)] lg:hidden">{statusLabel(asset.operational_status)} · {asset.custodian?.name ?? asset.node_id ?? 'No custodian'}</div>
+      <dl className="asset-row-evidence lg:hidden">
+        <div><dt>Operational status</dt><dd>{statusLabel(asset.operational_status)}</dd></div>
+        <div><dt>Custody</dt><dd>{asset.custodian?.name ?? 'No custodian'}</dd></div>
+        <div><dt>Tracker</dt><dd>{asset.node_id ?? 'No tracker assigned'}</dd></div>
+      </dl>
     </div> },
     { key: 'asset_type', header: 'Classification', sortable: true, className: narrowColumn, render: asset => asset.asset_type || 'Unclassified' },
     { key: 'operational_status', header: 'Operational status', sortable: true, className: narrowColumn, render: asset => statusLabel(asset.operational_status) },
@@ -172,12 +176,9 @@ function AssetRegistry({ site, canRegister }: { site: Site; canRegister: boolean
     </FormField>;
 
   return <div className="asset-page grid min-w-0 gap-4">
-    <header className="flex flex-wrap items-start justify-between gap-3 pb-1">
-      <div><h1 className="asset-title">Assets</h1><p className="mt-1 text-sm text-[var(--muted)]">{site.name}</p></div>
-      {canRegister && <button type="button" className="button primary" onClick={() => {
+    <PageHeader title="Assets" description={site.name} actions={canRegister ? <button type="button" className="button primary" onClick={() => {
         create.reset(); setDraft(emptyAsset); setRegister(true);
-      }}><Plus size={16} /> Register asset</button>}
-    </header>
+      }}><Plus aria-hidden="true" size={16} /> Register asset</button> : undefined} />
     {registered && <div ref={success} tabIndex={-1} role="status" className="panel flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
       <strong>{registered.name} registered</strong>
       <div className="flex flex-wrap gap-2">

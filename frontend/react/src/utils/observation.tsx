@@ -57,7 +57,9 @@ export function ObservationText({ observation, formatTime, maximumAge = 60_000 }
     {current ? 'Current observation' : 'Historical observation'}
     {' · '}{observation.time_quality === 'INVALID_FUTURE' ? 'Invalid future capture time'
       : observation.clock_quality === 'UNSYNCHRONIZED' || observation.time_quality === 'UNSYNCHRONIZED' ? 'Clock unsynchronized'
-      : captured === null ? 'Capture time unknown' : <>Captured {formatTime ? formatTime(captured) : new Date(captured).toLocaleString()}</>}
+      : captured === null ? 'Capture time unknown' : <>Captured <time dateTime={new Date(captured).toISOString()}>
+        {formatTime ? formatTime(captured) : new Date(captured).toLocaleString()}
+      </time></>}
     {' · '}{ageLabel(observation.observation_age_ms)}
     {' · '}As of last refresh
   </span>;

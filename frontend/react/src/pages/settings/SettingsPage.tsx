@@ -1,18 +1,15 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Building2,
-  CheckCircle2,
-  Clock,
   Radio,
   Server,
   ShieldAlert,
   Sliders,
-  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { usePlatform } from '../../platform/PlatformContext';
-import { EmptyState, StatusPill } from '../../platform/ui';
+import { EmptyState, PageHeader, StatusPill } from '../../platform/ui';
 import { OperatorPreferencesTab } from './OperatorPreferencesTab';
 import { SiteProfileTab } from './SiteProfileTab';
 
@@ -69,21 +66,9 @@ export function SettingsPage() {
 }
 
 function SettingsContent() {
-  const { selectedSite, can } = usePlatform();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  // Active Tab from URL with fallback
-  const activeTabId = useMemo<SettingsTabId>(() => {
-    const raw = searchParams.get('tab') as SettingsTabId;
-    if (raw && SETTINGS_TABS.some((t) => t.id === raw)) {
-      return raw;
-    }
-    return 'preferences';
-  }, [searchParams]);
-
-  const setActiveTab = (tabId: SettingsTabId) => {
-    setSearchParams({ tab: tabId }, { replace: true });
-  };
+  const { selectedSite } = usePlatform();
+  const [searchParams] = useSearchParams();
+  const activeTabId = SETTINGS_TABS.find(tab => tab.id === searchParams.get('tab'))?.id ?? 'preferences';
 
   // Track dirty status per tab to display unsaved pill
   const [dirtyMap, setDirtyMap] = useState<Record<SettingsTabId, boolean>>({
@@ -98,57 +83,35 @@ function SettingsContent() {
     setDirtyMap((prev) => (prev[tabId] === isDirty ? prev : { ...prev, [tabId]: isDirty }));
   };
 
-  const hasAnyDirty = Object.values(dirtyMap).some(Boolean);
-
   return (
     <div className="settings-workspace">
-      <header className="settings-page-header">
-        <div className="settings-title-group">
-          <div className="settings-title-row">
-            <Sliders size={22} className="settings-title-icon" aria-hidden="true" />
-            <h1>Settings &amp; Controls</h1>
-          </div>
-          <p className="settings-page-lead">
-            Manage workstation preferences and site settings. Gateway commands and audit records are available through their dedicated workflows.
-          </p>
-        </div>
-        <div className="settings-header-actions">
-          {selectedSite ? (
-            <>
-              <StatusPill value={selectedSite.code} tone="neutral" />
-              <StatusPill
-                value={selectedSite.active ? 'ACTIVE' : 'STANDBY'}
-                tone={selectedSite.active ? 'success' : 'warning'}
-              />
-            </>
-          ) : (
-            <StatusPill value="NO SITE SELECTED" tone="critical" />
-          )}
-        </div>
-      </header>
+      <PageHeader title="Settings & Controls"
+        description="Manage workstation preferences and site settings."
+        actions={!selectedSite || !selectedSite.active
+          ? <StatusPill value={selectedSite ? 'Inactive site' : 'No site selected'} tone="warning" />
+          : undefined} />
 
       <div className="settings-layout">
-        {/* Navigation Sidebar / Horizontal bar on mobile */}
-        <aside className="settings-nav-sidebar" aria-label="Settings Categories">
-          <nav className="settings-nav-list" role="tablist">
+        <aside className="settings-nav-sidebar">
+          <nav className="settings-nav-list" aria-label="Settings categories">
             {SETTINGS_TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTabId === tab.id;
               const isTabDirty = dirtyMap[tab.id];
+              const params = new URLSearchParams(searchParams);
+              params.set('tab', tab.id);
 
               return (
-                <button
+                <Link
                   key={tab.id}
-                  role="tab"
+                  to={{ search: `?${params}` }}
+                  replace
                   id={`settings-tab-${tab.id}`}
-                  aria-selected={isActive}
-                  aria-controls={`settings-panel-${tab.id}`}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`settings-nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => setActiveTab(tab.id)}
-                  type="button"
                 >
                   <div className="nav-item-icon">
-                    <Icon size={18} />
+                    <Icon size={18} aria-hidden="true" />
                   </div>
                   <div className="nav-item-meta">
                     <span className="nav-item-label">{tab.label}</span>
@@ -161,30 +124,14 @@ function SettingsContent() {
                       aria-label="Unsaved modifications pending"
                     />
                   )}
-                </button>
+                </Link>
               );
             })}
           </nav>
-
-          {/* Quick info footer */}
-          <div className="settings-nav-footer">
-            <div className="system-pill-summary">
-              <span className="system-indicator online" />
-              <div className="system-details">
-                <span className="system-title">Operational Cockpit</span>
-                <span className="system-sub">
-                  {can('manage_settings') ? 'Full Governance' : 'Operator View'}
-                </span>
-              </div>
-            </div>
-          </div>
         </aside>
 
-        {/* Tab Content Panel */}
-        <main
+        <section
           className="settings-content-viewport"
-          role="tabpanel"
-          id={`settings-panel-${activeTabId}`}
           aria-labelledby={`settings-tab-${activeTabId}`}
         >
           {activeTabId === 'preferences' && (
@@ -217,7 +164,7 @@ function SettingsContent() {
           {activeTabId === 'integrations' && (
             <section className="settings-tab-content"><h2>Integrations and audit</h2><p>Review backend-reported integration status and recorded operator actions. Webhook configuration and remote retention changes are unavailable in this release.</p><Link className="button" to="/integrations">View integrations</Link> <Link className="button" to="/audit">View audit records</Link></section>
           )}
-        </main>
+        </section>
       </div>
     </div>
   );

@@ -303,5 +303,14 @@ test('renders direct links on mobile and tablet in dark mode with reduced motion
     await page.reload();
     await expect(page.locator('html')).not.toHaveAttribute('data-fixture-asset-writes');
     await expect(breadcrumb(page)).toBeVisible();
+    await expect(page.locator('.asset-record-meta')).toContainText('Registered site');
+    await expect(page.getByRole('region', { name: 'Last reported location' })).toBeVisible();
+    await breadcrumb(page).click();
+    const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: /Dewatering pump 04/ }) });
+    const evidence = row.locator('.asset-row-evidence');
+    await expect(evidence.getByText('Custody', { exact: true })).toBeVisible();
+    await expect(evidence.getByText('Mwamba Phiri', { exact: true })).toBeVisible();
+    await expect(evidence.getByText('Tracker', { exact: true })).toBeVisible();
+    await expect(evidence.getByText('TAG-014', { exact: true })).toBeVisible();
   } finally { await mobile.close(); }
 });

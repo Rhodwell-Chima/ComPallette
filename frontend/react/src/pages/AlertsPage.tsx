@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ClipboardCheck, ShieldAlert, UserRoundCheck } from 'lucide-react';
+import { Check, ClipboardCheck, Clock3, ShieldAlert, UserRoundCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, platformApi } from '../services/api';
 import { AlertStatus } from '../types';
 import { usePlatform } from '../platform/PlatformContext';
 import { useAlertSession } from '../platform/AlertSessionContext';
 import { Modal } from '../platform/Modal';
-import { EmptyState, ErrorState, LoadingState, PageHeader, StatusPill, formatTimestamp, severityClass } from '../platform/ui';
+import { EmptyState, ErrorState, LoadingState, StatusPill, formatTimestamp, severityClass } from '../platform/ui';
 import { POLL_TRACKING_MS, queryKeys } from '../platform/queryKeys';
 import { ObservationText } from '../utils/observation';
+import './alerts.css';
 
 const filters: Array<'ALL' | AlertStatus> = ['ALL', 'NEW', 'ACKNOWLEDGED', 'INVESTIGATING', 'RESOLVED'];
 
@@ -18,7 +19,7 @@ export function AlertsPage() {
   const session = useAlertSession();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<'ALL' | AlertStatus>('ALL');
-  const [confirming, setConfirming] = useState(false);
+  const [confirmationKey, setConfirmationKey] = useState<string>();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const requestedParam = params.get('alert');
   const requestedId = requestedParam ? Number(requestedParam) : null;
@@ -46,6 +47,8 @@ export function AlertsPage() {
   const denied = alerts.error instanceof ApiError && alerts.error.status === 403;
   const detailDenied = detail.error instanceof ApiError && [401, 403, 404].includes(detail.error.status);
   const selected = denied ? undefined : directReview ? listed ?? (detailDenied ? undefined : detail.data) : listed ?? alerts.data?.alerts[0];
+  const key = selectedSiteId && selected ? session.keyFor(selectedSiteId, selected.id) : '';
+  const selectedStatus = selected?.status;
   useEffect(() => {
     if (!alerts.isSuccess || directReview) return;
     if (selected?.id === requestedId || (!selected && !params.has('alert'))) return;
@@ -59,16 +62,17 @@ export function AlertsPage() {
       !autoOpenedRef.current &&
       initialRequestedIdRef.current &&
       selected?.id === initialRequestedIdRef.current &&
-      selected.status !== 'RESOLVED'
+      selectedStatus !== 'RESOLVED' &&
+      key
     ) {
       autoOpenedRef.current = true;
-      setConfirming(true);
+      setConfirmationKey(key);
     }
-  }, [selected?.id, selected?.status]);
+  }, [key, selected?.id, selectedStatus]);
 
   useEffect(() => {
-    setConfirming(false);
-  }, [selectedSiteId]);
+    setConfirmationKey(current => current === key && selectedStatus !== 'RESOLVED' ? current : undefined);
+  }, [key, selectedStatus]);
 
   if (!selectedSiteId) return <EmptyState title="No site selected" detail="Select a permitted site to review its alerts." />;
   if (denied) return <ErrorState message="Incident data is outside your access. Select a permitted site." />;
@@ -79,7 +83,6 @@ export function AlertsPage() {
   </div>)}</div>;
   if (alerts.isLoading) return <>{feedback}<LoadingState label="Loading site alerts…" /></>;
   if (alerts.isError && !alerts.data) return <>{feedback}<ErrorState message="Site alerts could not be loaded." retry={() => void alerts.refetch()} /></>;
-  const key = selected ? session.keyFor(selectedSiteId, selected.id) : '';
   const draft = session.drafts[key];
   const notes = draft?.text ?? (selected?.investigation_notes || selected?.resolution_notes || '');
   const pending = session.pending[key];
@@ -87,46 +90,68 @@ export function AlertsPage() {
   const action = async (kind: 'acknowledge' | 'assign' | 'resolve') => {
     if (!selected || blocked || !can('operate_alerts') || (kind === 'resolve' && !notes.trim())) return;
     const ok = await session.run(selectedSiteId, selected.id, kind, notes);
-    if (ok && kind === 'resolve') setConfirming(false);
+    if (ok && kind === 'resolve') setConfirmationKey(current => current === key ? undefined : current);
   };
 
   return <>
-    <PageHeader eyebrow="OPERATIONS" title="Alerts & incidents" description="Review alerts, record investigation notes, and confirm operational actions." />
+    <header className="page-header"><h1>Alerts & incidents</h1></header>
     {feedback}
-    <p className="muted">Last successful incident refresh: {alerts.dataUpdatedAt > 0
-      ? <time dateTime={new Date(alerts.dataUpdatedAt).toISOString()}>{formatTimestamp(alerts.dataUpdatedAt)}</time> : 'No successful response yet'}</p>
-    {directReview && !listed && detail.dataUpdatedAt > 0 && !detailDenied && <p className="muted">Selected incident last refreshed: {formatTimestamp(detail.dataUpdatedAt)}</p>}
-    {alerts.isPaused && <p role="status">Connection unavailable. Incident polling is paused; showing the last received information.</p>}
-    {alerts.isError && <ErrorState message="Refresh failed. Showing previously loaded alerts; refresh before taking action." retry={() => void alerts.refetch()} />}
-    <div className="segmented" aria-label="Alert status filter">{filters.map(item => <button aria-pressed={filter === item} className={filter === item ? 'active' : ''} key={item} onClick={() => setFilter(item)}>{item.replace(/_/g, ' ')}</button>)}</div>
-    <section className="incident-layout">
-      <article className="panel incident-list-panel">{alerts.data?.alerts.length ? <div className="incident-list">{alerts.data.alerts.map(alert => <button className={`incident-item ${selected?.id === alert.id ? 'selected' : ''}`} aria-pressed={selected?.id === alert.id} key={alert.id} onClick={() => { const next = new URLSearchParams(params); next.set('alert', String(alert.id)); setParams(next); }}>
-        <span className={`severity-dot ${severityClass(alert.severity)}`} /><div><strong>{alert.alert_code}</strong><p>{alert.node_id} · {alert.zone || 'Unassigned zone'}</p><small>Recorded {formatTimestamp(alert.created_at)}</small><small><ObservationText observation={alert} /></small><small>{alert.severity}</small></div><StatusPill value={alert.status} tone={severityClass(alert.severity)} />
-      </button>)}</div> : <EmptyState title="No matching alerts" detail="There are no alerts in this status for the active site." />}</article>
-      <article className="panel incident-detail">{selected ? <>
-        <div className="panel-heading"><div><p className={`eyebrow ${severityClass(selected.severity)}`}>{selected.severity} · ALERT #{selected.id}</p><h2>{selected.alert_code}</h2></div><StatusPill value={selected.status} tone={severityClass(selected.severity)} /></div>
-        <dl className="detail-grid"><div><dt>Source</dt><dd>{selected.node_id}</dd></div><div><dt>Zone</dt><dd>{selected.zone || 'Unassigned'}</dd></div><div><dt>Recorded</dt><dd>{formatTimestamp(selected.created_at)}</dd></div><div><dt>Value</dt><dd>{selected.trigger_value}</dd></div></dl>
+    <div className="panel alert-refresh" data-degraded={alerts.isError || alerts.isPaused || undefined}>
+      <Clock3 size={16} aria-hidden="true" />
+      <p className="muted">Last successful incident refresh: {alerts.dataUpdatedAt > 0
+        ? <time dateTime={new Date(alerts.dataUpdatedAt).toISOString()}>{formatTimestamp(alerts.dataUpdatedAt)}</time> : 'No successful response yet'}</p>
+      {alerts.isPaused && <p role="status">Connection unavailable. Incident polling is paused; showing the last received information.</p>}
+      {alerts.isError && <div className="alert-refresh-error">
+        <p role="alert">Refresh failed. Showing previously loaded alerts; refresh before taking action.</p>
+        <button type="button" className="button secondary" onClick={() => void alerts.refetch()}>Try again</button>
+      </div>}
+    </div>
+    <div className="incident-layout">
+      <section className="panel alert-queue" aria-labelledby="alert-queue-title">
+        <div className="panel-heading"><h2 id="alert-queue-title">Incident queue</h2></div>
+        <div className="segmented alert-filters" role="group" aria-label="Alert status filter">{filters.map(item => <button type="button" aria-pressed={filter === item} className={filter === item ? 'active' : ''} key={item} onClick={() => setFilter(item)}>{item.replace(/_/g, ' ')}</button>)}</div>
+        {alerts.data?.alerts.length ? <ul className="alert-queue-list">{alerts.data.alerts.map(alert => <li key={alert.id}>
+          <button type="button" className="alert-queue-item" aria-pressed={selected?.id === alert.id} onClick={() => { const next = new URLSearchParams(params); next.set('alert', String(alert.id)); setParams(next); }}>
+            <strong>{alert.alert_code}</strong>
+            <span className="alert-badges"><StatusPill value={alert.severity} tone={severityClass(alert.severity)} /><StatusPill value={alert.status} tone="neutral" /></span>
+            <span className="muted">{alert.zone || 'Zone not reported'} · {alert.node_id}</span>
+            <span className="muted">Recorded {formatTimestamp(alert.created_at)}</span>
+          </button>
+        </li>)}</ul> : <EmptyState title="No matching alerts" detail="There are no alerts in this status for the active site." />}
+      </section>
+      <section className="panel incident-detail" aria-label="Selected incident">{selected ? <>
+        <div className="panel-heading alert-detail-heading">
+          <div><h2>{selected.alert_code}</h2><p className="muted">Incident #{selected.id}</p></div>
+          <div className="alert-badges"><StatusPill value={selected.severity} tone={severityClass(selected.severity)} /><StatusPill value={selected.status} tone="neutral" /></div>
+        </div>
+        <dl className="detail-grid alert-evidence">
+          <div><dt>Source</dt><dd>{selected.node_id}</dd></div>
+          <div><dt>Reported zone</dt><dd>{selected.zone || 'Zone not reported'}</dd></div>
+          <div><dt>Recorded by server</dt><dd>{formatTimestamp(selected.created_at)}</dd></div>
+          <div><dt>Alert value</dt><dd>{selected.trigger_value}</dd></div>
+          <div className="alert-observation"><dt>Source observation</dt><dd><ObservationText observation={selected} /></dd></div>
+        </dl>
+        {directReview && !listed && detail.dataUpdatedAt > 0 && !detailDenied && <p className="muted alert-detail-refresh">Selected incident last refreshed: {formatTimestamp(detail.dataUpdatedAt)}</p>}
         <p className="incident-description">{selected.details || 'No additional device context was supplied with this alert.'}</p>
-        <p className="muted"><ObservationText observation={selected} /></p>
         <label className="field-label">Investigation / resolution notes<textarea value={notes} onChange={event => session.setDraft(selectedSiteId, selected.id, event.target.value)} placeholder="Record actions, observations or handover context." disabled={!can('operate_alerts') || selected.status === 'RESOLVED'} /></label>
         {draft && <p className="muted">Unsaved notes{selected.status === 'RESOLVED' ? ' — retained for reference; this alert is resolved.' : ''}</p>}
         {can('operate_alerts') && <div className="incident-actions">
           {selected.status === 'NEW' && <button className="button secondary" disabled={blocked} onClick={() => void action('acknowledge')}><Check size={16} />{pending === 'acknowledge' ? 'Acknowledging…' : 'Acknowledge'}</button>}
-          {selected.status !== 'RESOLVED' && <><button className="button secondary" disabled={blocked} onClick={() => void action('assign')}><UserRoundCheck size={16} />{pending === 'assign' ? 'Assigning…' : 'Assign to me'}</button><button className="button danger" disabled={blocked} onClick={() => setConfirming(true)}><ClipboardCheck size={16} />Resolve</button></>}
+          {selected.status !== 'RESOLVED' && <><button className="button secondary" disabled={blocked} onClick={() => void action('assign')}><UserRoundCheck size={16} />{pending === 'assign' ? 'Assigning…' : 'Assign to me'}</button><button className="button danger" disabled={blocked} onClick={() => setConfirmationKey(key)}><ClipboardCheck size={16} />Resolve</button></>}
         </div>}
         <div className="incident-history"><h3><ShieldAlert size={16} /> Workflow context</h3><p>{selected.acknowledged_by ? `Acknowledged by ${selected.acknowledged_by} on ${formatTimestamp(selected.acknowledged_at)}.` : 'Awaiting acknowledgement.'}</p><p>{selected.assigned_to_username ? `Assigned to ${selected.assigned_to_username} on ${formatTimestamp(selected.assigned_at)}.` : 'Not assigned to an investigator.'}</p>{selected.resolved_by && <p>Resolved by {selected.resolved_by} on {formatTimestamp(selected.resolved_at)}.</p>}{selected.resolution_notes && <p>Recorded resolution: {selected.resolution_notes}</p>}</div>
-        <Modal isOpen={confirming} onClose={() => setConfirming(false)} title={`Resolve alert #${selected.id}`} subtitle={`${selected.node_id} · ${selected.severity} · ${selected.alert_code}`} initialFocusRef={cancelRef}>
+        <Modal isOpen={confirmationKey === key && selectedStatus !== 'RESOLVED'} onClose={() => setConfirmationKey(undefined)} title={`Resolve alert #${selected.id}`} subtitle={`${selected.node_id} · ${selected.severity} · ${selected.alert_code}`} initialFocusRef={cancelRef}>
           <form onSubmit={event => { event.preventDefault(); void action('resolve'); }}>
             <p>Confirm resolution only after reviewing the hazard and recording your actions.</p>
             <label className="field-label">Resolution notes<textarea required value={notes} onChange={event => session.setDraft(selectedSiteId, selected.id, event.target.value)} /></label>
             {!notes.trim() && <p className="form-error">Resolution notes are required.</p>}
             {session.feedback[key] && <p role={session.feedback[key].error ? 'alert' : 'status'}>{session.feedback[key].message}</p>}
-            <div className="incident-actions"><button type="button" className="button secondary" ref={cancelRef} onClick={() => setConfirming(false)}>Cancel</button><button className="button danger" disabled={blocked || !notes.trim() || selected.status === 'RESOLVED'}>{pending === 'resolve' ? 'Resolving…' : 'Confirm resolution'}</button></div>
+            <div className="incident-actions"><button type="button" className="button secondary" ref={cancelRef} onClick={() => setConfirmationKey(undefined)}>Cancel</button><button className="button danger" disabled={blocked || !notes.trim() || selected.status === 'RESOLVED'}>{pending === 'resolve' ? 'Resolving…' : 'Confirm resolution'}</button></div>
           </form>
         </Modal>
       </> : directReview && detail.isFetching ? <LoadingState label="Loading selected alert…" />
         : directReview && detail.isError ? <ErrorState message="The requested alert could not be loaded for this site." retry={() => void detail.refetch()} />
-        : <EmptyState title="Select an alert" detail="Choose an alert from the queue to inspect its evidence and workflow history." />}</article>
-    </section>
+        : <EmptyState title="Select an alert" detail="Choose an alert from the queue to inspect its evidence and workflow history." />}</section>
+    </div>
   </>;
 }

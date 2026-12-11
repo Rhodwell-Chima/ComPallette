@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ChevronRight, MoreHorizontal, Radio } from 'lucide-react';
+import { ArrowRight, MoreHorizontal, Radio } from 'lucide-react';
 import { Modal } from '../../platform/Modal';
 import { usePlatform } from '../../platform/PlatformContext';
-import { ErrorState, LoadingState } from '../../platform/ui';
+import { DirectoryBreadcrumb, ErrorState, LoadingState, StatusPill } from '../../platform/ui';
 import { ApiError, platformApi } from '../../services/api';
 import type { PersonDetail, PersonnelFields, PersonnelRoster } from '../../types';
 import {
@@ -170,13 +170,11 @@ function PersonRecord({ id, site }: { id: string; site?: number }) {
   const nextSite = !denied && record.data && record.data.site !== site ? sites.find(row => row.id === record.data?.site) : undefined;
 
   return <div className="personnel-page personnel-detail">
-    <nav className="personnel-breadcrumb" aria-label="Breadcrumb"><Link {...roster}>Personnel</Link>
-      <ChevronRight size={15} aria-hidden /> <span aria-current="page">{identity?.display_name ?? 'Person record'}</span>
-    </nav>
+    <DirectoryBreadcrumb link={roster} label="Personnel" current={identity?.display_name ?? 'Person record'} />
     <header className="personnel-heading">
       <div><h1 ref={title} tabIndex={-1}>{identity?.display_name ?? 'Person record'}</h1>
-        {identity && <p><strong>{identity.identifier}</strong>{person && <> · {personRole(person)} · {person.team || 'Crew unassigned'} · {readableStatus(person.employment_status)}</>}</p>}
-        {person?.archived && <p className="personnel-muted">Archived record</p>}
+        {identity && <p className="personnel-profile-meta"><strong>{identity.identifier}</strong>{selectedSite && <span>{selectedSite.name}</span>}
+          {person?.archived && <StatusPill value="Archived record" tone="neutral" />}</p>}
       </div>
       {mayManage && person && <div className="personnel-actions">
         {mayAssign && <button type="button" className="button primary" onClick={() => open('assign', person)}><Radio size={16} /> Assign wearable</button>}
@@ -201,8 +199,8 @@ function PersonRecord({ id, site }: { id: string; site?: number }) {
       {record.isError && <div className="panel personnel-notice" role="status">The record could not refresh. Showing the last received details.
         <button type="button" className="button secondary" onClick={() => void record.refetch()}>Retry</button></div>}
       <div className="personnel-overview">
-        <section className="panel personnel-section personnel-work">
-          <h2>Work assignment</h2>
+        <section className="panel personnel-section personnel-work" aria-labelledby="personnel-work-heading">
+          <h2 id="personnel-work-heading">Work assignment</h2>
           <dl><div><dt>Personnel ID</dt><dd>{person.identifier}</dd></div>
             <div><dt>Operational role</dt><dd>{personRole(person)}</dd></div>
             <div><dt>Team / crew</dt><dd>{person.team || 'Unassigned'}</dd></div>
@@ -214,12 +212,12 @@ function PersonRecord({ id, site }: { id: string; site?: number }) {
           <h2 id="wearable-heading" ref={wearableTitle} tabIndex={-1}>Wearable</h2>
           {node ? <><p className="personnel-device"><strong>{node}</strong> <WearableState person={{ ...person, node_id: node }} /></p>
             {assignment && <p className="personnel-muted">Assigned <EvidenceTime value={assignment.started_at} zone={timezone} /></p>}
-            <Link className="personnel-name" to={`/devices/${encodeURIComponent(node)}`}>Open wearable diagnostics <ArrowRight size={14} /></Link>
+            <Link className="personnel-name" to={`/devices/${encodeURIComponent(node)}`}>Open wearable diagnostics <ArrowRight size={14} aria-hidden="true" /></Link>
           </> : <><p><strong>No wearable assigned</strong></p>{mayAssign ? <button type="button" className="button secondary"
             onClick={() => open('assign', person)}>Choose eligible wearable</button> : <p className="personnel-muted">A permitted supervisor can issue a wearable.</p>}</>}
         </section>
-        <section className="panel personnel-section">
-          <h2>Latest location</h2><p><PersonEvidence person={person} timezone={timezone} /></p>
+        <section className="panel personnel-section" aria-labelledby="personnel-location-heading">
+          <h2 id="personnel-location-heading">Latest location</h2><p><PersonEvidence person={person} timezone={timezone} /></p>
           <p className="personnel-muted">{node ? person.location_observed_at && person.current_zone ?
             `Report received from wearable ${node} during this assignment. Capture time may differ.` : 'Location is unknown. Issuing a wearable does not establish a location.' :
             'A wearable observation is needed to report a zone.'}</p>

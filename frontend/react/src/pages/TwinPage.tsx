@@ -12,11 +12,11 @@ import { ApiError, platformApi } from '../services/api';
 import type { TwinData, TwinEntity, Zone } from '../types';
 import { PlanMap } from './twin/PlanMap';
 import {
-  entityName, hasZoneEvidence, indexPlan, mapFeatures, matchesCategory, normalizeQuery, qualifiedTwinEntity,
+  entityName, hasZoneEvidence, indexPlan, isCurrentEvidence, mapFeatures, matchesCategory, normalizeQuery, qualifiedTwinEntity,
   type Category, type MapAction, type MapCommand, type MapTheme,
 } from './twin/model';
 import './twin/twin.css';
-import { currentLocation, locationObservation, ObservationText } from '../utils/observation';
+import { locationObservation, ObservationText } from '../utils/observation';
 
 const SchematicMap = lazy(() => import('./twin/SchematicMap'));
 const trackersPerPage = 6;
@@ -218,11 +218,12 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
     features: displayed, frame: activePlan.frame, zoneLabels: activePlan.zoneLabels,
     visibleByZone: mapped.byZone, selectedZone, selectedEvidence: selected?.evidence, onSelectZone: inspectZone,
   };
+  const canNavigateMap = Boolean(visual) && (mode === '2d' || !schematicFailed);
   const members = zone ? trackers.byZone.get(zone.id) ?? [] : [];
 
   function mapControl(action: MapAction, label: string, Icon: typeof ArrowLeft, id?: string) {
     return <button key={action} type="button" id={id} className="dt-map-button" title={label} aria-label={label}
-      disabled={!visual || (mode === '3d' && schematicFailed)} onClick={() => setCommand({ action })}>
+      disabled={!canNavigateMap} onClick={() => setCommand({ action })}>
       <Icon size={17} />{action === 'fit' && <span>{label}</span>}
     </button>;
   }
@@ -270,7 +271,7 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
               <div><h2 id="dt-plan-title">{mode === '2d' ? 'Mine plan' : 'Mine schematic'}</h2>
                 <p>{activeLevel != null ? plan.levels.find(([id]) => id === activeLevel)?.[1] : data.layout?.version ? `Layout version ${data.layout.version}` : 'Site layout'}</p>
               </div>
-              <span className="dt-map-total">{mapped.count} mapped {mapped.count === 1 ? 'tracker' : 'trackers'}</span>
+              <span className="dt-map-total">{mapped.count} mapped {mapped.count === 1 ? 'tracker report' : 'tracker reports'}</span>
             </div>
             <div className="dt-viewport">
               {!visual ? <EmptyState title="No usable mine plan" detail="The tracker list still shows this site’s reported location evidence." /> :
@@ -293,11 +294,19 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
               </div>}
             </div>
           </div>
-          <div className="dt-map-key">
-            <span><i className="dt-key-swatch" /> Mine geometry</span>
-            <span><i className="dt-key-swatch zone" /> Managed zone</span>
-            <span><i className="dt-key-swatch uncertain" /> Last-known or uncertain</span>
-            <span className="dt-map-note">{mode === '3d' ? 'Schematic thickness has no surveyed scale.' : 'Number badges count trackers by zone.'}</span>
+          <div className="dt-map-key" role="group" aria-label="Map legend">
+            <div className="dt-key-items">
+              <span><i className="dt-key-swatch" aria-hidden="true" /> Mine geometry</span>
+              <span><i className="dt-key-swatch zone" aria-hidden="true" /> Managed zone</span>
+              <span><i className="dt-key-swatch selected" aria-hidden="true" /> Selected zone</span>
+              <span><i className="dt-key-swatch uncertain" aria-hidden="true" /> Last-known or uncertain</span>
+            </div>
+            {selected && <div className="dt-key-selection"><strong>{entityName(selected)}</strong>
+              <LocationLabel evidence={selected.evidence} zone={hasZoneEvidence(selected) ? zone?.name ?? selected.zone_code : undefined}
+                isCurrent={isCurrentEvidence(selected.evidence)} />
+            </div>}
+            <p className="dt-map-note">Badges count tracker reports by zone. Unknown locations have no map highlight.
+              {mode === '3d' && ' Schematic thickness has no surveyed scale.'}</p>
             {mappedZones.length > 0 && <label className="dt-select-label dt-zone-picker">Inspect mapped zone
               <select id="dt-zone-picker" value={zone && activePlan.zoneLabels.has(zone.id) ? zone.id : ''}
                 onChange={event => {
@@ -330,24 +339,28 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
                 <h2 ref={inspectorTitle} tabIndex={-1}>{selected ? entityName(selected) : zone?.name ?? 'Selection unavailable'}</h2>
                 {selected ? (
                   <>
-                    <div className="dt-identity"><span>{selected.node_id}</span>{selected.status && <NodeStatusPill status={selected.status} />}</div>
+                    <p className="dt-identity">{selected.node_id}</p>
                     <dl className="dt-fields">
+                      <div className="dt-location-field"><dt>Location evidence</dt><dd>
+                        <LocationLabel evidence={selected.evidence} zone={zone?.code ?? (hasZoneEvidence(selected) ? selected.zone_code : undefined)}
+                          isCurrent={isCurrentEvidence(selected.evidence)} />
+                        {zone && <strong className="dt-location-name">{zone.name}{zone.level_name ? ` · ${zone.level_name}` : ''}</strong>}
+                        <ObservationText observation={locationObservation(selected)} maximumAge={45_000} formatTime={formatTimestamp} />
+                      </dd></div>
+                      <div><dt>Device communication</dt><dd><NodeStatusPill status={selected.status} /></dd></div>
                       <div><dt>Tracker type</dt><dd>{layers.find(layer => layer.kind === selected.kind)?.label} · {selected.role === 'ANCHOR' ? 'Anchor' : selected.role === 'GATEWAY' ? 'Gateway' : 'Wearable'}</dd></div>
-                      <div><dt>Location evidence</dt><dd><LocationLabel evidence={selected.evidence} zone={zone?.code ?? (hasZoneEvidence(selected) ? selected.zone_code : undefined)} isCurrent={currentLocation(selected)} /></dd></div>
-                      {zone && <div><dt>Managed zone</dt><dd>{zone.name}{zone.level_name ? ` · ${zone.level_name}` : ''}</dd></div>}
-                      <div><dt>Location observed</dt><dd><ObservationText observation={locationObservation(selected)} maximumAge={45_000} formatTime={formatTimestamp} /></dd></div>
                     </dl>
                     {!hasZoneEvidence(selected) ? <p className="dt-context">Location unknown. This tracker has no zone to highlight.</p> :
                       !hasGeometry ? <p className="dt-context">The reported zone has no matching geometry in this plan.</p> : null}
                     {filterHidden && <div className="dt-reveal">This tracker is outside the current list filters. <button type="button" className="dt-quiet" onClick={clearFilters}>Clear list filters</button></div>}
                     <div className="dt-detail-actions">
-                      {hasGeometry && (mapLevelHidden || mapLayerHidden) && <button type="button" className="button secondary"
+                      {hasGeometry && (mapLevelHidden || mapLayerHidden) && <button type="button" className="button secondary" disabled={!canNavigateMap}
                         onClick={() => {
                           if (mapLayerHidden) setLayersOn(current => new Set([...current, selected.kind]));
                           if (mapLevelHidden) changeLevel(zone.level ?? undefined);
                           else setCommand({ action: 'locate', zone: zone.id });
                         }}><LocateFixed size={16} /> Reveal on map</button>}
-                      {selectedZone != null && <button type="button" className="button secondary"
+                      {selectedZone != null && <button type="button" className="button secondary" disabled={!canNavigateMap}
                         onClick={() => { setCommand({ action: 'locate', zone: selectedZone }); document.getElementById('dt-fit')?.focus(); }}><LocateFixed size={16} /> Locate zone</button>}
                       <Link className="button secondary" to={`/devices/${encodeURIComponent(selected.node_id)}`}>Device diagnostics <ArrowRight size={16} /></Link>
                     </div>
@@ -356,11 +369,12 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
                   <>
                     <p className="dt-context">{zone.code}{zone.level_name ? ` · ${zone.level_name}` : ''}</p>
                     <p>Map evidence is shown at zone level.</p>
-                    {mapLevelHidden && <button type="button" className="button secondary" onClick={() => changeLevel(zone.level ?? undefined)}>Reveal zone on map</button>}
+                    {mapLevelHidden && <button type="button" className="button secondary" disabled={!canNavigateMap}
+                      onClick={() => changeLevel(zone.level ?? undefined)}>Reveal zone on map</button>}
                   </>
                 ) : <p className="dt-context">The latest site data no longer includes this selection.</p>}
                 {zone && (!selected || selected.role === 'ANCHOR') && <ZoneTrackers key={selected?.id ?? zone.id}
-                  members={members.filter(entity => entity.id !== selected?.id)}
+                  members={members.filter(entity => entity.id !== selected?.id)} zone={zone}
                   onSelect={entity => inspectEntity(entity, false)} />}
               </div>
             </>
@@ -387,7 +401,8 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
                   {results.length} {results.length === 1 ? 'result' : 'results'}
                 </p>
                 {results.length > 0 ? <ul className="dt-tracker-list">{results.slice(trackerOffset, trackerOffset + trackersPerPage).map(entity => (
-                  <li key={entity.id}><TrackerRow entity={entity} id={`dt-entry-${encodeURIComponent(entity.id)}`} onSelect={() => inspectEntity(entity, true)} /></li>
+                  <li key={entity.id}><TrackerRow entity={entity} zone={trackers.zoneById.get(entity.id)}
+                    id={`dt-entry-${encodeURIComponent(entity.id)}`} onSelect={() => inspectEntity(entity, true)} /></li>
                 ))}</ul> : trackers.list.length === 0 ? <p className="dt-list-empty">No trackers are reported for this site.</p> :
                   <div className="dt-list-empty"><strong>No trackers match your filters.</strong><button type="button" className="dt-quiet" onClick={clearFilters}>Clear list filters</button></div>}
                 <TrackerPagination label="Tracker pages" page={activeTrackerPage} totalPages={totalTrackerPages} onPageChange={setTrackerPage} />
@@ -412,7 +427,7 @@ function TrackerPagination({ label, page, totalPages, onPageChange }: {
   );
 }
 
-function ZoneTrackers({ members, onSelect }: { members: TwinEntity[]; onSelect: (entity: TwinEntity) => void }) {
+function ZoneTrackers({ members, zone, onSelect }: { members: TwinEntity[]; zone: Zone; onSelect: (entity: TwinEntity) => void }) {
   const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(members.length / trackersPerPage));
   const activePage = Math.min(page, totalPages);
@@ -425,7 +440,7 @@ function ZoneTrackers({ members, onSelect }: { members: TwinEntity[]; onSelect: 
       <h3>Trackers reported in this zone</h3>
       {members.length ? <ul className="dt-tracker-list">
         {members.slice(offset, offset + trackersPerPage).map(entity => (
-          <li key={entity.id}><TrackerRow entity={entity} onSelect={() => onSelect(entity)} /></li>
+          <li key={entity.id}><TrackerRow entity={entity} zone={zone} onSelect={() => onSelect(entity)} /></li>
         ))}
       </ul> : <p className="dt-context">No other trackers are reported in this zone.</p>}
       <TrackerPagination label="Trackers in zone pages" page={activePage} totalPages={totalPages} onPageChange={setPage} />
@@ -433,16 +448,17 @@ function ZoneTrackers({ members, onSelect }: { members: TwinEntity[]; onSelect: 
   );
 }
 
-function TrackerRow({ entity, id, onSelect }: { entity: TwinEntity; id?: string; onSelect: () => void }) {
+function TrackerRow({ entity, zone, id, onSelect }: { entity: TwinEntity; zone?: Zone; id?: string; onSelect: () => void }) {
   const Icon = layers.find(layer => layer.kind === entity.kind)?.icon ?? Radio;
+  const zoneName = zone ? `${zone.name} (${zone.code})` : entity.zone_code;
   return (
     <button type="button" className="dt-tracker" id={id} onClick={onSelect}>
       <span className="dt-tracker-icon"><Icon size={18} /></span>
       <span className="dt-tracker-copy">
         <strong>{entityName(entity)}</strong>
         <span>{entity.node_id}{entity.kind === 'device' && entity.role === 'ANCHOR' ? ' · Anchor' : ''}</span>
-        <LocationLabel evidence={entity.evidence} zone={hasZoneEvidence(entity) ? entity.zone_code : undefined} isCurrent={currentLocation(entity)} />
-        <small><ObservationText observation={locationObservation(entity)} maximumAge={45_000} /></small>
+        <LocationLabel evidence={entity.evidence} zone={hasZoneEvidence(entity) ? zoneName : undefined}
+          isCurrent={isCurrentEvidence(entity.evidence)} />
       </span>
       <ArrowRight size={15} className="dt-tracker-arrow" />
     </button>

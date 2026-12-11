@@ -3,15 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  Building2,
   Check,
   CheckSquare,
   ChevronDown,
   ClipboardList,
-  Code2,
   Download,
   Edit2,
-  FileBarChart,
   Filter,
   KeyRound,
   Lock,
@@ -444,11 +441,10 @@ function AccessContent() {
   return (
     <>
       <PageHeader
-        eyebrow="SYSTEM & GOVERNANCE"
         title="User & Access Administration"
-        description="Manage authenticated field operators, role permissions, and site memberships with server-enforced security."
+        description="Manage operator accounts, roles, and site memberships."
         actions={
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="button secondary"
@@ -987,7 +983,7 @@ export function SitesZonesPage() {
     if (targetedZoneId && zones.data) {
       const el = document.getElementById(`zone-card-${targetedZoneId}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
       }
     }
   }, [targetedZoneId, zones.data]);
@@ -1002,20 +998,23 @@ export function SitesZonesPage() {
   if (zones.isError || structures.isError || layout.isError || !zones.data || !structures.data || !layout.data) return <ErrorState message="Site configuration could not be loaded." retry={() => { void zones.refetch(); void structures.refetch(); void layout.refetch(); }} />;
   const submitZone = (event: FormEvent) => { event.preventDefault(); createZone.mutate(); };
   const submitLayout = (event: FormEvent) => { event.preventDefault(); try { saveLayout.mutate(JSON.parse(layoutText)); } catch { window.alert('Facility layout must be valid JSON.'); } };
-  return <>
-    <PageHeader eyebrow="INFRASTRUCTURE" title="Sites & zones" description="Industry-neutral facility configuration: structures may be shafts, tunnels, buildings or warehouses, while zones hold restrictions, hazards and optional persisted geometry." actions={can('manage_sites') ? <button className="button primary" onClick={() => setShowZoneForm(value => !value)}><Plus size={16} /> Add zone</button> : undefined} />
-    <section className="site-config-grid"><article className="panel"><div className="panel-heading"><div><p className="eyebrow">SITE HIERARCHY</p><h2>{selectedSite.name}</h2></div><Building2 size={19} /></div><dl className="metadata-list"><div><dt>Organisation</dt><dd>{selectedSite.organisation_name}</dd></div><div><dt>Industry</dt><dd>{selectedSite.industry}</dd></div><div><dt>Timezone</dt><dd>{selectedSite.timezone}</dd></div><div><dt>Structures</dt><dd>{structures.data.structures.length}</dd></div></dl></article>
-      <article className="panel zone-list"><div className="panel-heading"><div><p className="eyebrow">MANAGED ZONES</p><h2>{zones.data.zones.length} configured</h2></div></div>{zones.data.zones.length ? zones.data.zones.map(zone => (
-        <div
-          id={`zone-card-${zone.id}`}
-          className={`zone-row ${zone.id === targetedZoneId ? 'is-targeted-zone' : ''}`}
-          key={zone.id}
-          style={zone.id === targetedZoneId ? { border: '2px solid var(--primary)', borderRadius: '8px', padding: '8px' } : undefined}
-        >
-          <div><strong>{zone.name}</strong><small>{zone.code} · {zone.zone_type}</small></div>
-          <div>{zone.is_restricted && <StatusPill value="Restricted" tone="warning" />}{zone.is_hazardous && <StatusPill value="Hazard" tone="critical" />}</div>
-        </div>
-      )) : <EmptyState title="No zones yet" detail="Create meaningful operational zones before positioning entities in the Twin." />}</article></section>
+  return <div className="infra-workspace">
+    <PageHeader title="Sites & zones" description="Manage the selected site's zones, restrictions, and Digital Twin layout." actions={can('manage_sites') ? <button className="button primary" onClick={() => setShowZoneForm(value => !value)}><Plus size={16} aria-hidden="true" /> Add zone</button> : undefined} />
+    <div className="site-config-grid">
+      <section className="panel infra-evidence" aria-labelledby="site-configuration-heading">
+        <h2 id="site-configuration-heading">{selectedSite.name}</h2>
+        <dl className="infra-device-facts"><div><dt>Organisation</dt><dd>{selectedSite.organisation_name}</dd></div><div><dt>Industry</dt><dd>{selectedSite.industry}</dd></div><div><dt>Timezone</dt><dd>{selectedSite.timezone}</dd></div><div><dt>Structures</dt><dd>{structures.data.structures.length}</dd></div></dl>
+      </section>
+      <section className="panel zone-list" aria-labelledby="managed-zones-heading">
+        <div className="panel-heading"><div><h2 id="managed-zones-heading">Managed zones</h2><p>{zones.data.zones.length} configured</p></div></div>
+        {zones.data.zones.length ? <ul className="infra-evidence-list">{zones.data.zones.map(zone => (
+          <li id={`zone-card-${zone.id}`} className="zone-row" key={zone.id} aria-current={zone.id === targetedZoneId || undefined}>
+            <div><strong>{zone.name}</strong><small>{zone.code} · {zone.zone_type}</small></div>
+            <div className="infra-status-group">{zone.is_restricted && <StatusPill value="Restricted" tone="warning" />}{zone.is_hazardous && <StatusPill value="Hazard" tone="critical" />}</div>
+          </li>
+        ))}</ul> : <EmptyState title="No zones yet" detail="Create an operational zone to associate location reports with this site." />}
+      </section>
+    </div>
       {/* Add Zone Pop-up Modal */}
       <Modal
         isOpen={showZoneForm}
@@ -1117,14 +1116,12 @@ export function SitesZonesPage() {
         </form>
       </Modal>
 
-    <form className="panel layout-editor" onSubmit={submitLayout}>
+    <form className="panel layout-editor" onSubmit={submitLayout} aria-labelledby="facility-layout-heading">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">FACILITY LAYOUT</p>
-          <h2>Shared 2D / 3D geometry</h2>
-          <p>Only persisted geometry is rendered in the Digital Twin. An empty layout intentionally produces a setup state.</p>
+          <h2 id="facility-layout-heading">Facility layout</h2>
+          <p>Saved version {layout.data.version} · Used by the 2D plan and 3D schematic</p>
         </div>
-        <Code2 size={19} />
       </div>
       <textarea
         value={layoutText}
@@ -1141,7 +1138,7 @@ export function SitesZonesPage() {
             disabled={saveLayout.isPending}
             title="Populate and save multi-level underground mining facility geometry"
           >
-            <Sparkles size={16} /> Load Demo Mining Geometry
+            <Sparkles size={16} aria-hidden="true" /> Load and save demo geometry
           </button>
           <button className="button primary" disabled={saveLayout.isPending}>
             <Save size={16} /> Save layout
@@ -1150,8 +1147,16 @@ export function SitesZonesPage() {
       )}
       {saveLayout.isError && <p className="form-error">The layout was not saved. Confirm that the JSON object is valid.</p>}
     </form>
-  </>;
+  </div>;
 }
+
+const reportLabels: Record<string, string> = {
+  alerts_total: 'Incidents',
+  personnel_total: 'Personnel records',
+  assets_total: 'Asset records',
+  telemetry_records: 'Telemetry records',
+  measurement_records: 'Measurement readings',
+};
 
 export function ReportsPage() {
   const { selectedSiteId } = usePlatform();
@@ -1159,7 +1164,24 @@ export function ReportsPage() {
   if (!selectedSiteId) return <EmptyState title="No site selected" detail="Select a site to view its reporting summary." />;
   if (report.isLoading) return <LoadingState label="Loading report summary…" />;
   if (report.isError || !report.data) return <ErrorState message="The report summary could not be loaded." retry={() => void report.refetch()} />;
-  return <><PageHeader eyebrow="MANAGEMENT" title="Reports" description="An on-demand, site-scoped summary based on persisted records. Export scheduling and external distribution are not configured in this deployment." /><section className="summary-cards">{Object.entries(report.data.summary).map(([key, value]) => <article className="summary-card" key={key}><FileBarChart size={18} /><span>{key.replace(/_/g, ' ')}</span><strong>{value}</strong></article>)}</section></>;
+  const { site, summary } = report.data;
+  const totals = Object.entries(summary);
+  return <>
+    <PageHeader title="Reports" description={site?.name} />
+    <section className="panel" aria-labelledby="report-totals">
+      <div className="panel-heading"><h2 id="report-totals">Stored record totals</h2></div>
+      {totals.length ? (
+        <dl className="record-totals">
+          {totals.map(([key, value]) => (
+            <div key={key}>
+              <dt>{reportLabels[key] ?? key.replace(/_/g, ' ')}</dt>
+              <dd>{value.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : <EmptyState title="No summary available" detail="The server returned no totals for the selected site." />}
+    </section>
+  </>;
 }
 
 export function AuditPage() {
@@ -1168,14 +1190,42 @@ export function AuditPage() {
   if (!selectedSiteId) return <EmptyState title="No site selected" detail="Select a site to view its audit trail." />;
   if (audit.isLoading) return <LoadingState label="Loading audit history…" />;
   if (audit.isError || !audit.data) return <ErrorState message="Audit history could not be loaded." retry={() => void audit.refetch()} />;
-  return <><PageHeader eyebrow="MANAGEMENT" title="Audit log" description="A server-generated record of safety events and authenticated operator actions for the active site." /><section className="panel"><div className="table-scroll"><table><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Detail</th></tr></thead><tbody>{audit.data.audit_log.map(entry => <tr key={entry.id}><td>{formatTimestamp(entry.timestamp)}</td><td><StatusPill value={entry.action} /></td><td>{entry.actor}</td><td>{entry.details}</td></tr>)}</tbody></table></div>{!audit.data.audit_log.length && <EmptyState title="No audit entries" detail="New system activity and authenticated operator actions will be preserved here." />}</section></>;
+  return <>
+    <PageHeader title="Audit log" description="Safety events and operator actions recorded for the selected site." />
+    <section className="panel">
+      {audit.data.audit_log.length ? (
+        <div className="table-scroll" role="region" aria-label="Audit entries" tabIndex={0}>
+          <table>
+            <thead><tr><th scope="col">Time</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">Detail</th></tr></thead>
+            <tbody>{audit.data.audit_log.map(entry => (
+              <tr key={entry.id}>
+                <td className="whitespace-nowrap">{formatTimestamp(entry.timestamp)}</td>
+                <td><StatusPill value={entry.action} tone="neutral" /></td>
+                <td>{entry.actor}</td><td>{entry.details}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : <EmptyState title="No audit entries" detail="No events or operator actions have been recorded for this site." />}
+    </section>
+  </>;
 }
 
 export function IntegrationsPage() {
   const integrations = useQuery({ queryKey: ['integrations'], queryFn: platformApi.integrations, staleTime: 60_000 });
   if (integrations.isLoading) return <LoadingState label="Checking configured integrations…" />;
   if (integrations.isError || !integrations.data) return <ErrorState message="Integration configuration could not be loaded." retry={() => void integrations.refetch()} />;
-  return <><PageHeader eyebrow="MANAGEMENT" title="Integrations" description="External connections are disclosed only when Django confirms they are configured." />{integrations.data.integrations.length ? <section className="panel">Configured integrations will appear here.</section> : <EmptyState title="No integrations are configured" detail={integrations.data.message} />}</>;
+  const { integrations: connections, message } = integrations.data;
+  return <>
+    <PageHeader title="Integrations" />
+    <section className="panel" aria-labelledby="integration-status">
+      <div className="panel-heading"><h2 id="integration-status">External connections</h2></div>
+      <dl className="record-totals">
+        <div><dt>Configured integrations</dt><dd>{connections.length}</dd></div>
+      </dl>
+      {message && <p className="record-totals-message muted">{message}</p>}
+    </section>
+  </>;
 }
 
 export { SettingsPage } from './settings';

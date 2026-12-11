@@ -33,6 +33,11 @@ const environmentChannels = [
   { key: 'SOUTH-2:gas_resistance_ohm', measurement_key: 'gas_resistance_ohm', display_name: 'Gas resistance', unit: 'Ω',
     latest_value: 55000, latest_at: now, node_id: 'SOUTH-2', zone: 'SERVICE BAY', sensor_ok: true },
 ];
+const environmentCapture = Date.now() - 15_000;
+const environmentObservation = (captured_at_ms: number, is_current: boolean) => ({
+  captured_at_ms, is_current, authenticated: true, clock_quality: 'SIGNED_SYNC',
+  time_quality: 'TRUSTED', observation_age_ms: Date.now() - captured_at_ms,
+});
 let environmentRequests = 0;
 let scenario = testCase === 'offline' ? 'offline' : 'healthy';
 let signedIn = true;
@@ -115,6 +120,17 @@ window.fetch = async (input, init) => {
     if (testCase?.startsWith('environment-')) {
       if (testCase === 'environment-revoked' && environmentRequests++ > 0) return response({ detail: 'Not found.' }, 404);
       const site = url.searchParams.get('site_id');
+      if (testCase === 'environment-evidence' && site === '1') {
+        const channels = environmentChannels.map((item, index) => ({
+          ...item, latest_at: environmentCapture + 10_000, latest_value: index === 0 ? item.latest_value : null,
+          ...environmentObservation(environmentCapture - index * 60_000, index === 0),
+        }));
+        const [temperature, gas] = channels.map((item, index) => ({
+          ...item, id: index + 1, received_at: item.latest_at,
+          quality: { valid: true, warming: true, gas_valid: index === 1 ? true : null },
+        }));
+        return response({ channels, readings: [temperature, gas, { ...gas, id: 3, quality: { valid: null } }] });
+      }
       return site === '1' ? response({ channels: environmentChannels, readings: [] })
         : site === '2' ? response({ channels: [], readings: [] }) : response({ detail: 'Not found.' }, 404);
     }
@@ -132,6 +148,11 @@ window.fetch = async (input, init) => {
         value: index === 1 ? null : source.latest_value + index,
         received_at: index === 2 ? -1 : index === 3 ? Date.now() + 86_400_000 : now - index * 60_000,
         source_seq: total - index, zone: index >= 22 ? 'OLD BAY' : source.zone,
+        ...(testCase === 'environment-evidence' && index === 0 ? {
+          ...environmentObservation(environmentCapture - (source.node_id === 'SOUTH-2' ? 60_000 : 0), source.node_id === 'NORTH-1'),
+          received_at: environmentCapture + 10_000,
+          quality: { valid: true, warming: true, gas_valid: source.node_id === 'SOUTH-2' ? true : null },
+        } : {}),
       }));
       document.documentElement.dataset.fixtureEnvironmentReadings = String(
         Number(document.documentElement.dataset.fixtureEnvironmentReadings ?? '0') + 1,

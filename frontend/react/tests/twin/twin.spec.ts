@@ -82,6 +82,36 @@ test('keeps a same-site snapshot, inspection and map position during refresh fai
   await expect(page.getByRole('heading', { name: 'Service vehicle 12' })).toBeVisible();
 });
 
+test('keeps the tracker list, selected zone legend and inspector consistent about location evidence', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/twin?fixture=twin-evidence');
+  const inspector = page.getByRole('complementary', { name: 'Tracker inspector' });
+  const legend = page.getByRole('group', { name: 'Map legend' });
+  const plan = page.getByRole('img', { name: 'Data-backed facility layout' });
+  const maya = inspector.getByRole('button', { name: /Maya Chen/ });
+  await expect(maya).toContainText('Current zone: North access (N-01)');
+  await maya.press('Enter');
+  await expect(inspector.getByRole('heading', { name: 'Maya Chen' })).toBeFocused();
+  await expect(legend).toContainText('Current zone: North access');
+  await expect(inspector.getByText('Current zone: N-01', { exact: false })).toBeVisible();
+  await expect(inspector.getByText('Device communication', { exact: true })).toBeVisible();
+  await expect(inspector.getByText(/Current observation · Captured/)).toBeVisible();
+  await expect(plan.locator('path[data-zone="100"][data-selected]:not([data-uncertain])')).toBeVisible();
+  await inspector.getByRole('button', { name: 'Close details' }).press('Enter');
+  const vehicle = inspector.getByRole('button', { name: /Service vehicle/ });
+  await expect(vehicle).toContainText('Last-known zone: Service bay (S-02)');
+  await vehicle.press('Enter');
+  await expect(legend).toContainText('Last-known zone: Service bay');
+  await expect(plan.locator('path[data-zone="101"][data-uncertain]')).toBeVisible();
+  await inspector.getByRole('button', { name: 'Close details' }).press('Enter');
+  const jules = inspector.getByRole('button', { name: /Jules Banda/ });
+  await expect(jules).toContainText('Location unknown');
+  await jules.press('Enter');
+  await expect(legend).toContainText('Location unknown');
+  await expect(plan.locator('path[data-selected]')).toHaveCount(0);
+  await expect(requested(page)).toHaveAttribute('data-fixture-twin-requests', '1');
+});
+
 test('searches normalized labels, node IDs and zones, and keeps map layers independent', async ({ page }) => {
   await page.goto('/twin');
   const search = page.getByRole('searchbox', { name: 'Search trackers' });
@@ -120,7 +150,7 @@ test('keeps tracker details available with invalid geometry or missing observati
   await expect(page.getByRole('heading', { name: 'No usable mine plan' })).toBeVisible();
   await expect(page.getByText('Network topology unavailable', { exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: /Jules Banda/ }).click();
-  await expect(page.getByText('Timestamp unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Capture time unknown/)).toBeVisible();
   await expect(page.getByText(/Location unknown\. This tracker/)).toBeVisible();
   await page.getByRole('button', { name: 'All trackers' }).click();
   await page.getByRole('button', { name: /East gateway/ }).click();
@@ -153,6 +183,7 @@ test('keeps selection through WebGL failure and resets the camera for explicit l
   await page.getByRole('button', { name: '3D Schematic' }).click();
   await expect(page.getByRole('heading', { name: '3D view unavailable' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Maya Chen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Locate zone' })).toBeDisabled();
   await page.getByRole('button', { name: 'Return to 2D plan' }).click();
   await expect(page.getByRole('button', { name: '2D Plan' })).toBeFocused();
   await expect(plan.locator('path[data-zone="100"][data-selected]')).toBeVisible();

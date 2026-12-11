@@ -117,8 +117,8 @@
   grid-column: 1 / -1;
 }
 
-.env-streams li .env-health-note {
-  font-weight: 700;
+.env-streams li .env-stream-evidence {
+  font-weight: 650;
 }
 
 .env-streams .pagination-container {
@@ -174,7 +174,18 @@
 }
 
 .env-reading .env-value {
-  font-size: 1.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.env-value strong {
+  font-size: 1.12rem;
+}
+
+.env-reading :is(dt, dd) {
+  overflow-wrap: anywhere;
 }
 
 .env-method, .env-history {
@@ -264,6 +275,12 @@
 .env-table th, .env-table td {
   padding-inline: 9px;
   white-space: nowrap;
+}
+
+.env-record-state {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
 }
 
 .env-workspace :is(button, select, summary, a, [tabindex]):focus-visible {

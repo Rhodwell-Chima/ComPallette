@@ -1,11 +1,12 @@
 import type { NodeItem } from '../../src/types';
 
-const observed = Date.UTC(2026, 10, 17, 8);
+const observed = Date.now() - 3_000;
 
 function node(node_id: string, extra: Partial<NodeItem> = {}): NodeItem {
   return {
     node_id, site: 1, organisation: 1, role: 'WEARABLE', status: 'ONLINE',
     current_zone: 'NORTH ACCESS', location_evidence: 'CONFIRMED', location_observed_at: observed,
+    communication_observed_at_ms: observed, communication_observation_age_ms: 3_000,
     last_seen_ts: observed, last_seq: 1, commissioned: true, archived: false,
     battery_v: 3.8, free_heap: 50000, is_simulated: false, sensor_ok: true,
     latest_co: 0, latest_temp: 21, latest_hum: 65, ...extra,
@@ -14,9 +15,12 @@ function node(node_id: string, extra: Partial<NodeItem> = {}): NodeItem {
 
 const records = [
   ...Array.from({ length: 27 }, (_, index) => node(`TRACK-${String(index + 1).padStart(2, '0')}`)),
-  node('OFFLINE-GATEWAY', { role: 'GATEWAY', status: 'OFFLINE', sensor_ok: false }),
-  node('STALE-ANCHOR-WITH-A-LONG-ID', { role: 'ANCHOR', status: 'STALE', installation_zone: 7 }),
-  node('WAITING-FOR-REPORT', { last_seen_ts: 0, commissioned: false, is_simulated: true }),
+  node('OFFLINE-GATEWAY', { role: 'GATEWAY', status: 'OFFLINE', sensor_ok: false,
+    communication_observed_at_ms: observed - 120_000, communication_observation_age_ms: 123_000 }),
+  node('STALE-ANCHOR-WITH-A-LONG-ID', { role: 'ANCHOR', status: 'STALE', installation_zone: 7,
+    communication_observed_at_ms: observed - 60_000, communication_observation_age_ms: 63_000 }),
+  node('WAITING-FOR-REPORT', { last_seen_ts: 0, commissioned: false, is_simulated: true,
+    communication_observed_at_ms: null, communication_observation_age_ms: null }),
   node('INVALID-RECEIPT', { last_seen_ts: -1 }),
   node('ARCHIVED-HARDWARE', { archived: true }),
   node('SIMULATED-HARDWARE', { is_simulated: true }),
@@ -55,7 +59,7 @@ export async function infrastructureResponse(url: URL, init: RequestInit | undef
     }) : json({ message: 'Device unavailable' }, 404);
   }
   if (url.pathname === '/api/v1/sites/1/zones') return json({
-    zones: [{ id: 7, site: 1, name: 'North access', code: 'NORTH ACCESS', active: true }],
+    zones: [{ id: 7, site: 1, name: 'North access', code: 'NORTH ACCESS', zone_type: 'OPERATIONAL', active: true, is_restricted: true }],
   });
   if (url.pathname === '/api/v1/gateways' && scenario === 'infrastructure-commissioning') return url.searchParams.get('site') === '1' ? json({
     gateways: [{ id: 4, node_id: 'FIXTURE-GATEWAY', site_id: 1, active: true, credentials_installed: true, credential_version: 1 }],

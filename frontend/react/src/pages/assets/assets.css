@@ -2,9 +2,10 @@
 @source "../../platform/table/DataTable.tsx";
 
 .asset-page { overflow-wrap: anywhere; }
+.asset-page .page-header { flex-wrap: wrap; gap: 12px 20px; margin: 0; }
 .asset-title {
   margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  font-size: 1.75rem;
   letter-spacing: -.032em;
   line-height: 1.18;
 }
@@ -18,6 +19,13 @@
 }
 .asset-link { color: var(--primary-strong); text-decoration: underline; text-underline-offset: 3px; }
 .asset-page .asset-filter { margin-bottom: 0 !important; min-width: 0; }
+.asset-row-evidence, .asset-record-meta { margin: 6px 0 0; }
+.asset-row-evidence > div, .asset-record-meta dd { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.asset-row-evidence { font-size: .75rem; }
+.asset-row-evidence dt, .asset-record-meta dt { color: var(--muted); }
+.asset-row-evidence dd, .asset-record-meta dd { margin: 0; font-weight: 600; }
+.asset-record-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .84rem; }
+.asset-record-meta dt { margin-bottom: 2px; font-size: .75rem; }
 .asset-table [data-table-scroll] { max-height: clamp(14rem, calc(100dvh - 31rem), 34rem) !important; }
 .asset-table :is(th, td) { overflow-wrap: anywhere; vertical-align: top; }
 .asset-table th { text-transform: none !important; letter-spacing: normal !important; }

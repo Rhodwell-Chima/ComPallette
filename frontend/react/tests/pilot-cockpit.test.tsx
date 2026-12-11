@@ -35,6 +35,48 @@ beforeEach(() => { site = 1; invalidateOperatorRequests(); focusManager.setFocus
 afterEach(() => { for (const client of clients.splice(0)) client.clear(); vi.useRealTimers(); vi.restoreAllMocks(); invalidateOperatorRequests(); focusManager.setFocused(undefined); });
 
 describe('pilot incident refresh', () => {
+  it('closes resolution confirmation when a refresh replaces the selected incident', async () => {
+    vi.spyOn(platformApi, 'alerts').mockResolvedValue(response(1, 2));
+    const resolve = vi.spyOn(platformApi, 'resolveAlert').mockResolvedValue();
+    const { client } = mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+    const dialog = screen.getByRole('dialog', { name: 'Resolve alert #1' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Resolution notes' }), {
+      target: { value: 'Notes for incident one' },
+    });
+
+    await act(async () => { client.setQueryData(['alerts', 1, 'ALL'], response(2)); });
+    const detail = within(await screen.findByRole('region', { name: 'Selected incident' }));
+    expect(await detail.findByRole('heading', { name: 'ALARM-2' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(detail.getByRole('textbox', { name: 'Investigation / resolution notes' })).toHaveValue('');
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('keeps a delayed unresolved SOS actionable and shows severity separately from workflow status', async () => {
+    const sos = {
+      ...incident(1), alert_code: 'PANIC_SOS', captured_at_ms: 1699998200000,
+      authenticated: true, time_quality: 'TRUSTED', clock_quality: 'SIGNED_SYNC',
+      observation_age_ms: 1800000, is_current: false,
+    } as AlertItem;
+    vi.spyOn(platformApi, 'alerts').mockResolvedValue({ alerts: [sos], count: 1 });
+    const acknowledge = vi.spyOn(platformApi, 'acknowledgeAlert').mockResolvedValue();
+    mount();
+
+    const detail = within(await screen.findByRole('region', { name: 'Selected incident' }));
+    expect(detail.getByRole('heading', { name: 'PANIC_SOS' })).toBeVisible();
+    expect(detail.getByText('CRITICAL', { exact: true })).toHaveClass('critical');
+    expect(detail.getByText('NEW', { exact: true })).toHaveClass('neutral');
+    expect(detail.getByText(/Historical observation.*Captured/)).toBeVisible();
+    expect(detail.getByText('Recorded by server')).toBeVisible();
+    const action = detail.getByRole('button', { name: 'Acknowledge' });
+    expect(action).toBeEnabled();
+    fireEvent.click(action);
+    await screen.findByText('Acknowledgement succeeded for alert #1.');
+    expect(acknowledge).toHaveBeenCalledOnce();
+    expect(acknowledge).toHaveBeenCalledWith(1);
+  });
+
   it('polls every five foreground seconds, preserves drafts and the successful timestamp on failure, then recovers', async () => {
     vi.useFakeTimers();
     const fetch = vi.spyOn(platformApi, 'alerts').mockResolvedValue(response(1));

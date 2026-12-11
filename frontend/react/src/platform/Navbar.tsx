@@ -49,24 +49,26 @@ export function IncidentLink() {
   const { label, to, icon: Icon } = navigation.alerts;
 
   return (
-    <nav aria-label="Incident navigation">
-      <NavLink
-        to={to}
-        tabIndex={0}
-        className={({ isActive }) => cn(navigationControl(), 'nav-incident-link', isActive && 'bg-nav-hover text-nav-accent hover:text-nav-accent')}
-        aria-label={label}
-        aria-description={description || undefined}
-        title={description ? `${label} · ${description}` : label}
-      >
-        <Icon size={20} aria-hidden="true" />
-        {Boolean(badge) && (
-          <span className="nav-alert-count" data-stale={alerts.isError || undefined} aria-hidden="true">
-            {badge}
-          </span>
-        )}
-      </NavLink>
+    <>
+      <nav aria-label="Incident navigation">
+        <NavLink
+          to={to}
+          tabIndex={0}
+          className={({ isActive }) => cn(navigationControl(), 'nav-incident-link', isActive && 'bg-nav-hover text-nav-accent hover:text-nav-accent')}
+          aria-label={label}
+          aria-description={description || undefined}
+          title={description ? `${label} · ${description}` : label}
+        >
+          <Icon size={20} aria-hidden="true" />
+          {Boolean(badge) && (
+            <span className="nav-alert-count" data-stale={alerts.isError || undefined} aria-hidden="true">
+              {badge}
+            </span>
+          )}
+        </NavLink>
+      </nav>
       <span className="sr-only" role="status" aria-label="New incidents" aria-live="polite" aria-atomic="true">{announcement.site === selectedSiteId ? announcement.text : ''}</span>
-    </nav>
+    </>
   );
 }
 

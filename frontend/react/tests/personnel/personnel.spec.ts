@@ -98,6 +98,11 @@ test('restores the read-only operator’s search, sort, scroll and person link',
   await expect(page.getByRole('heading', { name: 'Ventilation crew member 08' })).toBeVisible();
   await breadcrumb(page).click();
   await expect(origin).toBeFocused();
+  await page.getByRole('button', { name: 'Clear search' }).press('Enter');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Role', exact: true })).toHaveValue('UNDERGROUND_MINER');
+  await expect(page.getByRole('columnheader', { name: 'Person' })).toHaveAttribute('aria-sort', 'descending');
   const direct = await context.newPage();
   await direct.goto('/personnel/1?fixture=personnel-readonly');
   await expect(direct.getByRole('heading', { name: 'Amina Mulenga' })).toBeVisible();

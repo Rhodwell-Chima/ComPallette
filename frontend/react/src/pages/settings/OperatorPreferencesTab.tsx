@@ -172,13 +172,14 @@ export function OperatorPreferencesTab({
             </div>
 
             <div className="settings-field-row">
-              <label className="field-meta">
+              <label className="field-meta" htmlFor="preferences-reduced-motion">
                 <strong>Reduced Motion</strong>
                 <span>Disables smooth 3D camera sweeps and fluid graph animations for legacy terminal hardware.</span>
               </label>
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  id="preferences-reduced-motion"
                   checked={prefs.reducedMotion}
                   onChange={(e) => setPrefs(p => ({ ...p, reducedMotion: e.target.checked }))}
                 />
@@ -200,13 +201,14 @@ export function OperatorPreferencesTab({
 
           <div className="card-body">
             <div className="settings-field-row">
-              <label className="field-meta">
+              <label className="field-meta" htmlFor="preferences-alert-chime">
                 <strong>Emergency Alert Chime</strong>
                 <span>Plays a high-priority synthetic safety buzzer when critical gas or SOS events occur.</span>
               </label>
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  id="preferences-alert-chime"
                   checked={prefs.alertChimeEnabled}
                   onChange={(e) => setPrefs(p => ({ ...p, alertChimeEnabled: e.target.checked }))}
                 />
@@ -215,7 +217,7 @@ export function OperatorPreferencesTab({
             </div>
 
             <div className="settings-field-row">
-              <label className="field-meta">
+              <label className="field-meta" htmlFor="preferences-buzzer-volume">
                 <strong>Buzzer Volume ({Math.round(prefs.alertVolume * 100)}%)</strong>
                 <span>Terminal speaker output level for synthesized audio events.</span>
               </label>
@@ -223,6 +225,7 @@ export function OperatorPreferencesTab({
                 <VolumeX size={15} className="muted" />
                 <input
                   type="range"
+                  id="preferences-buzzer-volume"
                   min="0.1"
                   max="1.0"
                   step="0.05"

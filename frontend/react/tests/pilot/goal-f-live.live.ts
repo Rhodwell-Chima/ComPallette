@@ -129,7 +129,7 @@ test('signed persisted lab incident reaches the foreground operator UI within te
       document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') state.everHidden = true; });
     });
     check(await page.evaluate(() => document.visibilityState === 'visible'), 'F3_FOREGROUND_DOCUMENT_REQUIRED');
-    const rows = page.locator('.incident-list .incident-item');
+    const rows = page.getByRole('region', { name: 'Incident queue' }).getByRole('listitem').getByRole('button');
     const baselineCount = await rows.count();
     check(baselineCount < 100, 'F3_INCIDENT_LIST_ALREADY_CAPPED');
     const marker = 'F3-LIVE-LAB-' + randomBytes(8).toString('hex');

@@ -13,7 +13,7 @@ test('shows incidents before history and opens the selected alert for review', a
   expect((await incidents(page).boundingBox())!.y).toBeLessThan((await history(page).boundingBox())!.y);
   await incidents(page).getByRole('button', { name: 'Show 5 more in preview' }).press('Enter');
   await expect(incidents(page).getByRole('link', { name: /TEST-WARNING-5/ })).toBeVisible();
-  await incidents(page).getByRole('link', { name: /TEST-OLDER-CRITICAL/ }).click();
+  await incidents(page).getByRole('link', { name: /TEST-OLDER-CRITICAL/ }).press('Enter');
   await expect(page).toHaveURL(/alert=77&review=1/);
   await expect(page.getByRole('heading', { name: 'TEST-OLDER-CRITICAL' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

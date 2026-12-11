@@ -15,7 +15,10 @@ test('opens exact reporting counts and returns focus to the filtered registry ro
   await expect(page.locator('html')).toHaveAttribute('data-fixture-registry-requests', '1');
   await results.getByRole('link', { name: 'OFFLINE-GATEWAY' }).press('Enter');
   await expect(page.getByRole('heading', { name: 'OFFLINE-GATEWAY', exact: true })).toBeVisible();
-  await expect(page.getByText('Stored sensor flag')).toBeVisible();
+  const evidence = page.getByRole('region', { name: 'Device reporting' });
+  await expect(evidence.getByRole('heading', { name: 'Communication', exact: true }).locator('..')).toContainText('Offline');
+  await expect(evidence.getByRole('heading', { name: 'Commissioning and location' }).locator('..')).toContainText('Commissioned');
+  await expect(evidence.getByRole('heading', { name: 'Stored diagnostics' }).locator('..')).toContainText('Stored sensor flag');
   await page.getByRole('link', { name: 'Back to devices' }).click();
   await expect(page.getByRole('combobox', { name: 'Reporting status' })).toHaveValue('offline');
   await expect(results.getByRole('link', { name: 'OFFLINE-GATEWAY' })).toBeFocused();
@@ -96,7 +99,23 @@ test('requires hardware selection and links the queued command to its history', 
   expect(command).toBeTruthy();
   await dialog.getByRole('link', { name: 'View command history' }).click();
   await expect(page.getByRole('heading', { name: 'Command history' })).toBeFocused();
-  await expect(page.getByText(`· Command ${command}`, { exact: true })).toBeVisible();
+  const history = page.getByRole('region', { name: 'Command history' });
+  await expect(history.getByText(`· Command ${command}`, { exact: true })).toBeVisible();
+  await expect(history.getByText('QUEUED', { exact: true })).toBeVisible();
+});
+
+test('distinguishes a linked managed zone from the saved layout on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/sites-zones' + fixture + '&zone=7');
+  const zone = page.getByRole('region', { name: 'Managed zones' }).getByRole('listitem');
+  await expect(zone).toHaveAttribute('aria-current', 'true');
+  await expect(zone).toContainText('North access');
+  await expect(zone).toContainText('Restricted');
+  const layout = page.getByRole('form', { name: 'Facility layout' });
+  await expect(layout).toContainText('Saved version 1');
+  await expect(layout.getByRole('button', { name: 'Save layout' })).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 for (const [width, theme] of [[320, 'light'], [768, 'dark'], [1440, 'light']] as const) {

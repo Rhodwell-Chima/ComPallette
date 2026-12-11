@@ -68,6 +68,24 @@ test('updates links when the selected site changes capabilities and preserves di
   await expect(primary(page).getByRole('link', { name: 'Audit Trail' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('keeps settings controls in view at 320 pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/settings');
+  const contrast = page.getByRole('button', { name: 'High Contrast' });
+  await contrast.scrollIntoViewIfNeeded();
+  await expect(contrast).toBeInViewport({ ratio: 1 });
+  await contrast.focus();
+  await contrast.press('Enter');
+  await expect(page.getByRole('button', { name: 'Save Preferences' })).toBeEnabled();
+
+  const categories = page.getByRole('navigation', { name: 'Settings categories' });
+  const safety = categories.getByRole('link', { name: /Safety Thresholds/ });
+  await safety.focus();
+  await safety.press('Enter');
+  await expect(safety).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Remote threshold changes are unavailable' })).toBeVisible();
+});
+
 test('traps focus in the mobile drawer and restores it on Escape and outside click', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 680 });
   await page.goto('/alerts');
@@ -83,6 +101,7 @@ test('traps focus in the mobile drawer and restores it on Escape and outside cli
   await expect(close).toBeFocused();
   await checkDestinations(page);
   await expect(incidents(page)).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'New incidents' })).toHaveAttribute('aria-live', 'polite');
   await close.press('Shift+Tab');
   await expect(drawer(page).getByRole('link', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Tab');
