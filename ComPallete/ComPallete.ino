@@ -15,6 +15,7 @@
 #include "RadioDiagnostics.h"
 #include "Logging.h"
 #include "PriorityReplay.h"
+#include "UsbSetup.h"
 
 static const char* const BOOT_TAG = "CP_BOOT";
 static const char* const MESH_TAG = "CP_MESH";
@@ -725,12 +726,19 @@ void printBootDiagnostics() {
 }
 
 void handleSerialCLI() {
-  static char cliBuf[256];
+  static char cliBuf[1024];
   static size_t cliIndex = 0;
+  static bool discardLine = false;
 
   while (Serial.available() > 0) {
     char c = Serial.read();
     if (c == '\r' || c == '\n') {
+      if (discardLine) {
+        memset(cliBuf, 0, sizeof(cliBuf));
+        cliIndex = 0;
+        discardLine = false;
+        continue;
+      }
       if (cliIndex == 0) continue;
       cliBuf[cliIndex] = '\0';
 
@@ -738,7 +746,17 @@ void handleSerialCLI() {
       char* cmd = cliBuf;
       while (*cmd == ' ') cmd++;
 
-      if (strcmp(cmd, "help") == 0 || strcmp(cmd, "?") == 0) {
+      if (strcmp(cmd, "setup-info-v1") == 0) {
+        printUsbSetupStatus();
+      } else if (strncmp(cmd, "setup-config-v1 ", 16) == 0) {
+        const bool restart = configureUsbSetup(cmd + 16);
+        memset(cliBuf, 0, sizeof(cliBuf));
+        if (restart) {
+          Serial.flush();
+          delay(100);
+          ESP.restart();
+        }
+      } else if (strcmp(cmd, "help") == 0 || strcmp(cmd, "?") == 0) {
         printHelpMenu();
       } else if (strcmp(cmd, "status") == 0) {
         printStatusDashboard();
@@ -1010,8 +1028,10 @@ void handleSerialCLI() {
       }
 
       cliIndex = 0;
-    } else if (cliIndex < sizeof(cliBuf) - 1) {
+    } else if (!discardLine && c != '\0' && cliIndex < sizeof(cliBuf) - 1) {
       cliBuf[cliIndex++] = c;
+    } else {
+      discardLine = true;
     }
   }
 }
