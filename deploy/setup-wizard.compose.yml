@@ -1,0 +1,27 @@
+services:
+  db:
+    image: compallette-setup-postgres:${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+  mqtt:
+    image: compallette-setup-mosquitto:${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+  setup-wizard:
+    profiles: [setup-wizard]
+    image: compallette-django:${COMPALLETTE_BUILD_REVISION:?Set immutable source revision}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file: ${COMPALLETTE_SETUP_ENV:?Set local setup environment}
+    environment:
+      DEBUG: '0'
+      USE_HTTPS: '1'
+      COMPALLETTE_DEVICE_KEY_DIR: /run/device-keys
+      DB_HOST: db
+      DB_PORT: '5432'
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${COMPALLETTE_DEVICE_KEY_DIR}:/run/device-keys
+      - ${COMPALLETTE_SETUP_STAGING:?Set protected setup staging}:/run/setup-staging
+      - ${MQTT_SECRETS_DIR}/certs/ca.crt:/run/setup-ca/ca.crt:ro
+    networks: [data, mqtt]
