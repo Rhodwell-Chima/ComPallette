@@ -13,8 +13,11 @@ import subprocess
 import tempfile
 
 
-def update_password_file(password_file, username, credential=None, executable='mosquitto_passwd'):
-    if not re.fullmatch(r'[A-Za-z0-9_-]{1,23}', username) or username == 'compallette-ingestion':
+def update_password_file(password_file, username, credential=None, executable='mosquitto_passwd', *, worker=False):
+    if worker:
+        if username != 'compallette-ingestion' or credential is None:
+            raise ValueError('Invalid worker enrollment.')
+    elif not re.fullmatch(r'[A-Za-z0-9_-]{1,23}', username) or username == 'compallette-ingestion':
         raise ValueError('A registered gateway node ID is required.')
     path = Path(password_file).absolute()
     if path.is_symlink():
@@ -40,7 +43,8 @@ def update_password_file(password_file, username, credential=None, executable='m
             # -U is ONLY used on this fresh one-entry plaintext file. Applying it
             # to an existing hashed password file would corrupt its credentials.
             subprocess.run([executable, '-U', str(temporary)], check=True,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             hashed = temporary.read_text(encoding='utf-8').strip()
             if not hashed.startswith(username + ':$') or '\n' in hashed:
                 raise ValueError('Mosquitto did not produce a valid password entry.')

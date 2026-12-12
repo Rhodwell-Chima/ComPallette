@@ -1,0 +1,67 @@
+# Loaded only by the Linux wizard. Named volumes keep service-owned files off the host's bind mounts.
+services:
+  backend:
+    volumes: !override
+      - setup_keys:/run/device-keys
+      - django_static:/app/staticfiles:ro
+  frontend:
+    ports: !override
+      - '${COMPALLETTE_SETUP_BIND:?Set the local site IPv4 address}:80:8080'
+      - '${COMPALLETTE_SETUP_BIND}:443:8443'
+    volumes: !override
+      - setup_https:/run/https:ro
+      - django_static:/srv/django-static:ro
+  watchdog:
+    volumes: !override
+      - setup_keys:/run/device-keys:ro
+  maintenance:
+    volumes: !override
+      - setup_keys:/run/device-keys:ro
+      - django_static:/app/staticfiles
+  mqtt:
+    ports: !override
+      - '${COMPALLETTE_SETUP_BIND}:8883:8883'
+    volumes: !override
+      - setup_broker:/mosquitto/config:ro
+      - setup_broker_tls:/mosquitto/certs:ro
+      - mqtt_data:/mosquitto/data
+  mqtt-worker:
+    volumes: !override
+      - setup_keys:/run/device-keys:ro
+      - setup_worker:/run/secrets:ro
+  setup-wizard:
+    environment:
+      COMPALLETTE_LOCAL_BUNDLE_PIPE: '1'
+    logging:
+      driver: none
+    volumes: !override
+      - setup_keys:/run/device-keys
+      - setup_staging:/run/setup-staging
+      - setup_worker:/run/setup-ca:ro
+  setup-volumes:
+    profiles: [setup-wizard]
+    image: compallette-django:${COMPALLETTE_BUILD_REVISION}
+    user: '0:0'
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: none
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+    volumes:
+      - setup_keys:/run/setup/keys
+      - setup_staging:/run/setup/staging
+      - setup_https:/run/setup/https
+      - setup_broker:/run/setup/broker
+      - setup_broker_tls:/run/setup/broker-tls
+      - setup_worker:/run/setup/worker
+volumes:
+  setup_keys:
+  setup_staging:
+  setup_https:
+  setup_broker:
+  setup_broker_tls:
+  setup_worker:

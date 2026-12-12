@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+kit=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export COMPALLETTE_DESKTOP_KIT="$kit"
+python3 - <<'PY'
+import os
+from pathlib import Path
+
+kit = Path(os.environ['COMPALLETTE_DESKTOP_KIT'])
+entry = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'applications/io.compallette.Setup.desktop'
+entry.parent.mkdir(parents=True, exist_ok=True)
+executable = str(kit / 'compallette-setup')
+if any(character in executable for character in '\r\n'):
+    raise SystemExit('Use a kit path without line breaks.')
+executable = executable.replace('%', '%%')
+for character in '\\"`$':
+    executable = executable.replace(character, '\\' + character)
+executable = executable.replace('\\', '\\\\')
+entry.write_text('[Desktop Entry]\nType=Application\nName=ComPallete Setup\n'
+                 f'Exec="{executable}"\nTerminal=false\nCategories=Utility;\n', encoding='utf-8')
+PY

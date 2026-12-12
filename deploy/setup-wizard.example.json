@@ -1,0 +1,23 @@
+{
+  "site_code": "PILOT",
+  "site_name": "Pilot Site",
+  "hostname": "compallette.example.internal",
+  "ntp_host": "time.example.internal",
+  "gateway_id": "GW-SURFACE-01",
+  "gateway_zone": "SURFACE-PORTAL",
+  "mesh_ssid": "ComPalleteMesh",
+  "channel": 11,
+  "wifi_ssid": "Site 2.4 GHz",
+  "zones": [
+    {"code": "SURFACE-PORTAL", "name": "Surface portal"},
+    {"code": "LEVEL-1-STATION", "name": "Level 1 station"}
+  ],
+  "certificates": {
+    "https_cert": "certs/https-fullchain.pem",
+    "https_key": "certs/https-key.pem",
+    "https_ca": "certs/https-ca.pem",
+    "mqtt_cert": "certs/mqtt-server.pem",
+    "mqtt_key": "certs/mqtt-server-key.pem",
+    "mqtt_ca": "certs/mqtt-ca.pem"
+  }
+}
