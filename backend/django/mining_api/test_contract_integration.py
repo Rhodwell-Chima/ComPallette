@@ -15,7 +15,7 @@ from django.core.management import call_command, CommandError
 from rest_framework.test import APIClient
 from .models import (
     Organisation, Site, SiteMembership, Node, GatewayRegistration, DeviceDiscovery,
-    DeviceCommand, QuarantinedEvent, AuditEntry, DeviceCapability, MeasurementReading,
+    DeviceCommand, QuarantinedEvent, AuditEntry, DeviceCapability, MeasurementReading, Zone,
 )
 from .serializers import NodeSerializer
 from .device_trust import sign, verify
@@ -78,6 +78,101 @@ class ContractIntegrationTests(TestCase):
         self.assertTrue(Node.objects.get(pk='TRACK-TEST').commissioned)
         self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
         self.assertEqual(AuditEntry.objects.filter(action='COMMAND_RESULT').count(), 1)
+
+    def test_command_replay_after_gateway_credentials_are_disabled(self):
+        command, payload = self.queue()
+        GatewayRegistration.objects.filter(pk=self.gateway.pk).update(credentials_installed=False)
+        replay = self.client.post('/api/v1/commands', payload, format='json')
+        self.assertEqual(replay.status_code, 200, replay.data)
+        self.assertEqual(replay.json(), {'command_id': str(command.pk), 'state': 'QUEUED'})
+        new = self.client.post('/api/v1/commands', {**payload, 'operation_id': str(uuid.uuid4())}, format='json')
+        self.assertEqual(new.status_code, 409)
+        self.assertEqual(new.json()['error_code'], 'GATEWAY_INELIGIBLE')
+        self.assertEqual(DeviceCommand.objects.count(), 1)
+
+    def test_retry_reuses_the_reserved_anchor_and_waits_for_device_confirmation(self):
+        discovery = self.discover()
+        zone = Zone.objects.create(site=self.site, name='Workshop', code='WORKSHOP')
+        payload = {'operation_id': str(uuid.uuid4()), 'gateway_id': self.gateway.pk, 'node_id': 'ANCHOR-RETRY',
+                   'kind': 'PROVISION', 'discovery_id': discovery.pk, 'role': 'ANCHOR',
+                   'expected_version': discovery.version, 'zone_id': zone.pk}
+        queued = self.client.post('/api/v1/commands', payload, format='json')
+        self.assertEqual(queued.status_code, 201, queued.data)
+        previous = DeviceCommand.objects.get(pk=queued.json()['command_id'])
+        DeviceCommand.objects.filter(pk=previous.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        snapshot = self.client.get('/api/v1/gateways', {'site': self.site.pk}).json()
+        self.assertEqual(snapshot['commands'][0]['state'], 'EXPIRED')
+        self.assertTrue(snapshot['commands'][0]['can_retry_provisioning'])
+        self.assertFalse(snapshot['discoveries'][0]['provisionable'])
+        retry = {'operation_id': str(uuid.uuid4()), 'gateway_id': self.gateway.pk,
+                 'kind': 'PROVISION', 'retry_command_id': str(previous.pk)}
+        Zone.objects.filter(pk=zone.pk).update(active=False)
+        stale = self.client.post('/api/v1/commands', retry, format='json')
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()['error_code'], 'PROVISION_RETRY_INELIGIBLE')
+        Zone.objects.filter(pk=zone.pk).update(active=True)
+        accepted = self.client.post('/api/v1/commands', retry, format='json')
+        self.assertEqual(accepted.status_code, 201, accepted.data)
+        command = DeviceCommand.objects.get(pk=retry['operation_id'])
+        previous.refresh_from_db()
+        self.assertEqual(previous.state, 'EXPIRED')
+        self.assertEqual(command.node_id, previous.node_id)
+        self.assertEqual(command.payload, previous.payload)
+        self.assertEqual(command.node.installation_zone_id, zone.pk)
+        replay = self.client.post('/api/v1/commands', retry, format='json')
+        self.assertEqual(replay.status_code, 200)
+        duplicate = self.client.post('/api/v1/commands', {**retry, 'operation_id': str(uuid.uuid4())}, format='json')
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertFalse(command.node.commissioned)
+        self.assertEqual(DeviceCommand.objects.filter(node=command.node).count(), 2)
+        self.assertTrue(AuditEntry.objects.filter(action='COMMAND_QUEUED', metadata__retry_of=str(previous.pk)).exists())
+        response = self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
+        self.assertEqual(response.status_code, 200, response.data)
+        command.node.refresh_from_db()
+        self.assertTrue(command.node.commissioned)
+
+    def test_command_errors_identify_fields_and_enrollment_configuration(self):
+        discovery = self.discover()
+        payload = {'operation_id': str(uuid.uuid4()), 'gateway_id': self.gateway.pk, 'node_id': 'TRACK-TEST',
+                   'kind': 'PROVISION', 'discovery_id': discovery.pk, 'role': 'ANCHOR',
+                   'expected_version': discovery.version}
+        invalid = self.client.post('/api/v1/commands', payload, format='json')
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn('zone_id', invalid.json())
+        stale = self.client.post('/api/v1/commands', {**payload, 'expected_version': discovery.version + 1}, format='json')
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()['error_code'], 'STALE_VERSION')
+        with override_settings(COMPALLETTE_DEVICE_KEY_DIR=''):
+            unconfigured = self.client.post('/api/v1/commands', {**payload, 'role': 'WEARABLE'}, format='json')
+        self.assertEqual(unconfigured.status_code, 403)
+        self.assertEqual(unconfigured.json()['error_code'], 'ENROLLMENT_CONFIGURATION')
+        self.assertEqual(DeviceCommand.objects.count(), 0)
+
+    def test_session_operator_can_register_and_queue_with_csrf(self):
+        discovery = self.discover()
+        technician = get_user_model().objects.create_user(username='gateway-technician', password='synthetic-test-password')
+        SiteMembership.objects.create(user=technician, organisation=self.org, site=self.site, role='TECHNICIAN')
+        browser = APIClient(enforce_csrf_checks=True)
+        csrf = browser.get('/api/v1/auth/csrf').json()['csrfToken']
+        login = browser.post('/api/v1/auth/session', {'username': technician.username, 'password': 'synthetic-test-password'},
+                             format='json', HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(login.status_code, 200)
+        csrf = browser.get('/api/v1/auth/csrf').json()['csrfToken']
+        registration = {'operation_id': str(uuid.uuid4()), 'site': self.site.pk, 'node_id': 'BROWSER-GW', 'hardware_id': 'BROWSER-HW'}
+        denied = browser.post('/api/v1/gateways', registration, format='json')
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(denied.json()['error_code'], 'CSRF_REJECTED')
+        registered = browser.post('/api/v1/gateways', registration, format='json', HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(registered.status_code, 201, registered.data)
+
+        payload = {'operation_id': str(uuid.uuid4()), 'gateway_id': self.gateway.pk, 'node_id': 'BROWSER-TRACK',
+                   'kind': 'PROVISION', 'discovery_id': discovery.pk, 'role': 'WEARABLE',
+                   'expected_version': discovery.version}
+        command = browser.post('/api/v1/commands', payload, format='json', HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(command.status_code, 201, command.data)
+        self.assertEqual(DeviceCommand.objects.get(pk=payload['operation_id']).actor, technician)
+        SiteMembership.objects.filter(user=technician, site=self.site).update(role='VIEWER')
+        self.assertEqual(browser.post('/api/v1/commands', payload, format='json', HTTP_X_CSRFTOKEN=csrf).status_code, 403)
 
     def test_queued_command_delivered_in_gateway_uplink_receipt(self):
         command, payload = self.queue()

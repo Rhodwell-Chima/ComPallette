@@ -27,5 +27,8 @@ def api_exception_handler(exc, context):
         message = 'Request validation failed.' if response.status_code == 400 else str(exc)
     explicit_code = getattr(exc, 'default_code', '')
     fallback = explicit_code if isinstance(explicit_code, str) and explicit_code.isupper() else codes.get(response.status_code, 'SERVER_ERROR')
+    if response.status_code == 403 and message.startswith('CSRF Failed:'):
+        fallback = 'CSRF_REJECTED'
+        message = 'Session verification failed. Reload the page or sign in again before submitting.'
     response.data = {**data, 'error': message, 'error_code': data.get('error_code', fallback)}
     return response
