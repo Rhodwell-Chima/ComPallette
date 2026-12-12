@@ -67,7 +67,7 @@ Install on your host machine/server:
 
 | Mode | Compose Files | When to Use |
 |---|---|---|
-| **Production / Full Device Stack (HTTPS + optional MQTTS)** | `docker-compose.yml` (+ `docker-compose.mqtt.yml`) | Connecting real ESP32 hardware with device keys, TLS certificates, and watchdog monitoring. |
+| **Full Device Stack (HTTPS Cockpit + MQTTS device uplink)** | `docker-compose.yml` and `docker-compose.mqtt.yml` | End-to-end setup for real ESP32 devices. The gateway activation procedure requires a TLS broker login. |
 | **Local UI/API Dev Stack (HTTP only)** | `docker-compose.dev.yml` | Local browser/API development on `localhost:3000` and `localhost:8000` without TLS certificates. *(Note: `docker-compose.dev.yml` does not mount `COMPALLETTE_DEVICE_KEY_DIR` or pass `COMPALLETTE_INSTALLATION_ID` by default, and production firmware rejects plaintext `http://` unless built with `-DALLOW_INSECURE_HTTP_RECOVERY=1`.)* |
 
 For setting up real hardware devices, follow the **Production / Full Device Stack** steps below.
@@ -82,11 +82,11 @@ For setting up real hardware devices, follow the **Production / Full Device Stac
    ```bash
    mkdir -p ./device-keys ./https-certs
    ```
-   *(If using MQTT/TLS, also create `./mqtt-secrets/certs` and an empty `./mqtt-secrets/passwords` file, plus `./mqtt-secrets/acl` based on `deploy/mosquitto/acl.example` and `./mqtt-secrets/worker-password`.)*
+   For the full device stack, prepare the protected broker directory before starting the overlay. Supply `certs/ca.crt`, `certs/server.crt`, and `certs/server.key`, and copy [the restricted ACL example](deploy/mosquitto/acl.example) to `acl`. The server certificate must cover both `mqtt` (used by the worker) and the hostname used by gateways. Use `mosquitto_passwd` to add `compallette-ingestion` to the broker's `passwords` file, and place the matching plaintext worker password in the separate protected `worker-password` file. The broker runs as UID `1883` and the worker must be able to read its password and CA mounts. See [deployment configuration](docs/platform-implementation.md).
 3. Edit `.env` and fill in every required value:
    - `SECRET_KEY`: Random string of **at least 32 characters** (do not include the text `replace-with`).
    - `DEBUG=0`
-   - `COMPALLETTE_BUILD_REVISION`: Any non-empty version/git SHA string (e.g., `pilot-v1`). Do not use `development`, `unknown`, or `replace-with-source-revision`.
+   - `COMPALLETTE_BUILD_REVISION`: The Git SHA or immutable release version of the source being deployed.
    - `ALLOWED_HOSTS`: Comma-separated hostnames/IPs for the server (e.g., `localhost,192.168.1.50,compallette.local`).
    - `CSRF_TRUSTED_ORIGINS`: Exact `https://` origin(s) without trailing slash (e.g., `https://compallette.local,https://192.168.1.50`).
    - `POSTGRES_DB=compallette_db`
@@ -96,7 +96,7 @@ For setting up real hardware devices, follow the **Production / Full Device Stac
    - `COMPALLETTE_DEVICE_KEY_DIR=./device-keys`
    - `HTTPS_CERT_DIR=./https-certs` (must contain `fullchain.pem` and `privkey.pem` readable by Nginx UID `101`).
    - `SECURE_HSTS_SECONDS=0` (keep `0` until HTTPS certificate distribution is verified).
-   - `MQTT_SECRETS_DIR=./mqtt-secrets` (only needed if using `docker-compose.mqtt.yml`).
+   - `MQTT_SECRETS_DIR=./mqtt-secrets` for the MQTT overlay. Keep `mosquitto_passwd` available on the host for Step 4.3.
 
 ### 2.4 Start Services, Run Migrations & Create Admin Account
 
@@ -104,9 +104,8 @@ Containers do not automatically migrate the database on startup. Run these comma
 
 1. **Start the stack**:
    ```bash
-   docker compose up -d --build
+   docker compose -f docker-compose.yml -f docker-compose.mqtt.yml up -d --build
    ```
-   *(Add `-f docker-compose.mqtt.yml` if running the MQTT/TLS broker.)*
 2. **Apply database migrations**:
    ```bash
    docker compose --profile maintenance run --rm maintenance python manage.py migrate
@@ -115,12 +114,12 @@ Containers do not automatically migrate the database on startup. Run these comma
    ```bash
    docker compose --profile maintenance run --rm maintenance python manage.py bootstrap_pilot
    ```
-   This creates the `ComPallette Operations` organisation and `PILOT` site (ID `1`), then walks you through creating your superuser username and password.
+   On an empty database, this creates the `ComPallette Operations` organisation and `PILOT` site, then prompts you to create a superuser. Use the site's actual numeric ID in the steps below. It is typically `1` on a fresh database.
 4. **Verify deployment readiness**:
    ```bash
    docker compose --profile maintenance run --rm maintenance python manage.py check_deployment_readiness
    ```
-   Confirm the JSON output ends with `"ready": true`.
+   Confirm the JSON report contains `"ready": true`.
 
 ### 2.5 Create Zones in the Cockpit (Before Adding Anchors)
 
@@ -175,7 +174,61 @@ arduino-cli compile --warnings all --fqbn "esp32:esp32:esp32:PartitionScheme=hug
 arduino-cli upload -p COM3 --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app,DebugLevel=info" ComPallete
 ```
 
-> **Using Arduino IDE instead of CLI?** Open `ComPallete/ComPallete.ino`, select your board under **Tools > Board**, set **USB CDC On Boot** to `Enabled` (for ESP32-S3), set **Partition Scheme** to `Huge APP (3MB No OTA/1MB SPIFFS)` (or `Minimal SPIFFS`), set **Core Debug Level** to `Info`, pick your COM port, and click **Upload**.
+> **Using Arduino IDE instead of CLI?** Select the same board and options as the matching CLI command. On the two generic profiles, use **Huge APP (3MB No OTA/1MB SPIFFS)** so the documented layout applies. For the generic ESP32-S3, use the CLI compile command if you have no way to pass its hardware-profile build flag in the IDE. Keep the full flash erase option disabled when preserving existing settings.
+
+### 3.4 Check and Prepare LittleFS Over USB
+
+Run `trust` at `115200` baud after uploading the firmware. A mounted filesystem reports total and used capacity. A fresh or unreadable partition can report `mount failed (-84)` and `LittleFS Storage : NOT MOUNTED`. The firmware leaves the partition contents intact on a mount failure, and enrollment requires a working mount.
+
+The generic `huge_app` builds above use a partition labeled `spiffs`, which must contain a **LittleFS** image. The audited Feather default provides `ffat` and requires a compatible partition layout before enrollment or durable storage can work. See the [board partition audit](docs/pilot-goal-d-bench-checks.md#partition-findings-and-exact-sources).
+
+Use these PowerShell steps for a new board, or after recovering and preserving the files needed from an existing board. A LittleFS write replaces the entire filesystem, including any existing credentials and queued events.
+
+1. Close Serial Monitor. In this example the Arduino ESP32 package is `3.3.12` and the board is on `COM3`. Set `$port` to the actual port. Run the commands from a new private folder outside the repository.
+
+   ```powershell
+   $esp32 = "$env:LOCALAPPDATA\Arduino15\packages\esp32"
+   $esptool = "$esp32\tools\esptool_py\5.3.1\esptool.exe"
+   $partitionTool = "$esp32\hardware\esp32\3.3.12\tools\gen_esp32part.exe"
+   $mklittlefs = "$esp32\tools\mklittlefs\4.0.2-db0513a\mklittlefs.exe"
+   $port = 'COM3'
+
+   & $esptool --port $port read-mac
+   & $esptool --port $port read-flash 0x8000 0x1000 partition-table.bin
+   if ($LASTEXITCODE -ne 0) { throw 'Partition table read failed.' }
+   & $partitionTool partition-table.bin partition-table.csv
+   if ($LASTEXITCODE -ne 0) { throw 'Partition table decode failed.' }
+   Get-Content partition-table.csv
+   ```
+
+2. Match the last three MAC bytes to the device's chip ID. Find the unencrypted `spiffs` data row and use **its** offset and size below. The audited `huge_app` row has offset `0x310000` and size `896K` (917,504 bytes). Stop if the expected row is missing or encrypted. Back up the partition before considering a write.
+
+   ```powershell
+   $offset = '0x310000'   # Example. Use the value read from your device.
+   $size = 917504         # Example. Use the size read from your device, in bytes.
+   & $esptool --port $port read-flash $offset $size littlefs-before.bin
+   if ($LASTEXITCODE -ne 0 -or (Get-Item littlefs-before.bin).Length -ne $size) {
+       throw 'LittleFS backup is incomplete.'
+   }
+   Get-FileHash littlefs-before.bin -Algorithm SHA256
+   ```
+
+3. Keep the backup private. For an in-service device, follow the [queue and identity recovery procedure](docs/pilot-cutover-package.md#queue-export-and-identity-reconciliation) before replacing the partition. For a new device, create a private `littlefs-data` folder. Put the applicable files from Step 4.5 (gateway) or 5.2 (wearable/anchor) directly in that folder before building the image. If using `trust-init`, leave the enrollment JSON out of the image and enroll after the mount succeeds.
+
+   ```powershell
+   & $mklittlefs -c littlefs-data -b 4096 -p 256 -s $size littlefs-new.bin
+   if ($LASTEXITCODE -ne 0 -or (Get-Item littlefs-new.bin).Length -ne $size) {
+       throw 'LittleFS image build failed or the size is incorrect.'
+   }
+   & $mklittlefs -l -b 4096 -p 256 -s $size littlefs-new.bin
+   ```
+
+4. After checking the image file list and confirming the serial port, filesystem offset, and backup, write the image to that one offset. Leave `--erase-all` off to preserve the application and NVS partitions. Reopen Serial Monitor and run `trust` to confirm the mount.
+
+   ```powershell
+   & $esptool --port $port write-flash $offset littlefs-new.bin
+   if ($LASTEXITCODE -ne 0) { throw 'LittleFS write or verification failed.' }
+   ```
 
 ---
 
@@ -197,43 +250,38 @@ arduino-cli upload -p COM3 --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app,De
 
 ### 4.3 Generate Device Trust & Gateway Credentials
 
-Run these commands on the server (using the `backend` container or maintenance environment):
+Run these commands on the Compose host. The `backend` service has write access to the key store. The standard `maintenance` service mounts it read-only. Replace the example site ID `1` if your site uses a different ID, and keep the host export directory outside the repository.
 
 1. **Create the device cryptographic key (`device-trust.json`)**:
    ```bash
-   docker exec -it compallette-backend-1 python manage.py provision_device_trust \
+   docker compose exec backend mkdir -m 700 /tmp/gw-out
+   docker compose exec backend python manage.py provision_device_trust \
      --hardware-id <CHIP_ID> \
      --site 1 \
      --output-directory /tmp/gw-out \
      --ntp-host <YOUR_NTP_OR_SERVER_HOST>
    ```
-   *(Replace `compallette-backend-1` with your actual backend container name if different.)*
-   This writes `<COMPALLETTE_DEVICE_KEY_DIR>/<CHIP_ID>.json` on the server and `device-trust.json` in `/tmp/gw-out`.
+   This writes `<COMPALLETTE_DEVICE_KEY_DIR>/<CHIP_ID>.json` on the host and `device-trust.json` in the container's `/tmp/gw-out`. Use a reachable local NTP host for the gateway's TLS clock.
 
-2. **Prepare and activate Gateway broker credentials (for MQTTS via `docker-compose.mqtt.yml`)**:
-   - **Prepare** the gateway bundle (use the numeric Gateway ID from the database or `/api/v1/gateways`):
+2. **Prepare the gateway credentials and install the broker password**:
+   - Use the numeric gateway registration ID from the database or the authenticated `GET /api/v1/gateways?site=1` response. Use the same site ID as above.
      ```bash
-     docker exec -it compallette-backend-1 python manage.py provision_gateway_credentials prepare \
+     docker compose exec backend python manage.py provision_gateway_credentials prepare \
        --gateway <GATEWAY_PK> \
        --actor <ADMIN_USERNAME> \
        --directory /tmp/gw-out
      ```
-   - **Add the gateway password to Mosquitto** and restart the broker:
+   - Export both bundles into a private directory on the host, then update the Mosquitto password file. If `MQTT_SECRETS_DIR` differs from `./mqtt-secrets`, use your configured path.
      ```bash
+     install -d -m 700 "$HOME/compallette-gateway-enrollment"
+     docker compose cp backend:/tmp/gw-out/device-trust.json "$HOME/compallette-gateway-enrollment/"
+     docker compose cp backend:/tmp/gw-out/gateway-credentials.json "$HOME/compallette-gateway-enrollment/"
      python tools/install_gateway_broker_password.py \
-       --bundle /tmp/gw-out/gateway-credentials.json \
+       --bundle "$HOME/compallette-gateway-enrollment/gateway-credentials.json" \
        --password-file ./mqtt-secrets/passwords
-     docker compose -f docker-compose.yml -f docker-compose.mqtt.yml restart mqtt
+     docker compose -f docker-compose.yml -f docker-compose.mqtt.yml up -d --no-deps --force-recreate mqtt
      ```
-   - **Verify broker TLS and activate the gateway**:
-     ```bash
-     docker exec -it compallette-backend-1 python manage.py provision_gateway_credentials activate \
-       --gateway <GATEWAY_PK> \
-       --actor <ADMIN_USERNAME> \
-       --directory /tmp/gw-out \
-       --broker-host <BROKER_HOSTNAME> \
-       --ca-file /run/secrets/ca.crt
-     ```
+     Recreating the broker reloads the replaced password file and briefly disconnects MQTT clients. Keep the prepared container directory until gateway activation in Step 4.5.
 
 ### 4.4 Configure Network Settings on the Gateway ESP32
 
@@ -241,15 +289,22 @@ Choose either the **Captive Portal** or the **Serial CLI**:
 
 - **Option A — Captive Portal (Phone or Laptop)**:
   1. When unconfigured, the ESP32 creates a Wi-Fi network named `Compallette-Setup-<CHIP_ID>`. *(If it is already in mesh mode, hold `BOOT` (`GPIO 0`) for 3 seconds or type `setup` in Serial to enter portal mode.)*
-  2. Look at the Serial Monitor for the temporary 12-character setup password (or type `portal`).
-  3. Connect your phone/laptop to that Wi-Fi network and browse to `http://192.168.4.1`.
+  2. Join the setup Wi-Fi using either method:
+     - **Scan a QR code (Windows laptop and phone).** Connect the ESP32 to the laptop with a USB data cable and close Serial Monitor. From the repository root, install the viewer dependencies once and launch it with Python 3.9 or newer:
+       ```powershell
+       python -m pip install pyserial==3.5 qrcode==8.2
+       python tools/softap_qr_viewer.py
+       ```
+       Select the ESP32's COM port. Enable **Native USB CDC** if you're using the ESP32-S3's native USB connector. Leave it unchecked for a USB-to-serial bridge. Click **Show / Refresh Wi-Fi QR**, scan it with your phone camera, and accept the Wi-Fi join prompt. The QR contains the temporary setup password. Refresh it after restarting setup mode.
+     - **Join manually.** Look at Serial Monitor for the temporary 12-character setup password (or type `portal`), then select the setup Wi-Fi network and enter that password.
+  3. If the captive portal doesn't open automatically after joining, browse to `http://192.168.4.1`.
   4. Fill out the form:
      - **Operational Role**: `Shaft / Surface Gateway Bridge`
      - **Assigned Badge / Node ID**: `GW-SURFACE-01` (must match Step 4.2)
      - **Subterranean Anchor Zone**: Choose the Gateway's physical zone
-     - **Mesh Network SSID** & **Mesh Wi-Fi Channel**: Must match your router's 2.4 GHz channel
+     - **Mesh Network SSID**: Use the same mesh name on all ComPallete nodes. **Mesh Wi-Fi Channel** must match the router's 2.4 GHz channel.
      - **Uplink Wi-Fi SSID** & **Password**: Your 2.4 GHz Wi-Fi router credentials
-     - **Backend URL**: `mqtts://<HOST>:8883` (or `https://<HOST>`)
+     - **Backend URL**: `mqtts://<BROKER_CERTIFICATE_HOSTNAME>:8883` for normal operation. An `https://` URL selects HTTP recovery.
   5. Click **Save network settings**.
 
 - **Option B — Serial CLI (`115200` baud)**:
@@ -260,22 +315,25 @@ Choose either the **Captive Portal** or the **Serial CLI**:
   uplink <ROUTER_SSID> <ROUTER_PASSWORD>
   api mqtts://<HOST>:8883
   ```
-  *(If using HTTPS REST rather than MQTTS, also set the credential with `key <GATEWAY_CREDENTIAL>`.)*
+  This CLI example uses the firmware's current mesh name and channel. Use the portal if you need to set them. The authenticated uplink uses the gateway credential loaded from LittleFS.
 
 ### 4.5 Enroll Local Trust & CA Certificate on LittleFS
 
-1. Copy the 64-hex `key` from `device-trust.json` and the `credential` from `gateway-credentials.json`, then run in the Gateway's Serial CLI:
-   ```text
-   trust-init <64-hex-key> <gateway-credential>
+1. For a new gateway, put its exported `device-trust.json` and `gateway-credentials.json` in the root of the [LittleFS image](#34-check-and-prepare-littlefs-over-usb), along with the broker CA certificate named `mqtt-ca.pem`. Keep the registered gateway ID, hardware ID, site and installation consistent with both bundles. If preparing HTTPS recovery, also include the HTTPS CA as `http-ca.pem` (max 8 KiB).
+2. Reboot with the image installed. Verify `trust` reports `ENROLLED & ACTIVE`. If you instead installed an image with only the CA for a fresh device, use `trust-init <64-hex-key> <gateway-credential>` over USB. That command takes the installation, site, and NTP host from `Config.h`, so those defaults must match the prepared bundles and your deployment.
+3. Activate the gateway after installing its local files. Use the broker certificate hostname, which the `backend` container must be able to resolve and reach on port `8883`. The broker CA must also be readable inside that container. For the example secret directory:
+
+   ```bash
+   docker compose cp ./mqtt-secrets/certs/ca.crt backend:/tmp/gw-out/mqtt-ca.crt
+   docker compose exec backend python manage.py provision_gateway_credentials activate \
+     --gateway <GATEWAY_PK> \
+     --actor <ADMIN_USERNAME> \
+     --directory /tmp/gw-out \
+     --broker-host <BROKER_CERTIFICATE_HOSTNAME> \
+     --ca-file /tmp/gw-out/mqtt-ca.crt
    ```
-2. Upload your CA certificate to the ESP32's LittleFS filesystem:
-   - `/mqtt-ca.pem` if using `mqtts://...`
-   - `/http-ca.pem` (max 8 KiB) if using `https://...`
-3. Run `mesh` in the Serial CLI to reboot into **Production Mesh Mode**.
-4. Verify in the Serial CLI:
-   - `trust` → `Enrollment State : ENROLLED & ACTIVE`
-   - `wifi` → `Wi-Fi Status  : CONNECTED`
-   - `testpost` → sends an authenticated heartbeat to confirm the server accepts it.
+
+4. If configured through the serial CLI, run `mesh` to reboot into **Production Mesh Mode**. The captive portal already reboots after saving. Run `wifi` to confirm `CONNECTED`. In the Cockpit, verify `Credentials installed` and fresh gateway communication after normal MQTT traffic arrives. `testpost` is for an explicitly configured HTTP recovery uplink.
 
 ---
 
@@ -290,39 +348,40 @@ Once your Gateway is active and connected, set up each Wearable or Anchor node a
 ### 5.2 Install Device Trust (`device-trust.json`)
 The server and the device must hold the exact same 256-bit (64-hex-character) key:
 
-1. On the server, generate the key pair:
+1. On the Compose host, generate the device's shared key. Replace the example site ID if needed. Use a separate protected output directory for each device.
    ```bash
-   docker exec -it compallette-backend-1 python manage.py provision_device_trust \
+   docker compose exec backend mkdir -m 700 /tmp/node-out-CHIP_ID
+   docker compose exec backend python manage.py provision_device_trust \
      --hardware-id <CHIP_ID> \
      --site 1 \
-     --output-directory /tmp/node-out
+     --output-directory /tmp/node-out-CHIP_ID
+   install -d -m 700 "$HOME/compallette-node-enrollment/CHIP_ID"
+   docker compose cp backend:/tmp/node-out-CHIP_ID/device-trust.json "$HOME/compallette-node-enrollment/CHIP_ID/"
    ```
-2. Read the 64-hex `key` from `/tmp/node-out/device-trust.json`.
-3. In the new device's Serial CLI, run:
+   Replace `CHIP_ID` in the directory names with the actual chip ID as well.
+2. On a fresh device, install its `device-trust.json` in the root of the [LittleFS image](#34-check-and-prepare-littlefs-over-usb) and reboot. If the device already has a mounted, unenrolled LittleFS and its firmware defaults match this site and installation, read the 64-hex `key` from the exported file and use the serial CLI instead:
    ```text
    trust-init <64-hex-key>
    ```
-4. Type `trust` to verify it says `ENROLLED & ACTIVE`.
-
-*(Alternatively, you can generate your own 64-hex key, run `trust-init <64-hex-key>` on the device, and paste that same key into the **Device Secret Key (Optional)** box when commissioning in the cockpit in Step 5.4.)*
+3. Type `trust` to verify it says `ENROLLED & ACTIVE`.
 
 ### 5.3 Join the Mesh for Automatic Discovery
 1. On first boot, the device starts its SoftAP portal (`Compallette-Setup-<CHIP_ID>`).
 2. Either:
-   - Connect to the SoftAP with the password shown in Serial, open `http://192.168.4.1`, verify the **Mesh Network SSID** (`MineMesh_Zambia`) and **Mesh Wi-Fi Channel** (matching your Gateway), and click **Save network settings**; **or**
+   - Join the SoftAP with the [USB QR viewer or the serial password](#44-configure-network-settings-on-the-gateway-esp32). Open `http://192.168.4.1`, choose the intended **Operational Role**, and set the **Mesh Network SSID** and **Mesh Wi-Fi Channel** to match the gateway. Save the network settings.
    - Type `mesh` in the Serial CLI if the default mesh SSID and channel in `Config.h` already match your Gateway.
 3. The node reboots in uncommissioned discovery mode and automatically sends signed `PROV_REQ` and `TIME_REQUEST` packets over the mesh to the Gateway.
 
 ### 5.4 Commission the Device in the Web Cockpit
-1. In the Web Cockpit, go to **Devices** and click **Commission Device** (or go to **Gateways → Commission discovered hardware**).
+1. In the Web Cockpit, go to **Gateways → Commission discovered hardware** and click **Commission Device**.
 2. **Discovered Hardware**: Select `Chip #<CHIP_ID>` under your active Gateway.
 3. **Device / Badge ID**: Enter a unique name (up to 23 chars `[A-Za-z0-9_-]`), e.g., `MINER-106` or `ANCHOR-LVL2`.
 4. **Role**:
    - Choose **Wearable Miner Tag (`WEARABLE`)** for mobile tags.
    - Choose **Stationary Zone Anchor (`ANCHOR`)** for fixed infrastructure, and select its **Installation Zone**.
-5. **Device Secret Key (Optional)**: Leave blank if you ran `provision_device_trust` in Step 5.2; otherwise paste your custom 64-hex key.
+5. Leave **Device Secret Key (Optional)** blank to use the existing server key provisioned in Step 5.2.
 6. Click **Commission Device**.
-7. Watch **Gateways → Command history**: within seconds, the Gateway forwards the signed `PROVISION` command (valid for 300 seconds), the device confirms with `DEVICE_CONFIRMED`, saves its identity to NVS flash, and reboots into full **Production Mesh Mode**.
+7. Watch **Gateways → Command history** for `DEVICE_CONFIRMED`, then confirm that the device appears as commissioned. A command can remain queued while the gateway or target is offline. Check the reported expiry if confirmation does not arrive.
 
 ### 5.5 Link Wearables to Personnel or Assets (Optional)
 In the Web Cockpit, open **Personnel** or **Assets**, choose a person or asset, and assign your commissioned `WEARABLE` device so their live zone and alerts appear on the **Dashboard** and **Digital Twin**.
@@ -332,7 +391,7 @@ In the Web Cockpit, open **Personnel** or **Assets**, choose a person or asset, 
 ## Part 6: Quick Verification Checklist
 
 ### On the ESP32 Serial Monitor (`115200` baud)
-- `trust` → `ENROLLED & ACTIVE`, correct `Installation ID`, `Clock Status: SYNCHRONIZED`.
+- `trust` → `ENROLLED & ACTIVE` and the correct `Installation ID`. After a wearable or anchor receives signed time, confirm `Clock Status: SYNCHRONIZED`.
 - `status` → `Active Mode: PRODUCTION MESH`, `Connected Peers` >= 1, and healthy sensor readings (`CO Gas`, `Temperature`, `Humidity`, `IMU Accel`, `Battery`).
 - `buffer` → `Flash Storage: AVAILABLE (LittleFS Mounted)`, queued packets draining to `0`.
 
@@ -351,7 +410,9 @@ In the Web Cockpit, open **Personnel** or **Assets**, choose a person or asset, 
 | Symptom | Where to Check | Fix |
 |---|---|---|
 | **Device doesn't appear in Discovered Hardware** | Serial CLI: `status`, `trust` | Confirm `trust` says `ENROLLED & ACTIVE`, the device ran `mesh` (or saved portal settings), `MESH_CHANNEL` matches the router's 2.4 GHz channel, and the Gateway is `Credentials installed`. |
-| **`trust-init` fails** | Serial CLI: `trust` | Ensure the key is **exactly 64 hex characters**, and for a Gateway also pass the 32–63 character gateway credential. If `/device-trust.json` already exists, run `trust-wipe` first (only if decommissioning/re-enrolling). |
-| **Gateway Wi-Fi connects, but uploads fail** | Serial CLI: `wifi`, `testpost` | Verify `api` URL (`mqtts://` or `https://`), verify `/mqtt-ca.pem` or `/http-ca.pem` is on LittleFS, and check `DEFAULT_NTP_HOST` so TLS clock sync succeeds. |
+| **LittleFS reports `mount failed (-84)` or `NOT MOUNTED`** | Serial CLI: `trust` | Check the on-device partition table and back up the filesystem before any write. See [Step 3.4](#34-check-and-prepare-littlefs-over-usb). The portal and QR viewer can still work when LittleFS is unavailable. |
+| **`trust-init` fails** | Serial CLI: `trust` | Confirm LittleFS is mounted and the key is exactly 64 hex characters. For gateways, pass the matching 32–63 character gateway credential. If enrollment files already exist, preserve them and follow the [maintenance procedure](docs/pilot-cutover-package.md#future-authorized-maintenance-sequence). |
+| **Gateway Wi-Fi connects, but MQTT traffic never arrives** | Serial CLI: `wifi`, `api`; Cockpit: **Gateways** | Verify the `mqtts://` hostname, port, `/mqtt-ca.pem`, the gateway bundle's `ntp_host`, and broker activation. Use `testpost` only for an explicitly configured HTTP recovery uplink. |
+| **QR viewer cannot read setup details** | USB viewer | Close Serial Monitor, pick the ESP32's COM port and correct USB mode, and confirm the board is in setup mode. Refresh after any restart. |
 | **Can't see Serial output on ESP32-S3** | Arduino IDE / CLI options | Ensure `CDCOnBoot=cdc` (Generic S3) or Feather board profile is selected, use a data-capable USB cable, and connect at `115200` baud. |
 | **Need to re-open the Wi-Fi setup portal** | Hardware / Serial CLI | Hold the onboard **`BOOT` (`GPIO 0`)** button for **3 seconds** and release, or type `setup` in the Serial CLI. |
