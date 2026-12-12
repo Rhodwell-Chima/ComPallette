@@ -1,4 +1,4 @@
-import { GatewaysResponse, GatewayMutationResult, CommandMutationResult } from './platformContracts';
+import type { GatewaysResponse, GatewayMutationResult, CommandMutationResult, GatewayRequest, CommandRequest, CommissionRequest } from './platformContracts';
 import type { DeviceDetail } from '../types';
 import {
   AlertItem,
@@ -275,33 +275,53 @@ async function json<T>(path: string, init?: RequestInit, options?: RequestOption
   return data;
 }
 
+function gatewayContractError(message: string) {
+  return new ApiError(message, 502, 'server', 'GATEWAY_CONTRACT_MISMATCH');
+}
+
+async function gatewayWrite<T>(path: string, input: unknown, siteId?: number): Promise<T> {
+  const deadline = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = globalThis.setTimeout(() => {
+      reject(new ApiError('The server did not respond in time.', 408, 'unavailable', 'REQUEST_TIMEOUT'));
+      deadline.abort();
+    }, 15_000);
+  });
+  try {
+    return await Promise.race([json<T>(path, { ...jsonRequest('POST', input), signal: deadline.signal }, { siteId }), timeout]);
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+async function gatewaySnapshot(site: number, signal?: AbortSignal) {
+  const data = await json<GatewaysResponse>(`/api/v1/gateways${siteQuery(undefined, { site })}`, { signal });
+  if (!data || ![data.gateways, data.discoveries, data.devices, data.commands].every(Array.isArray)
+      || data.gateways.some(gateway => gateway?.site_id !== site)) {
+    throw gatewayContractError('The gateway response does not match the selected site or supported backend contract.');
+  }
+  return data;
+}
+
+async function submitCommand(input: CommandRequest | (CommissionRequest & { kind: 'PROVISION' }), siteId?: number) {
+  const result = await gatewayWrite<CommandMutationResult>('/api/v1/commands', input, siteId);
+  if (!result || result.command_id !== input.operation_id || typeof result.state !== 'string') {
+    throw gatewayContractError('The command response could not be matched to this request.');
+  }
+  return result;
+}
+
 export const platformApi = {
   entity: (kind: string, id: string) => json<Record<string, any>>(`/api/v1/entities/${kind}/${encodeURIComponent(id)}`),
   deviceDetail: (id: string, signal?: AbortSignal) => json<DeviceDetail>(`/api/v1/entities/devices/${encodeURIComponent(id)}`, { signal }),
   entityAction: (kind: string, id: string, input: Record<string, unknown>) => json<Record<string, unknown>>(`/api/v1/entities/${kind}/${encodeURIComponent(id)}`, jsonRequest('POST', input)),
   transferPreview: (kind: string, id: string, destination: number) => json<{ assignment_ids: number[]; custody_ids: number[] }>(`/api/v1/entities/${kind}/${encodeURIComponent(id)}?preview_destination=${destination}`),
   eligibleDevices: (site: number, q = '', signal?: AbortSignal) => json<{ nodes: NodeItem[] }>(`/api/v1/devices/eligible${siteQuery(site, { q })}`, { signal }),
-  gateways: (site: number, signal?: AbortSignal) => json<GatewaysResponse>(`/api/v1/gateways${siteQuery(undefined, { site })}`, { signal }),
-  gatewayAction: (input: Record<string, unknown>) => json<GatewayMutationResult>('/api/v1/gateways', jsonRequest('POST', input)),
-  command: (input: Record<string, unknown>) => json<CommandMutationResult>('/api/v1/commands', jsonRequest('POST', input)),
-  commissionDevice: (data: {
-    gateway_id: number;
-    discovery_id: number;
-    node_id: string;
-    role: 'WEARABLE' | 'ANCHOR';
-    zone_id?: number | null;
-    device_key?: string;
-    expected_version: number;
-    operation_id?: string;
-  }) =>
-    json<CommandMutationResult>(
-      '/api/v1/commands',
-      jsonRequest('POST', {
-        kind: 'PROVISION',
-        ...data,
-        operation_id: data.operation_id ?? crypto.randomUUID(),
-      }),
-    ),
+  gateways: gatewaySnapshot,
+  gatewayAction: (input: GatewayRequest) => gatewayWrite<GatewayMutationResult>('/api/v1/gateways', input, input.site),
+  command: (input: CommandRequest, siteId?: number) => submitCommand(input, siteId),
+  commissionDevice: (data: CommissionRequest, siteId?: number) => submitCommand({ kind: 'PROVISION', ...data }, siteId),
   bootstrap: (signal?: AbortSignal) => json<{ contract_version: number; build_revision: string; organisations: Organisation[]; sites: Site[]; capabilities: string[]; site_capabilities?: Record<string, string[]> }>('/api/v1/platform/bootstrap', { signal }),
   dashboard: (siteId?: number, signal?: AbortSignal) =>
     json<EnhancedDashboardData>(`/api/v1/dashboard${siteQuery(siteId)}`, { signal }, { revokeSiteOnForbidden: true }),
@@ -309,7 +329,7 @@ export const platformApi = {
   createSite: (input: Pick<Site, 'organisation' | 'name' | 'code' | 'industry' | 'timezone'>) => json<Site>('/api/v1/sites', jsonRequest('POST', input)),
   updateSite: (siteId: number, input: Partial<Site>) => json<Site>(`/api/v1/sites/${siteId}`, jsonRequest('PATCH', input)),
   structures: (siteId: number) => json<{ structures: Structure[] }>(`/api/v1/sites/${siteId}/structures`),
-  zones: (siteId: number) => json<{ zones: Zone[] }>(`/api/v1/sites/${siteId}/zones`),
+  zones: (siteId: number, signal?: AbortSignal) => json<{ zones: Zone[] }>(`/api/v1/sites/${siteId}/zones`, { signal }, { siteId }),
   createZone: (siteId: number, input: Pick<Zone, 'code' | 'name' | 'zone_type' | 'description' | 'is_restricted' | 'is_hazardous'>) => json<Zone>(`/api/v1/sites/${siteId}/zones`, jsonRequest('POST', input)),
   layout: (siteId: number) => json<FacilityLayout>(`/api/v1/sites/${siteId}/layout`),
   updateLayout: (siteId: number, geometry: Record<string, unknown>, expectedVersion: number) => json<FacilityLayout>(`/api/v1/sites/${siteId}/layout`, jsonRequest('PUT', { geometry, expected_version: expectedVersion })),

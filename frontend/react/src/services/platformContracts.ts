@@ -1,7 +1,44 @@
 export type CommandState = 'QUEUED' | 'SENT' | 'GATEWAY_RECEIVED' | 'DEVICE_CONFIRMED' | 'REJECTED' | 'EXPIRED';
 export interface GatewayRecord { id: number; node_id: string; site_id: number; active: boolean; credential_version: number; credentials_installed: boolean }
-export interface DiscoveryRecord { id: number; gateway_id: number; hardware_id: string; sender_id: string; last_seen: string; version: number; payload?: Record<string, any> }
-export interface CommandRecord { id: string; node_id: string; gateway_id: number; kind: 'PROVISION' | 'DIAGNOSTIC'; state: CommandState; expires_at: string }
+export interface DiscoveryRecord { id: number; gateway_id: number; hardware_id: string; sender_id: string; last_seen: string; version: number; provisionable?: boolean; payload?: Record<string, any> }
+export interface CommandRecord {
+  id: string;
+  node_id: string;
+  gateway_id: number;
+  kind: 'PROVISION' | 'DIAGNOSTIC';
+  state: CommandState;
+  expires_at: string;
+  created_at?: string;
+  sent_at?: string | null;
+  attempts?: number;
+  payload?: Record<string, unknown>;
+  result?: {
+    kind?: string;
+    command_id?: string;
+    node_id?: string;
+    state?: string;
+    free_heap?: number;
+  } & Record<string, unknown>;
+  can_retry_provisioning?: boolean;
+}
+export type GatewayRequest = { site: number; operation_id: string } & (
+  { action?: 'register'; node_id: string; hardware_id: string }
+  | { action: 'rotate' | 'revoke'; gateway_id: number; expected_version: number }
+);
+export type CommandRequest = { gateway_id: number; operation_id: string } & (
+  { kind: 'DIAGNOSTIC'; node_id: string; expected_version: number }
+  | { kind: 'PROVISION'; retry_command_id: string }
+);
+export interface CommissionRequest {
+  gateway_id: number;
+  discovery_id: number;
+  node_id: string;
+  role: 'WEARABLE' | 'ANCHOR';
+  zone_id?: number | null;
+  device_key?: string;
+  expected_version: number;
+  operation_id: string;
+}
 export interface DiagnosticDevice { node_id: string; hardware_id: string | null; version: number; role: string }
 export interface WorkerSnapshot {
   reported: boolean; fresh: boolean; last_loop_at: string | null; last_success_at: string | null;

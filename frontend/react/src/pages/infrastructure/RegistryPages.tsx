@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Cpu, Eye, Plus, RefreshCw, Search } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CommissioningModal } from '../../components/CommissioningModal';
 import { usePlatform } from '../../platform/PlatformContext';
 import { navigation } from '../../platform/navigation/config';
 import { Pagination } from '../../platform/pagination';
-import { EmptyState, ErrorState, LoadingState, LocationLabel } from '../../platform/ui';
+import { ActionEmptyState, ControlPanel, MetricStrip, PanelHeader } from '../../platform/ControlPanel';
+import { SlideOverDrawer } from '../../platform/SlideOverDrawer';
+import { StatusBadge, type StatusBadgeVariant } from '../../platform/StatusBadge';
+import { ErrorState, LoadingState, LocationLabel, PageHeader } from '../../platform/ui';
 import { ageLabel, currentLocation } from '../../utils/observation';
 import { dashboardTimeFormatter } from '../dashboard/DashboardPanels';
-import { monitoringTimeZone, validTimestamp } from '../dashboard/dashboardModel';
+import { monitoringTimeZone, numberValue, validTimestamp } from '../dashboard/dashboardModel';
 import { deniedDeviceAccess, recordScope, reportingLabels, reportingStatus, roleLabels, useDeviceRegistry, type ReportingStatus } from './registry';
+import type { NodeItem } from '../../types';
 import './infrastructure.css';
 
 const statuses = Object.keys(reportingLabels) as ReportingStatus[];
@@ -20,6 +24,21 @@ export function rememberDeviceFocus(key: string, site: number | undefined, nodeI
   returnFocus = { key, site, nodeId };
 }
 
+function reportingTone(state: ReportingStatus): StatusBadgeVariant {
+  switch (state) {
+    case 'online':
+      return 'online';
+    case 'stale':
+      return 'stale';
+    case 'offline':
+      return 'offline';
+    case 'never':
+      return 'neutral';
+    default:
+      return 'warning';
+  }
+}
+
 function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
   const { selectedSiteId, selectedSite, sites, setSelectedSiteId, can, scopeUnverified } = usePlatform();
   const { query, online } = useDeviceRegistry();
@@ -27,6 +46,7 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
   const location = useLocation();
   const list = useRef<HTMLElement>(null);
   const [commissionOpen, setCommissionOpen] = useState(false);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const timeZone = monitoringTimeZone(selectedSite?.timezone);
   const formatTime = dashboardTimeFormatter(timeZone);
   const linkedSite = params.get('site');
@@ -48,17 +68,27 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
   const requestedPage = Number.isSafeInteger(pageParam) && pageParam > 1 ? pageParam : 1;
   const denied = deniedDeviceAccess(query.error);
   const nodes = denied ? undefined : query.data?.nodes;
-  const counts = { online: 0, stale: 0, offline: 0, never: 0, unknown: 0 };
-  const matching = (nodes ?? []).filter(node => {
-    const nodeScope = recordScope(node, query.dataUpdatedAt);
-    const nodeStatus = reportingStatus(node, query.dataUpdatedAt);
-    if (nodeScope === 'active') counts[nodeStatus] += 1;
-    return !overview && nodeScope === scope && (!status || nodeStatus === status)
-      && (!role || node.role === role) && node.node_id.toLowerCase().includes(searchTerm);
-  }).sort((a, b) => a.node_id.localeCompare(b.node_id));
+
+  const { counts, matching } = useMemo(() => {
+    const nextCounts = { online: 0, stale: 0, offline: 0, never: 0, unknown: 0 };
+    const nextMatching = (nodes ?? []).filter(node => {
+      const nodeScope = recordScope(node, query.dataUpdatedAt);
+      const nodeStatus = reportingStatus(node, query.dataUpdatedAt);
+      if (nodeScope === 'active') nextCounts[nodeStatus] += 1;
+      return !overview && nodeScope === scope && (!status || nodeStatus === status)
+        && (!role || node.role === role) && node.node_id.toLowerCase().includes(searchTerm);
+    }).sort((a, b) => a.node_id.localeCompare(b.node_id));
+    return { counts: nextCounts, matching: nextMatching };
+  }, [nodes, overview, query.dataUpdatedAt, role, scope, searchTerm, status]);
+
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize));
   const page = Math.min(requestedPage, totalPages);
   const allowCommission = !!selectedSiteId && can('manage_devices') && !scopeUnverified && !denied;
+
+  const inspectedNode = useMemo<NodeItem | undefined>(
+    () => nodes?.find(n => n.node_id === inspectedId),
+    [nodes, inspectedId],
+  );
 
   useEffect(() => {
     if (!nodes || page === requestedPage) return;
@@ -73,6 +103,10 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
   useEffect(() => {
     if (!allowCommission) setCommissionOpen(false);
   }, [allowCommission]);
+
+  useEffect(() => {
+    if (denied) setInspectedId(null);
+  }, [denied]);
 
   useEffect(() => {
     if (overview || !nodes || !returnFocus || returnFocus.site !== selectedSiteId || returnFocus.key !== location.key) return;
@@ -99,104 +133,434 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
     setParams(next, { replace, preventScrollReset: true });
   }
 
-  return <div className="infra-workspace">
-    <header className="page-header">
-      <div><h1>{overview ? 'Infrastructure' : 'Devices'}</h1>
-        <p className="page-description">{selectedSite?.name ?? (selectedSiteId ? 'Selected site' : 'No site selected')} · {timeZone}</p>
-      </div>
-      {selectedSiteId && <div className="page-actions">
-        <button type="button" className="button secondary" disabled={query.isFetching || !online} onClick={() => void query.refetch()}>
-          <RefreshCw size={15} aria-hidden="true" /> {query.isFetching ? 'Refreshing…' : 'Refresh registry'}
-        </button>
-        {!overview && allowCommission && <button type="button" className="button primary" onClick={() => setCommissionOpen(true)}>Commission Device</button>}
-      </div>}
-    </header>
-    {!online && <p className="infra-notice" role="status">Browser offline. Previously loaded registry records may still be available.</p>}
-    {scopeUnverified && <p className="infra-notice" role="status">Site access could not be refreshed.</p>}
-    {!overview && !siteMatches && (requestedSite
-      ? <div className="infra-notice infra-site-link"><span>This link was opened for {requestedSite.name}.</span>
-        <button type="button" className="button secondary" onClick={() => setSelectedSiteId(requestedSite.id)}>Switch to linked site</button></div>
-      : <p className="infra-notice" role="status">The linked site is unavailable. Showing devices for the selected site.</p>)}
-    {nodes && <p className="infra-snapshot muted">Registry fetched {formatTime(query.dataUpdatedAt)}</p>}
-    {nodes && query.isError && <p className="infra-notice" role="alert">Registry refresh failed. Showing previously loaded records.</p>}
-    {!selectedSiteId ? <EmptyState title="No site selected" detail="Select a site to inspect its device registry." />
-      : denied ? <ErrorState message="The registry is outside your access or the site is no longer available." />
-      : !nodes ? query.isError
-        ? <ErrorState message="The device registry could not be loaded." retry={() => void query.refetch()} />
-        : <LoadingState label={online ? 'Loading device registry…' : 'Waiting for a connection…'} />
-      : overview ? <section className="panel infra-reporting" aria-labelledby="reporting-heading">
-        <div className="panel-heading"><div><h2 id="reporting-heading">Device reporting</h2>
-          <p>Active registry · Excludes archived records and simulated reports</p></div></div>
-        <ul className="infra-counts">
-          {statuses.map(key => <li key={key}>
-            <Link to={`/devices?site=${selectedSiteId}&status=${key}`}>
-              <span>{reportingLabels[key]}</span><strong>{counts[key]}</strong>
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </li>)}
-        </ul>
-      </section> : <section className="panel infra-registry" aria-label="Device registry" ref={list}>
-        <div className="infra-filters">
-          <label>Device ID <input type="search" maxLength={64} value={search} placeholder="Search device IDs"
-            onChange={event => update({ q: event.target.value, page: '' }, true)} /></label>
-          <label>Reporting status <select value={status} onChange={event => update({ status: event.target.value, page: '' })}>
-            <option value="">All statuses</option>
-            {statuses.map(key => <option key={key} value={key}>{reportingLabels[key]}</option>)}
-          </select></label>
-          <label>Role <select value={role} onChange={event => update({ role: event.target.value, page: '' })}>
-            <option value="">All roles</option>
-            {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select></label>
-          <label>Records <select value={scope} onChange={event => update({ scope: event.target.value === 'active' ? '' : event.target.value, page: '' })}>
-            <option value="active">Active registry</option><option value="archived">Archived</option><option value="simulated">Simulated reports</option>
-          </select></label>
-          {(search || status || role || scope !== 'active') && <button type="button" className="button secondary"
-            onClick={() => update({ q: '', status: '', role: '', scope: '', page: '' })}>Clear filters</button>}
-        </div>
-        <p className="infra-results muted" role="status">{matching.length} {matching.length === 1 ? 'device' : 'devices'} · Page {page} of {totalPages}</p>
-        {matching.length ? <div className="table-scroll infra-table" role="region" aria-label="Device results" tabIndex={0}>
-          <table><thead><tr>
-            <th scope="col">Device ID</th><th scope="col">Reporting status</th><th scope="col">Last report</th>
-            <th scope="col">Role</th><th scope="col">Recorded zone</th>
-          </tr></thead><tbody>
-            {matching.slice((page - 1) * pageSize, page * pageSize).map(node => {
-              const state = reportingStatus(node, query.dataUpdatedAt);
-              return <tr key={node.node_id}>
-                <th scope="row"><Link data-registry-device={node.node_id} to={`/devices/${encodeURIComponent(node.node_id)}`}
-                  state={{ registrySearch, registrySite: selectedSiteId, registryKey: location.key }}
-                  onClick={() => rememberDeviceFocus(location.key, selectedSiteId, node.node_id)}>{node.node_id}</Link></th>
-                <td><ReportingLabel state={state} /><small>{ageLabel(node.communication_observation_age_ms)} · As of last refresh</small></td>
-                <td>{validTimestamp(node.last_seen_ts) && node.last_seen_ts <= query.dataUpdatedAt
-                  ? <time dateTime={new Date(node.last_seen_ts).toISOString()}>{formatTime(node.last_seen_ts)}</time> : 'Unavailable'}</td>
-                <td>{roleLabels[node.role] ?? node.role}</td>
-                <td><LocationLabel evidence={node.location_evidence ?? 'UNKNOWN'} zone={node.zone_name || node.current_zone} isCurrent={currentLocation(node)} /></td>
-              </tr>;
+  const hasFilters = Boolean(search || status || role || scope !== 'active');
+
+  return (
+    <div className="infra-workspace cp-devices-workspace">
+      <PageHeader
+        title={overview ? 'Infrastructure' : 'Devices'}
+        description={`${selectedSite?.name ?? (selectedSiteId ? 'Selected site' : 'No site selected')} · ${timeZone}`}
+        actions={
+          selectedSiteId ? (
+            <div className="cp-header-actions">
+              {nodes && (
+                <span className="cp-refresh-pill muted tabular-nums">
+                  Registry fetched {formatTime(query.dataUpdatedAt)}
+                </span>
+              )}
+              <button
+                type="button"
+                className="button secondary cp-btn-compact"
+                disabled={query.isFetching || !online}
+                onClick={() => void query.refetch()}
+              >
+                <RefreshCw size={14} className={query.isFetching ? 'spin' : undefined} aria-hidden="true" />
+                {query.isFetching ? 'Refreshing…' : 'Refresh registry'}
+              </button>
+              {!overview && allowCommission && (
+                <button
+                  type="button"
+                  className="button primary cp-btn-compact"
+                  onClick={() => setCommissionOpen(true)}
+                >
+                  <Plus size={15} aria-hidden="true" /> Commission Device
+                </button>
+              )}
+            </div>
+          ) : undefined
+        }
+      />
+
+      {!online && <p className="infra-notice cp-notice-warning" role="status">Browser offline. Previously loaded registry records may still be available.</p>}
+      {scopeUnverified && <p className="infra-notice cp-notice-warning" role="status">Site access could not be refreshed.</p>}
+      {!overview && !siteMatches && (requestedSite
+        ? <div className="infra-notice infra-site-link cp-notice-banner"><span>This link was opened for {requestedSite.name}.</span>
+          <button type="button" className="button secondary cp-btn-compact" onClick={() => setSelectedSiteId(requestedSite.id)}>Switch to linked site</button></div>
+        : <p className="infra-notice cp-notice-banner" role="status">The linked site is unavailable. Showing devices for the selected site.</p>)}
+      {nodes && query.isError && <p className="infra-notice cp-notice-warning" role="alert">Registry refresh failed. Showing previously loaded records.</p>}
+
+      {!selectedSiteId ? (
+        <ActionEmptyState
+          icon={<Cpu size={22} />}
+          title="No site selected"
+          description="Select a site in the top bar to inspect its device registry."
+        />
+      ) : denied ? (
+        <ErrorState message="The registry is outside your access or the site is no longer available." />
+      ) : !nodes ? (
+        query.isError ? (
+          <ErrorState message="The device registry could not be loaded." retry={() => void query.refetch()} />
+        ) : (
+          <LoadingState label={online ? 'Loading device registry…' : 'Waiting for a connection…'} />
+        )
+      ) : overview ? (
+        <ControlPanel aria-labelledby="reporting-heading" className="infra-reporting">
+          <PanelHeader
+            title="Device reporting"
+            titleId="reporting-heading"
+            subtitle="Active registry · Excludes archived records and simulated reports"
+          />
+          <ul className="infra-counts">
+            {statuses.map(key => (
+              <li key={key}>
+                <Link to={`/devices?site=${selectedSiteId}&status=${key}`}>
+                  <span>{reportingLabels[key]}</span>
+                  <strong>{counts[key]}</strong>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </ControlPanel>
+      ) : (
+        <>
+          <MetricStrip aria-label="Active fleet reporting summary" className="cp-devices-summary-strip">
+            {statuses.map(key => {
+              const active = scope === 'active' && status === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  className={active ? 'cp-device-stat-pill is-active' : 'cp-device-stat-pill'}
+                  onClick={() => update({ scope: '', status: active ? '' : key, page: '' })}
+                >
+                  <span className="cp-device-stat-top">
+                    <StatusBadge variant={reportingTone(key)} size="sm" dot>
+                      {reportingLabels[key]}
+                    </StatusBadge>
+                  </span>
+                  <strong className="tabular-nums">{counts[key]}</strong>
+                </button>
+              );
             })}
-          </tbody></table>
-        </div> : <EmptyState title="No matching devices" detail={nodes.length ? 'Adjust the registry filters to find other devices.' : 'This site has no device records.'} />}
-        <div className="infra-pagination"><Pagination currentPage={page} totalPages={totalPages} pageSize={pageSize}
-          totalItems={matching.length} pageSizeOptions={pageSizes} enableKeyboardNavigation={false}
-          onPageChange={value => update({ page: value === 1 ? '' : String(value) })}
-          onPageSizeChange={value => update({ size: String(value), page: '' })} /></div>
-      </section>}
-    {overview && <section className="panel infra-destinations" aria-labelledby="destinations-heading">
-      <div className="panel-heading"><h2 id="destinations-heading">Infrastructure tools</h2></div>
-      <ul>
-        {[navigation.gateways, navigation.sites, navigation.integrations].map(item => {
-          if ('capability' in item && (!can(item.capability) || scopeUnverified || denied)) return null;
-          const Icon = item.icon;
-          return <li key={item.id}><Link to={item.to}>
-            <Icon size={18} aria-hidden="true" /><span>{item.label}</span><ArrowRight size={16} aria-hidden="true" />
-          </Link></li>;
-        })}
-      </ul>
-    </section>}
-    {allowCommission && commissionOpen && <CommissioningModal isOpen onClose={() => setCommissionOpen(false)} />}
-  </div>;
+          </MetricStrip>
+
+          <section className="panel cp-panel infra-registry" aria-label="Device registry" ref={list}>
+            <PanelHeader
+              title="Device registry"
+              subtitle={
+                <span role="status">
+                  {matching.length} {matching.length === 1 ? 'device' : 'devices'} · Page {page} of {totalPages}
+                </span>
+              }
+              actions={
+                hasFilters ? (
+                  <button
+                    type="button"
+                    className="button secondary cp-btn-compact"
+                    onClick={() => update({ q: '', status: '', role: '', scope: '', page: '' })}
+                  >
+                    Clear filters
+                  </button>
+                ) : undefined
+              }
+            />
+
+            <div className="infra-filters cp-devices-filters">
+              <label>
+                Device ID
+                <input
+                  type="search"
+                  maxLength={64}
+                  value={search}
+                  placeholder="Search device IDs"
+                  onChange={event => update({ q: event.target.value, page: '' }, true)}
+                />
+              </label>
+              <label>
+                Reporting status
+                <select value={status} onChange={event => update({ status: event.target.value, page: '' })}>
+                  <option value="">All statuses</option>
+                  {statuses.map(key => <option key={key} value={key}>{reportingLabels[key]}</option>)}
+                </select>
+              </label>
+              <label>
+                Role
+                <select value={role} onChange={event => update({ role: event.target.value, page: '' })}>
+                  <option value="">All roles</option>
+                  {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              <label>
+                Records
+                <select
+                  value={scope}
+                  onChange={event => update({ scope: event.target.value === 'active' ? '' : event.target.value, page: '' })}
+                >
+                  <option value="active">Active registry</option>
+                  <option value="archived">Archived</option>
+                  <option value="simulated">Simulated reports</option>
+                </select>
+              </label>
+            </div>
+
+            {matching.length ? (
+              <div className="table-scroll infra-table cp-devices-table-wrap" role="region" aria-label="Device results" tabIndex={0}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Device ID</th>
+                      <th scope="col">Reporting status</th>
+                      <th scope="col">Last report</th>
+                      <th scope="col">Role</th>
+                      <th scope="col">Recorded zone</th>
+                      <th scope="col">Power / Heap</th>
+                      <th scope="col" className="cp-col-actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matching.slice((page - 1) * pageSize, page * pageSize).map(node => {
+                      const state = reportingStatus(node, query.dataUpdatedAt);
+                      const hasValidReport = validTimestamp(node.last_seen_ts) && node.last_seen_ts <= query.dataUpdatedAt;
+                      const batt = hasValidReport && numberValue(node.battery_v) && node.battery_v > 0
+                        ? `${node.battery_v.toFixed(2)} V`
+                        : 'Unavailable';
+                      const heap = hasValidReport && Number.isFinite(node.free_heap) && node.free_heap > 0
+                        ? `${Math.round(node.free_heap / 1024)} KiB`
+                        : 'Unavailable';
+
+                      return (
+                        <tr key={node.node_id}>
+                          <th scope="row">
+                            <Link
+                              data-registry-device={node.node_id}
+                              to={`/devices/${encodeURIComponent(node.node_id)}`}
+                              state={{ registrySearch, registrySite: selectedSiteId, registryKey: location.key }}
+                              onClick={() => rememberDeviceFocus(location.key, selectedSiteId, node.node_id)}
+                            >
+                              {node.node_id}
+                            </Link>
+                            {node.hardware_id && <small className="muted cp-command-uuid">{node.hardware_id}</small>}
+                          </th>
+                          <td>
+                            <ReportingLabel state={state} />
+                            <small>{ageLabel(node.communication_observation_age_ms)} · As of last refresh</small>
+                          </td>
+                          <td className="tabular-nums">
+                            {hasValidReport
+                              ? <time dateTime={new Date(node.last_seen_ts).toISOString()}>{formatTime(node.last_seen_ts)}</time>
+                              : 'Unavailable'}
+                          </td>
+                          <td>
+                            <StatusBadge variant="neutral" size="sm">{roleLabels[node.role] ?? node.role}</StatusBadge>
+                          </td>
+                          <td>
+                            <LocationLabel
+                              evidence={node.location_evidence ?? 'UNKNOWN'}
+                              zone={node.zone_name || node.current_zone}
+                              isCurrent={currentLocation(node)}
+                            />
+                          </td>
+                          <td className="tabular-nums">
+                            <div className="cp-cell-primary">{batt}</div>
+                            <small className="muted">Heap {heap}</small>
+                          </td>
+                          <td className="cp-col-actions">
+                            <button
+                              type="button"
+                              className="button ghost cp-btn-compact"
+                              aria-label={`Inspect ${node.node_id}`}
+                              onClick={() => setInspectedId(node.node_id)}
+                            >
+                              <Eye size={13} aria-hidden="true" /> Inspect
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="cp-panel-body">
+                <ActionEmptyState
+                  icon={<Search size={20} />}
+                  title="No matching devices"
+                  description={nodes.length ? 'Adjust the registry filters to find other devices.' : 'This site has no device records.'}
+                  actions={
+                    <>
+                      {hasFilters && (
+                        <button
+                          type="button"
+                          className="button secondary cp-btn-compact"
+                          onClick={() => update({ q: '', status: '', role: '', scope: '', page: '' })}
+                        >
+                          Reset registry filters
+                        </button>
+                      )}
+                      {allowCommission && (
+                        <button type="button" className="button primary cp-btn-compact" onClick={() => setCommissionOpen(true)}>
+                          Commission discovered hardware
+                        </button>
+                      )}
+                    </>
+                  }
+                />
+              </div>
+            )}
+
+            <div className="infra-pagination">
+              <Pagination
+                currentPage={page}
+                totalPages={totalPages}
+                pageSize={pageSize}
+                totalItems={matching.length}
+                pageSizeOptions={pageSizes}
+                enableKeyboardNavigation={false}
+                onPageChange={value => update({ page: value === 1 ? '' : String(value) })}
+                onPageSizeChange={value => update({ size: String(value), page: '' })}
+              />
+            </div>
+          </section>
+        </>
+      )}
+
+      {overview && (
+        <ControlPanel aria-labelledby="destinations-heading" className="infra-destinations">
+          <PanelHeader title="Infrastructure tools" titleId="destinations-heading" />
+          <ul>
+            {[navigation.gateways, navigation.sites, navigation.integrations].map(item => {
+              if ('capability' in item && (!can(item.capability) || scopeUnverified || denied)) return null;
+              const Icon = item.icon;
+              return (
+                <li key={item.id}>
+                  <Link to={item.to}>
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </ControlPanel>
+      )}
+
+      {allowCommission && commissionOpen && (
+        <CommissioningModal isOpen onClose={() => setCommissionOpen(false)} />
+      )}
+
+      <SlideOverDrawer
+        isOpen={Boolean(inspectedNode)}
+        onClose={() => setInspectedId(null)}
+        title={inspectedNode?.node_id ?? 'Device'}
+        subtitle={inspectedNode ? `${roleLabels[inspectedNode.role] ?? inspectedNode.role}${inspectedNode.hardware_id ? ` · Hardware ${inspectedNode.hardware_id}` : ''}` : undefined}
+        badge={
+          inspectedNode ? (
+            <ReportingLabel state={reportingStatus(inspectedNode, query.dataUpdatedAt)} />
+          ) : undefined
+        }
+        footer={
+          inspectedNode ? (
+            <>
+              <Link
+                to="/gateways"
+                className="button secondary cp-btn-compact"
+                onClick={() => setInspectedId(null)}
+              >
+                Gateways &amp; diagnostics
+              </Link>
+              <Link
+                to={`/devices/${encodeURIComponent(inspectedNode.node_id)}`}
+                state={{ registrySearch, registrySite: selectedSiteId, registryKey: location.key }}
+                className="button primary cp-btn-compact"
+                onClick={() => {
+                  rememberDeviceFocus(location.key, selectedSiteId, inspectedNode.node_id);
+                  setInspectedId(null);
+                }}
+              >
+                Open full evidence
+              </Link>
+            </>
+          ) : undefined
+        }
+      >
+        {inspectedNode && (() => {
+          const hasReport = validTimestamp(inspectedNode.last_seen_ts) && inspectedNode.last_seen_ts <= query.dataUpdatedAt;
+          return (
+            <div className="cp-drawer-sections">
+              <dl className="cp-drawer-dl">
+                <div>
+                  <dt>Last report</dt>
+                  <dd className="tabular-nums">
+                    {hasReport ? formatTime(inspectedNode.last_seen_ts) : 'Unavailable'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Observation age</dt>
+                  <dd className="tabular-nums">{ageLabel(inspectedNode.communication_observation_age_ms)}</dd>
+                </div>
+                <div>
+                  <dt>Commissioning</dt>
+                  <dd>
+                    {inspectedNode.archived
+                      ? 'Archived'
+                      : inspectedNode.commissioned === true
+                      ? 'Commissioned'
+                      : inspectedNode.commissioned === false
+                      ? 'Not commissioned'
+                      : 'Unknown'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Sensor flag</dt>
+                  <dd>{hasReport && inspectedNode.sensor_ok === true ? 'OK in last report' : 'Unconfirmed'}</dd>
+                </div>
+                <div>
+                  <dt>Battery voltage</dt>
+                  <dd className="tabular-nums">
+                    {hasReport && numberValue(inspectedNode.battery_v) && inspectedNode.battery_v > 0
+                      ? `${inspectedNode.battery_v.toFixed(2)} V`
+                      : 'Unavailable'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Free heap</dt>
+                  <dd className="tabular-nums">
+                    {hasReport && Number.isFinite(inspectedNode.free_heap) && inspectedNode.free_heap > 0
+                      ? `${inspectedNode.free_heap.toLocaleString()} B`
+                      : 'Unavailable'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Temperature</dt>
+                  <dd className="tabular-nums">
+                    {hasReport && numberValue(inspectedNode.latest_temp) ? `${inspectedNode.latest_temp.toFixed(1)} °C` : 'Unavailable'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Humidity</dt>
+                  <dd className="tabular-nums">
+                    {hasReport && numberValue(inspectedNode.latest_hum) ? `${inspectedNode.latest_hum.toFixed(1)} %` : 'Unavailable'}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="cp-drawer-json-block">
+                <h3>Recorded zone</h3>
+                <p className="cp-drawer-zone">
+                  <LocationLabel
+                    evidence={inspectedNode.location_evidence ?? 'UNKNOWN'}
+                    zone={inspectedNode.zone_name || inspectedNode.current_zone}
+                    isCurrent={currentLocation(inspectedNode)}
+                  />
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+      </SlideOverDrawer>
+    </div>
+  );
 }
 
 export function ReportingLabel({ state }: { state: ReportingStatus }) {
-  return <span className={`infra-status infra-status--${state}`}>{reportingLabels[state]}</span>;
+  return (
+    <StatusBadge variant={reportingTone(state)} size="sm" dot>
+      {reportingLabels[state]}
+    </StatusBadge>
+  );
 }
 
 export function InfrastructurePage() {

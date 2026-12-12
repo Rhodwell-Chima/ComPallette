@@ -30,11 +30,38 @@ describe('API error contracts', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('bounds a stalled gateway submission without replaying it automatically', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_path, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const request = platformApi.command({
+        operation_id: '6884df1f-53bd-4ac9-bbf2-87e5a9c4e1e1', gateway_id: 2,
+        kind: 'DIAGNOSTIC', node_id: 'TAG-TEST', expected_version: 1,
+      }, 7);
+      const timedOut = expect(request).rejects.toMatchObject({ status: 408, code: 'REQUEST_TIMEOUT' });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await timedOut;
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends the site parameter required by the gateway registry', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{"gateways":[],"discoveries":[],"devices":[],"commands":[]}'));
     vi.stubGlobal('fetch', fetchMock);
     await platformApi.gateways(7);
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/gateways?site=7', expect.any(Object));
+  });
+
+  it('rejects a registry response carrying another site', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      gateways: [{ site_id: 2 }], discoveries: [], devices: [], commands: [],
+    }))));
+    await expect(platformApi.gateways(7)).rejects.toMatchObject({ code: 'GATEWAY_CONTRACT_MISMATCH' });
   });
 
   it('dispatches commissionDevice with PROVISION kind and structured payload', async () => {
@@ -43,7 +70,7 @@ describe('API error contracts', () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url, init) => {
       capturedUrl = String(url);
       capturedInit = init;
-      return Promise.resolve(new Response(JSON.stringify({ command_id: 'cmd-12345', state: 'QUEUED' }), { status: 201 }));
+      return Promise.resolve(new Response(JSON.stringify({ command_id: '6884df1f-53bd-4ac9-bbf2-87e5a9c4e1e1', state: 'QUEUED' }), { status: 201 }));
     }));
 
     const result = await platformApi.commissionDevice({
@@ -68,6 +95,6 @@ describe('API error contracts', () => {
     expect(parsedBody.zone_id).toBe(3);
     expect(parsedBody.expected_version).toBe(1);
     expect(parsedBody.operation_id).toBe('6884df1f-53bd-4ac9-bbf2-87e5a9c4e1e1');
-    expect(result).toEqual({ command_id: 'cmd-12345', state: 'QUEUED' });
+    expect(result).toEqual({ command_id: '6884df1f-53bd-4ac9-bbf2-87e5a9c4e1e1', state: 'QUEUED' });
   });
 });

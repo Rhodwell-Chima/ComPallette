@@ -52,7 +52,7 @@ describe('CommissioningModal', () => {
 
     const deviceIdInput = screen.getByPlaceholderText('e.g. WEARABLE-105');
     await userEvent.type(deviceIdInput, 'tag-miner-01');
-    expect(deviceIdInput).toHaveValue('TAG-MINER-01');
+    expect(deviceIdInput).toHaveValue('tag-miner-01');
 
     const submitBtn = screen.getByRole('button', { name: 'Commission Device' });
     expect(submitBtn).toBeDisabled();
@@ -65,14 +65,14 @@ describe('CommissioningModal', () => {
       operation_id: expect.any(String),
       gateway_id: 4,
       discovery_id: 10,
-      node_id: 'TAG-MINER-01',
+      node_id: 'tag-miner-01',
       role: 'WEARABLE',
       zone_id: null,
       device_key: undefined,
       expected_version: 3,
-    });
+    }, 1);
 
-    expect(await screen.findByText(/Command cmd-999 · QUEUED/)).toBeInTheDocument();
+    expect(await screen.findByText(/Command cmd-999 · Queued/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View command history' })).toHaveAttribute('href', '/gateways#command-history');
   });
 
@@ -106,12 +106,12 @@ describe('CommissioningModal', () => {
       operation_id: expect.any(String),
       gateway_id: 4,
       discovery_id: 11,
-      node_id: 'ANCHOR-EAST-01',
+      node_id: 'anchor-east-01',
       role: 'ANCHOR',
       zone_id: 7,
       device_key: undefined,
       expected_version: 1,
-    });
+    }, 1);
   });
 
   it('displays error notice when commissioning API fails', async () => {
@@ -140,7 +140,7 @@ describe('CommissioningModal', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Retry same request' }));
     expect(commission.mock.calls[1]).toEqual(commission.mock.calls[0]);
     expect(commission.mock.calls[0][0].device_key).toBe('a'.repeat(64));
-    expect(await screen.findByText(/DEVICE CONFIRMED/)).toBeVisible();
+    expect(await screen.findByText(/Confirmed by device/)).toBeVisible();
     expect(screen.queryByText(/Awaiting device confirmation/)).not.toBeInTheDocument();
   });
 
