@@ -2,7 +2,7 @@
   autoPatchelfHook, fetchurl, mosquitto, docker, docker-compose, source }:
 
 let
-  python = python312.withPackages (ps: [ ps.tkinter ps.pyserial ]);
+  python = python312.withPackages (ps: [ ps.tkinter ps.pyserial ps.qrcode ]);
   esptool = python312Packages.buildPythonApplication {
     pname = "esptool";
     version = "5.3.1";
@@ -41,8 +41,10 @@ in stdenvNoCC.mkDerivation {
   src = lib.fileset.toSource {
     root = source;
     fileset = lib.fileset.unions [
+      (source + "/tools/__init__.py")
       (source + "/tools/compallette_setup.py")
       (source + "/tools/install_gateway_broker_password.py")
+      (source + "/tools/softap_qr_viewer.py")
       (lib.fileset.fileFilter (file: file.hasExt "py") (source + "/tools/setup_wizard"))
     ];
   };
@@ -56,8 +58,13 @@ in stdenvNoCC.mkDerivation {
     makeWrapper ${python}/bin/python "$out/bin/compallette-setup" \
       --set PYTHONPATH "$out/lib/compallette" \
       --prefix PATH : ${lib.makeBinPath [ esptool mklittlefs mosquitto docker docker-compose ]} \
-      --add-flags "-m tools.compallette_setup --native-tools"
+      --add-flags "-P -s -m tools.compallette_setup --native-tools"
+    makeWrapper ${python}/bin/python "$out/bin/compallette-softap-qr" \
+      --set PYTHONPATH "$out/lib/compallette" \
+      --add-flags "-P -s -m tools.softap_qr_viewer"
     "$out/bin/compallette-setup" --help >/dev/null
+    "$out/bin/compallette-softap-qr" --help >/dev/null
+    ${python}/bin/python -P -s -c "import tkinter, serial.tools.list_ports, qrcode"
     ${esptool}/bin/esptool version | grep -F 5.3.1 >/dev/null
     ${esptool}/bin/espefuse --help >/dev/null
     ${mklittlefs}/bin/mklittlefs --version | grep -F 4.0.2 >/dev/null

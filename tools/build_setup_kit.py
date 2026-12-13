@@ -12,6 +12,9 @@ import sys
 import tarfile
 from tempfile import TemporaryDirectory
 
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from tools.setup_wizard.kit import flash_parts, sha256_file
 from tools.setup_wizard.platforms import current
 
@@ -33,6 +36,17 @@ def copy(source, destination):
     shutil.copy2(source, destination)
 
 
+def nix_sources():
+    """Stage only the flake and the sources needed by its two launchers."""
+    sources = [ROOT / name for name in (
+        'flake.nix', 'flake.lock', 'tools/__init__.py', 'tools/compallette_setup.py',
+        'tools/install_gateway_broker_password.py', 'tools/softap_qr_viewer.py',
+    )]
+    sources.extend(path for path in (ROOT / 'tools/setup_wizard').rglob('*')
+                   if path.is_file() and path.suffix in ('.py', '.nix'))
+    return {f'nix/{path.relative_to(ROOT).as_posix()}': path for path in sources}
+
+
 def exported_image_config_ids(image_archive, tags):
     # Engines with the classic image store report config digests as local image IDs.
     with tarfile.open(image_archive) as archive:
@@ -50,7 +64,10 @@ def exported_image_config_ids(image_archive, tags):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    host = current()
+    try:
+        host = current()
+    except ValueError as error:
+        parser.error(str(error))
     parser.add_argument('--platform', choices=['windows', 'linux'], default=host.NAME)
     parser.add_argument('--revision', required=True, help='Git source revision used for the staged images and firmware')
     parser.add_argument('--esp32-build', type=Path, required=True)
@@ -96,11 +113,7 @@ def main():
     if host.OVERLAY:
         staged[host.OVERLAY] = ROOT / host.OVERLAY
         staged['install-desktop-entry'] = ROOT / 'tools/setup_wizard/linux/install-desktop-entry'
-        native_sources = [ROOT / 'flake.nix', ROOT / 'flake.lock', ROOT / 'tools/compallette_setup.py',
-                          ROOT / 'tools/install_gateway_broker_password.py']
-        native_sources.extend(path for path in (ROOT / 'tools/setup_wizard').rglob('*')
-                              if path.is_file() and path.suffix in ('.py', '.nix'))
-        staged.update({f'nix/{path.relative_to(ROOT).as_posix()}': path for path in native_sources})
+        staged.update(nix_sources())
     if not all(path.is_file() for path in staged.values()):
         parser.error('A prepared firmware, tool, or input file is missing.')
 
@@ -119,7 +132,7 @@ def main():
     else:
         docker = host.docker_command()
         for name, alias in zip(('docker-compose.yml', 'docker-compose.mqtt.yml'), tags[2:]):
-            upstream = re.findall(r'^\s*image:\s*(\S+@sha256:[0-9a-f]{64})\s*$', (ROOT / name).read_text(), re.M)
+            upstream = re.findall(r'^\s*image:\s*(\S+@sha256:[0-9a-f]{64})\s*$', (ROOT / name).read_text(encoding='utf-8'), re.M)
             if len(upstream) != 1:
                 parser.error(f'Could not find the pinned upstream image in {name}.')
             subprocess.run([*docker, 'image', 'tag', upstream[0], alias], check=True)
