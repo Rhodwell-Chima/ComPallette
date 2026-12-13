@@ -1,7 +1,7 @@
 """Compile and execute the real portable firmware modules; no device access.
 
 Requires g++, gcc, OpenSSL development headers/libcrypto, and real ArduinoJson
-headers for CommandHandler (the declaration-only runtime stub is insufficient).
+headers for command, enrollment and node configuration tests.
 Run: python tools/run_native_tests.py --arduinojson-include /path/to/ArduinoJson/src
 Without that option, searches ARDUINOJSON_INCLUDE, Arduino IDE user libraries,
 and /usr/local/include or /usr/include. Missing headers fail before compilation;
@@ -21,7 +21,7 @@ def main():
     parser.add_argument('--compiler', default='g++')
     parser.add_argument('--c-compiler', default='gcc')
     parser.add_argument('--arduinojson-include', type=Path,
-                        help='ArduinoJson src directory (6 or 7) for the production CommandHandler test')
+                        help='ArduinoJson src directory (6 or 7) for the firmware tests')
     args = parser.parse_args()
     candidates = [args.arduinojson_include] if args.arduinojson_include else [
         Path(os.environ['ARDUINOJSON_INCLUDE']) if os.environ.get('ARDUINOJSON_INCLUDE') else None,
@@ -50,11 +50,17 @@ def main():
             executable = Path(temporary) / (source.stem + ('.exe' if os.name == 'nt' else ''))
             command = [args.compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror',
                        '-I' + str(root / 'tests/native'), str(source)]
-            if source.stem == 'test_command_handler':
+            if source.stem in {'test_command_handler', 'test_enrollment_store', 'test_node_configuration'}:
                 command[1:1] = ['-I' + str(root / 'tests/native/command_stubs')]
                 command[1:1] = ['-I' + str(arduinojson_include)]
                 # Production uses the v6 compatibility API, deprecated in v7.
                 command.append('-Wno-deprecated-declarations')
+            if source.stem == 'test_node_configuration':
+                command.append(str(root / 'ComPallete/NodeConfigManager.cpp'))
+            if source.stem == 'test_enrollment_store':
+                command += [str(root / 'ComPallete/EnrollmentStore.cpp')]
+                if os.name == 'posix':
+                    command += [str(root / 'ComPallete/TrustFiles.cpp')]
             if source.stem == 'test_zone_tracker':
                 command.append(str(root / 'ComPallete/ZoneTracker.cpp'))
             if source.stem in {'test_priority_store', 'test_priority_store_crypto'}:
@@ -89,6 +95,8 @@ def main():
             ran = None
             if compiled.returncode == 0:
                 run_command = [str(executable)]
+                if source.stem == 'test_enrollment_store':
+                    run_command.append(temporary)
                 if source.stem == 'test_wire_authentication':
                     fixture = json.loads((root / 'tests/fixtures/operational-v3.json').read_text(encoding='utf-8'))
                     assert fixture['fixture_only_key'] == bytes(range(32)).hex()

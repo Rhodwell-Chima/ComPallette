@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include "ReceiptValidation.h"
 #include "CaptureMetadata.h"
+#include "EnrollmentStore.h"
 
 namespace DeviceTrust {
 bool begin();
@@ -20,7 +21,8 @@ bool encodeOperational(JsonDocument& body, String& frame);
 bool verifyPersistenceReceipt(JsonVariantConst frame, const Receipts::Identity& expected);
 int64_t nowMilliseconds();
 Observation::Capture captureEventNow();
-bool provision(const char* hexKey = nullptr, const char* gatewayCredential = nullptr);
-bool wipe();
+Enrollment::Result provision(const char* hexKey = nullptr, const char* gatewayCredential = nullptr);
+Enrollment::Result previewWipe();
+Enrollment::Result wipe();
 void printStatus();
 }

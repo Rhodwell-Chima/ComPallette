@@ -8,6 +8,15 @@
 
 static const char* const MQTT_TAG = "CP_MQTT";
 
+bool MqttUplink::stop() {
+  if (client && esp_mqtt_client_destroy(client) != ESP_OK) return false;
+  client = nullptr;
+  connected = false;
+  if (incoming) vQueueDelete(incoming);
+  incoming = nullptr;
+  return true;
+}
+
 bool MqttUplink::begin(const String& uri, const String& gateway, const String& credential) {
   if (!DeviceTrust::ready() || !uri.startsWith("mqtts://")) {
     ESP_LOGE(MQTT_TAG, "MQTT requires local trust and a TLS endpoint");

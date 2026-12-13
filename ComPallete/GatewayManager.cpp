@@ -37,6 +37,16 @@ GatewayManager::GatewayManager()
 
 GatewayManager::~GatewayManager() {}
 
+bool GatewayManager::stopForMaintenance() {
+  if (!m_mqtt.stop()) return false;
+#if ENABLE_WEBSOCKET_UPLINK
+  if (m_wsInitialized) m_wsClient.disconnect();
+#endif
+  m_apiKey.clear();
+  m_state = GW_STATE_DISCONNECTED;
+  return true;
+}
+
 bool GatewayManager::begin(
   const char* ssid,
   const char* password,
@@ -45,6 +55,7 @@ bool GatewayManager::begin(
   const char* deviceId,
   uint8_t meshChannel
 ) {
+  if (!DeviceTrust::ready()) return false;
   m_ssid = (ssid && strlen(ssid) > 0) ? ssid : UPLINK_WIFI_SSID;
   m_password = password ? password : UPLINK_WIFI_PASSWORD;
   m_backendUrl = (backendUrl && strlen(backendUrl) > 0) ? backendUrl : BACKEND_BASE_URL;
@@ -96,6 +107,7 @@ const char* GatewayManager::getStateString() const {
 }
 
 void GatewayManager::handleIncomingMeshPacket(uint32_t, const String& rawMsg) {
+  if (!DeviceTrust::ready()) return;
   MessageEnvelope env{};
   TelemetryData telem{};
   AlertData alert{};
@@ -193,6 +205,7 @@ void GatewayManager::handleWsEvent(WStype_t type, uint8_t * payload, size_t leng
 #endif
 
 void GatewayManager::update() {
+  if (!DeviceTrust::ready() || m_apiKey.length() < 32) return;
   uint32_t now = millis();
 
   // 1. Observe the painlessMesh-managed station connection (every 1500ms).

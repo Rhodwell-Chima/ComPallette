@@ -24,7 +24,6 @@ struct NodeConfig {
   char      uplink_ssid[32];           // Surface Wi-Fi SSID (Gateway role only)
   char      uplink_password[64];       // Surface Wi-Fi Password (Gateway role only)
   char      backend_url[64];           // REST API URL
-  char      backend_api_key[64];       // Gateway device credential
   float     co_warning_ppm;            // Configured project warning threshold (ppm)
   float     co_critical_ppm;           // Configured project critical threshold (ppm)
   float     co_warning_reset_ppm;      // Explicit hysteresis reset below warning
@@ -53,8 +52,8 @@ public:
   // sequence blocks in NVS to limit flash wear while preventing reuse.
   uint32_t nextSequence();
 
-  // Erase all persistent configurations (Factory Reset)
-  void clear();
+  // Clear only node configuration. Alarms and sequence reservations live separately.
+  bool clear();
 
   // Enter SoftAP setup mode (unprovisions node so portal starts, preserving current parameters)
   void enterSetupMode(bool localReport = false);
@@ -74,9 +73,10 @@ public:
   const char* getUplinkSsid() const { return _config.uplink_ssid; }
   const char* getUplinkPassword() const { return _config.uplink_password; }
   const char* getBackendUrl() const { return _config.backend_url; }
-  const char* getBackendApiKey() const { return _config.backend_api_key; }
+  const char* getBackendApiKey() const { return _gatewayCredential; }
 
   // Only the protected local file loader supplies gateway credentials.
+  void clearGatewayCredential() { memset(_gatewayCredential, 0, sizeof(_gatewayCredential)); }
   bool loadGatewayCredential(const char* credential);
 
   // Print diagnostic summary to Serial
@@ -86,6 +86,7 @@ private:
   Preferences _prefs;
   Preferences _sequencePrefs;
   NodeConfig  _config;
+  char _gatewayCredential[64]{};  // RAM only, never included in config snapshots.
   uint32_t _sequenceNext;
   uint32_t _sequenceReservedThrough;
   bool _sequenceReady;

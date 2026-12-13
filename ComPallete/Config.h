@@ -200,7 +200,7 @@ inline NodeRole stringToNodeRole(const char* str) {
 #define UPLINK_WIFI_PASSWORD ""
 #define BACKEND_BASE_URL "https://compallete.local"
 #define BACKEND_TIMEOUT_MS      4000       // HTTP request timeout in ms
-#define BACKEND_DEFAULT_API_KEY ""
+// Gateway credentials are loaded only from the validated LittleFS bundle.
 
 // Backend API REST & WebSocket endpoints
 #define ENDPOINT_TELEMETRY      "/api/v1/telemetry"

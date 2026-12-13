@@ -13,6 +13,7 @@ class MqttUplink {
 public:
   bool begin(const String& uri, const String& gateway, const String& credential);
   void update(OfflineBuffer& buffer, std::function<void(const String&)> downlink);
+  bool stop();
   bool isConnected() const { return connected; }
 private:
   struct Incoming { char topic[160]; char body[2049]; };

@@ -3,19 +3,37 @@
 #include "NodeConfigManager.h"
 #include "Config.h"
 #include "WireAuthentication.h"
-#include "EnrollmentValidation.h"
+#include "TrustFiles.h"
+#include <esp_littlefs.h>
+#include <esp_partition.h>
 #include <LittleFS.h>
 #include <mbedtls/md.h>
 #include <esp_timer.h>
 #include <esp_system.h>
 #include <sys/time.h>
 #include <freertos/FreeRTOS.h>
-#include <fcntl.h>
-#include <unistd.h>
-
-static const char* const TRUST_TAG = "CP_TRUST";
-
 namespace {
+using Enrollment::Result;
+TrustFiles storage("/littlefs");
+bool gatewayLoaded = false;
+char boundNode[24] = {};
+Result mountTrust() {
+  if (!esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "spiffs"))
+    return Result::MissingPartition;
+  return esp_littlefs_mounted("spiffs") || LittleFS.begin(false, "/littlefs", 10, "spiffs")
+    ? Result::Ready : Result::MountFailed;
+}
+Enrollment::Identity currentIdentity() {
+  return {nodeConfigManager.getChipId(), nodeConfigManager.getDeviceId(),
+          nodeConfigManager.getRole() == ROLE_GATEWAY};
+}
+const char* fileStatus(const char* name) {
+  switch (storage.probe(name)) {
+    case Enrollment::FileState::Present: return "EXISTS";
+    case Enrollment::FileState::Absent: return "NOT FOUND";
+    default: return "INSPECTION FAILED";
+  }
+}
 uint8_t key[32] = {};
 char installationId[37] = {};
 char bootChallenge[33] = {};
@@ -32,20 +50,15 @@ void publishEnrollmentClockState(bool enrolled) {
   portEXIT_CRITICAL(&clockMux);
 }
 
-bool writeNewTrustFile(const char* path, const JsonDocument& document) {
-  // Exclusive creation preserves existing material, including damaged files.
-  // A partial new file is retained for explicit maintenance, never replaced.
-  String encoded;
-  if (!serializeJson(document, encoded)) return false;
-  const int descriptor = ::open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
-  if (descriptor < 0) return false;
-  FILE* stream = fdopen(descriptor, "w");
-  if (!stream) { ::close(descriptor); return false; }
-  bool ok = fwrite(encoded.c_str(), 1, encoded.length(), stream) == encoded.length();
-  if (fflush(stream) != 0) ok = false;
-  if (fsync(descriptor) != 0) ok = false;
-  if (fclose(stream) != 0) ok = false;
-  return ok;
+void deactivate() {
+  configured = false;
+  publishEnrollmentClockState(false);
+  memset(key, 0, sizeof(key));
+  memset(bootChallenge, 0, sizeof(bootChallenge));
+  memset(syncChallenge, 0, sizeof(syncChallenge));
+  installationId[0] = boundNode[0] = 0;
+  gatewayLoaded = false;
+  nodeConfigManager.clearGatewayCredential();
 }
 void nonce(char* output) {
   uint8_t bytes[16]; esp_fill_random(bytes, sizeof(bytes));
@@ -57,124 +70,79 @@ bool digest(const String& input, char* output) {
 }
 
 bool DeviceTrust::begin() {
-  configured = false;
-  memset(key, 0, sizeof(key));
-  installationId[0] = '\0';
-  publishEnrollmentClockState(false);
-  if (!LittleFS.begin(false)) return false; // Preserve trust and events on mount failure.
-
-  File file = LittleFS.open("/device-trust.json", "r");
-  StaticJsonDocument<1024> document;
-  if (!file || deserializeJson(document, file)) {
-    if (file) file.close();
+  deactivate();
+  Enrollment::Material material;
+  Result result = mountTrust();
+  const auto id = currentIdentity();
+  if (result == Result::Ready) result = Enrollment::inspect(storage, id, material);
+  if (result != Result::Ready) {
+    Serial.printf("[TRUST] %s\n", Enrollment::diagnostic(result));
     return false;
   }
-  file.close();
-  const String hardware = document["hardware_id"] | "";
-  const String installation = document["installation_id"] | "";
-  const String hex = document["key"] | "";
-  if (hardware != nodeConfigManager.getChipId() || !Enrollment::installation(installation.c_str())
-      || !document["site_id"].is<int>() || document["site_id"].as<int>() <= 0
-      || !Enrollment::decodeKey(hex.c_str(), key)) return false;
-  strlcpy(installationId, installation.c_str(), sizeof(installationId));
-  nonce(bootChallenge);
-  if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
-    File credentials = LittleFS.open("/gateway-credentials.json", "r");
-    StaticJsonDocument<768> gateway;
-    if (!credentials || deserializeJson(gateway, credentials)
-        || String(gateway["installation_id"] | "") != installation
-        || String(gateway["hardware_id"] | "") != hardware
-        || gateway["site_id"].as<int>() != document["site_id"].as<int>()
-        || String(gateway["node_id"] | "") != nodeConfigManager.getDeviceId()
-        || !Enrollment::gatewayCredential(gateway["credential"] | "")) {
-      if (credentials) credentials.close();
-      return false;
-    }
-    credentials.close();
-    if (!nodeConfigManager.loadGatewayCredential(gateway["credential"] | "")) return false;
-
-    // TLS needs a local wall clock before the first broker connection. Certificate
-    // checks remain enabled. Only the configured on-site host is queried.
-    const char* host = document["ntp_host"] | "";
-    if (*host) configTime(0, 0, host);
+  if (id.gateway) {
+    if (!nodeConfigManager.loadGatewayCredential(material.credential)) return false;
+    gatewayLoaded = true;
+    strlcpy(boundNode, id.node, sizeof(boundNode));
+    if (*material.ntp) configTime(0, 0, material.ntp);
   }
+  memcpy(key, material.key, sizeof(key));
+  strlcpy(installationId, material.installation, sizeof(installationId));
+  nonce(bootChallenge);
   configured = true;
   publishEnrollmentClockState(true);
   return true;
 }
 
-bool DeviceTrust::provision(const char* hexKey, const char* gatewayCredential) {
-  const char* chip = nodeConfigManager.getChipId();
-  uint8_t validated[32];
-  if (!Enrollment::decodeKey(hexKey, validated) || !Enrollment::installation(DEFAULT_INSTALLATION_ID)) {
-    Serial.println("[TRUST ERROR] Explicit 64-hex-character key and valid installation UUID required.");
-    return false;
-  }
-  if (nodeConfigManager.getRole() == ROLE_GATEWAY && !Enrollment::gatewayCredential(gatewayCredential)) {
-    Serial.println("[TRUST ERROR] Explicit 32-63 character gateway credential required (letters, digits, _ or -).");
-    return false;
-  }
-  if (!LittleFS.begin(false)) return false;
-  if (LittleFS.exists("/device-trust.json") || LittleFS.exists("/gateway-credentials.json")) {
-    Serial.println("[TRUST ERROR] Enrollment material exists; preserve it and use authorized re-enrollment maintenance.");
-    return false;
-  }
-  StaticJsonDocument<512> doc;
-  doc["hardware_id"] = chip;
-  doc["site_id"] = DEFAULT_SITE_ID;
-  doc["installation_id"] = DEFAULT_INSTALLATION_ID;
-  doc["key"] = hexKey;
-  doc["ntp_host"] = DEFAULT_NTP_HOST;
-  if (!writeNewTrustFile("/littlefs/device-trust.json", doc)) return false;
-  Serial.printf("[TRUST] Written /device-trust.json for hardware %s (site %d)\n", chip, DEFAULT_SITE_ID);
-
-  if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
-    StaticJsonDocument<512> gwdoc;
-    gwdoc["installation_id"] = DEFAULT_INSTALLATION_ID;
-    gwdoc["site_id"] = DEFAULT_SITE_ID;
-    gwdoc["hardware_id"] = chip;
-    gwdoc["node_id"] = nodeConfigManager.getDeviceId();
-    gwdoc["credential_version"] = 1;
-    gwdoc["credential"] = gatewayCredential;
-    if (!writeNewTrustFile("/littlefs/gateway-credentials.json", gwdoc)) return false;
-    Serial.printf("[TRUST] Written /gateway-credentials.json for gateway %s\n", nodeConfigManager.getDeviceId());
-  }
-
-  return begin();
+Enrollment::Result DeviceTrust::provision(const char* hexKey, const char* gatewayCredential) {
+  const Result mount = mountTrust();
+  if (mount != Result::Ready) return mount;
+  return Enrollment::provision(storage, currentIdentity(),
+    {DEFAULT_INSTALLATION_ID, DEFAULT_SITE_ID, DEFAULT_NTP_HOST}, hexKey, gatewayCredential);
 }
 
-bool DeviceTrust::wipe() {
-  if (!LittleFS.begin(false)) return false;
-  LittleFS.remove("/device-trust.json");
-  LittleFS.remove("/gateway-credentials.json");
-  configured = false;
-  publishEnrollmentClockState(false);
-  installationId[0] = '\0';
-  memset(key, 0, sizeof(key));
-  Serial.println("[TRUST] Trust credentials wiped from LittleFS.");
-  return true;
+Enrollment::Result DeviceTrust::previewWipe() {
+  const Result mount = mountTrust();
+  return mount == Result::Ready ? Enrollment::previewRemoval(storage) : mount;
+}
+
+Enrollment::Result DeviceTrust::wipe() {
+  const Result result = previewWipe();
+  if (result != Result::Ready) return result;
+  deactivate();
+  return Enrollment::removeTrust(storage);
 }
 
 void DeviceTrust::printStatus() {
-  Serial.println("\n+--------------------------------------------------------------+");
-  Serial.println("|               LOCAL DEVICE TRUST & ENROLLMENT                |");
-  Serial.println("+--------------------------------------------------------------+");
-  Serial.printf("  Enrollment State : %s\n", configured ? "ENROLLED & ACTIVE" : "UNENROLLED / MISSING");
-  Serial.printf("  Hardware Chip ID : %s\n", nodeConfigManager.getChipId());
-  Serial.printf("  Installation ID  : %s\n", configured ? installationId : "(none)");
-  Serial.printf("  Boot Nonce       : %s\n", configured ? bootChallenge : "(none)");
-  Serial.printf("  Clock Status     : %s (Now: %lld s)\n", clockValid() ? "SYNCHRONIZED" : "UNSYNCHRONIZED", (long long)nowSeconds());
-  if (LittleFS.begin(false)) {
-    Serial.printf("  LittleFS Storage : %u KB total, %u KB used\n",
-                  (unsigned)(LittleFS.totalBytes() / 1024), (unsigned)(LittleFS.usedBytes() / 1024));
-    Serial.printf("  /device-trust    : %s\n", LittleFS.exists("/device-trust.json") ? "EXISTS" : "NOT FOUND");
-    Serial.printf("  /gateway-cred    : %s\n", LittleFS.exists("/gateway-credentials.json") ? "EXISTS" : "NOT FOUND");
-  } else {
-    Serial.println("  LittleFS Storage : NOT MOUNTED");
-  }
-  Serial.println("+--------------------------------------------------------------+\n");
+  const auto id = currentIdentity();
+  Serial.println("\n----- LOCAL DEVICE TRUST & ENROLLMENT -----");
+  Serial.printf("  Enrollment State : %s\n", ready() ? "ENROLLED & ACTIVE" : "INACTIVE");
+  Serial.printf("  Hardware Chip ID : %s\n  Node ID / Role   : %s (%s)\n",
+                id.hardware, id.node, nodeRoleToString(nodeConfigManager.getRole()));
+  Serial.printf("  Commissioned     : %s\n", nodeConfigManager.isProvisioned() ? "YES" : "NO");
+  Serial.printf("  Installation ID  : %s\n", ready() ? installationId : "(none)");
+  Serial.printf("  Boot Nonce       : %s\n", ready() ? bootChallenge : "(none)");
+  Serial.printf("  Clock Status     : %s\n", clockValid() ? "SYNCHRONIZED" : "UNSYNCHRONIZED");
+  Result result = mountTrust();
+  if (result == Result::Ready) {
+    size_t total = 0, used = 0;
+    if (esp_littlefs_info("spiffs", &total, &used) == ESP_OK && total && used <= total)
+      Serial.printf("  LittleFS Storage : %u KB total, %u KB used (spiffs)\n", unsigned(total/1024), unsigned(used/1024));
+    else Serial.println("  LittleFS Storage : MOUNTED, usage unknown");
+    Serial.printf("  /device-trust    : %s\n  /gateway-cred    : %s\n", fileStatus(Enrollment::DeviceFile), fileStatus(Enrollment::GatewayFile));
+    Serial.printf("  /mqtt-ca.pem     : %s\n  /http-ca.pem     : %s\n", fileStatus("/mqtt-ca.pem"), fileStatus("/http-ca.pem"));
+    Enrollment::Material material;
+    result = Enrollment::inspect(storage, id, material);
+    if (result == Result::Ready) {
+      Serial.printf("  Stored site      : %d\n", material.site);
+      if (!ready()) Serial.println("  Restart to activate the validated files.");
+    }
+  } else Serial.println("  LittleFS Storage : NOT MOUNTED");
+  Serial.printf("  Local check      : %s\n\n", Enrollment::diagnostic(result));
 }
-bool DeviceTrust::ready() { return configured; }
+bool DeviceTrust::ready() {
+  return configured && gatewayLoaded == (nodeConfigManager.getRole() == ROLE_GATEWAY)
+    && (!gatewayLoaded || !strcmp(boundNode, nodeConfigManager.getDeviceId()));
+}
 const char* DeviceTrust::installation() { return installationId; }
 const char* DeviceTrust::hardware() { return nodeConfigManager.getChipId(); }
 const char* DeviceTrust::bootNonce() { return bootChallenge; }
@@ -199,7 +167,7 @@ Observation::Capture DeviceTrust::captureEventNow() {
   return Observation::capture(snapshot, uptime);
 }
 bool DeviceTrust::sign(JsonDocument& body, JsonObject frame) {
-  if (!configured) return false;
+  if (!ready()) return false;
   body["installation_id"] = installationId;
   body["hardware_id"] = nodeConfigManager.getChipId();
   body["boot_nonce"] = bootChallenge;
@@ -214,7 +182,7 @@ bool DeviceTrust::sign(JsonDocument& body, JsonObject frame) {
   return true;
 }
 bool DeviceTrust::encodeOperational(JsonDocument& body, String& output) {
-  if (!configured) return false;
+  if (!ready()) return false;
   body["ver"] = 3;
   // Capture metadata is frozen by event creation, not by transmission/replay.
   if (!body["capture_uptime_ms"].is<uint64_t>() || !body["clock_quality"].is<const char*>()
@@ -227,7 +195,7 @@ bool DeviceTrust::encodeOperational(JsonDocument& body, String& output) {
   return serializeJson(frame, output) > 0;
 }
 void DeviceTrust::clockRequest(JsonObject payload) {
-  if (!configured) return;
+  if (!ready()) return;
   nonce(syncChallenge); requestAt = millis();
   StaticJsonDocument<512> body;
   body["kind"] = "TIME_REQUEST";
@@ -235,7 +203,7 @@ void DeviceTrust::clockRequest(JsonObject payload) {
   sign(body, payload["clock_request"].to<JsonObject>());
 }
 bool DeviceTrust::verifyPersistenceReceipt(JsonVariantConst frame, const Receipts::Identity& expected) {
-  if (!configured || !expected.installation || !expected.hardware || !expected.sender
+  if (!ready() || !expected.installation || !expected.hardware || !expected.sender
       || strcmp(expected.installation, installationId) || strcmp(expected.hardware, nodeConfigManager.getChipId())
       || strcmp(expected.sender, nodeConfigManager.getDeviceId())
       || !frame["signed_body"].is<const char*>() || !frame["mac"].is<const char*>()) return false;
@@ -253,7 +221,7 @@ bool DeviceTrust::verifyPersistenceReceipt(JsonVariantConst frame, const Receipt
   return Receipts::matches(expected, actual);
 }
 bool DeviceTrust::decode(JsonVariantConst frame, JsonDocument& body) {
-  if (!configured || !frame["signed_body"].is<const char*>() || !frame["mac"].is<const char*>()) return false;
+  if (!ready() || !frame["signed_body"].is<const char*>() || !frame["mac"].is<const char*>()) return false;
   String encoded = frame["signed_body"].as<String>();
   String supplied = frame["mac"].as<String>();
   if (encoded.length() > 1536 || supplied.length() != 64) return false;

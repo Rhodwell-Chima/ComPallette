@@ -49,6 +49,7 @@ public:
 
   // Periodic non-blocking tick called from main loop or scheduler
   void update();
+  bool stopForMaintenance();
 
   // Ingests an incoming mesh packet, identifies priority, and enqueues to buffer
   void handleIncomingMeshPacket(uint32_t fromNodeId, const String& rawMsg);

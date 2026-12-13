@@ -11,9 +11,8 @@ static const char* const CONFIG_TAG = "CP_CONFIG";
 // Global configuration manager instance
 NodeConfigManager nodeConfigManager;
 
-NodeConfigManager::NodeConfigManager() : _sequenceNext(1), _sequenceReservedThrough(0), _sequenceReady(false) {
-  memset(&_config, 0, sizeof(_config));
-}
+NodeConfigManager::NodeConfigManager()
+    : _config{}, _sequenceNext(1), _sequenceReservedThrough(0), _sequenceReady(false) {}
 
 void NodeConfigManager::initHardwareIdentity() {
   uint8_t mac[6];
@@ -109,8 +108,6 @@ bool NodeConfigManager::load() {
 
     String api = _prefs.getString("api_url", BACKEND_BASE_URL);
     strncpy(_config.backend_url, api.c_str(), sizeof(_config.backend_url) - 1);
-    String apiKey = _prefs.getString("api_key", BACKEND_DEFAULT_API_KEY);
-    strncpy(_config.backend_api_key, apiKey.c_str(), sizeof(_config.backend_api_key) - 1);
 
     _config.co_warning_ppm = _prefs.getFloat("co_warn", CO_THRESHOLD_WARNING_PPM);
     _config.co_critical_ppm = _prefs.getFloat("co_crit", CO_THRESHOLD_CRITICAL_PPM);
@@ -148,8 +145,6 @@ bool NodeConfigManager::load() {
 
     String api = _prefs.getString("api_url", BACKEND_BASE_URL);
     strncpy(_config.backend_url, api.c_str(), sizeof(_config.backend_url) - 1);
-    String apiKey = _prefs.getString("api_key", BACKEND_DEFAULT_API_KEY);
-    strncpy(_config.backend_api_key, apiKey.c_str(), sizeof(_config.backend_api_key) - 1);
 
     _config.co_warning_ppm = _prefs.getFloat("co_warn", CO_THRESHOLD_WARNING_PPM);
     _config.co_critical_ppm = _prefs.getFloat("co_crit", CO_THRESHOLD_CRITICAL_PPM);
@@ -176,11 +171,6 @@ bool NodeConfigManager::load() {
     _config.co_critical_ppm = record["co_crit"] | CO_THRESHOLD_CRITICAL_PPM;
     _config.co_warning_reset_ppm = record["co_warn_reset"] | (_config.co_warning_ppm * 0.8f);
     _config.co_critical_reset_ppm = record["co_crit_reset"] | (_config.co_critical_ppm * 0.9f);
-    if (record.containsKey("api_key") && strlen(record["api_key"] | "") >= 32) {
-      strlcpy(_config.backend_api_key, record["api_key"], sizeof(_config.backend_api_key));
-    } else if (strlen(_config.backend_api_key) < 32) {
-      strlcpy(_config.backend_api_key, BACKEND_DEFAULT_API_KEY, sizeof(_config.backend_api_key));
-    }
   }
 
   // One NVS value makes the commissioned identity atomic across power loss.
@@ -221,7 +211,6 @@ bool NodeConfigManager::save(const NodeConfig& cfg, bool localReport) {
   record["co_crit"] = cfg.co_critical_ppm;
   record["co_warn_reset"] = cfg.co_warning_reset_ppm;
   record["co_crit_reset"] = cfg.co_critical_reset_ppm;
-  record["api_key"] = cfg.backend_api_key;
   String encoded;
   if (record.overflowed() || !serializeJson(record, encoded)
       || _prefs.putString("config_v2", encoded) != encoded.length()) {
@@ -272,15 +261,16 @@ bool NodeConfigManager::setAssignment(const char* deviceId, NodeRole role, const
   return true;
 }
 
-void NodeConfigManager::clear() {
-  if (!_prefs.clear()) { Serial.println("[NVS] Reset failed; stored configuration retained."); return; }
+bool NodeConfigManager::clear() {
+  if (!_prefs.clear()) { Serial.println("[NVS] Reset failed; stored configuration retained."); return false; }
   _config.is_provisioned = false;
   _config.mesh_configured = false;
-  _prefs.putBool("mesh_ready", false);
+  clearGatewayCredential();
   snprintf(_config.device_id, sizeof(_config.device_id), "PROV-%s", _config.chip_id);
   _config.role = ROLE_WEARABLE;
   strncpy(_config.zone_id, "UNASSIGNED", sizeof(_config.zone_id) - 1);
-  Serial.println("\n[NVS] FACTORY RESET: All persistent parameters wiped. Node uncommissioned.");
+  Serial.println("\n[NVS] Node configuration cleared. Trust, alarms and event sequences preserved.");
+  return true;
 }
 
 void NodeConfigManager::enterSetupMode(bool localReport) {
@@ -302,7 +292,7 @@ void NodeConfigManager::enterSetupMode(bool localReport) {
 
 bool NodeConfigManager::loadGatewayCredential(const char* credential) {
   if (!Enrollment::gatewayCredential(credential)) return false;
-  strlcpy(_config.backend_api_key, credential, sizeof(_config.backend_api_key));
+  strlcpy(_gatewayCredential, credential, sizeof(_gatewayCredential));
   return true;
 }
 

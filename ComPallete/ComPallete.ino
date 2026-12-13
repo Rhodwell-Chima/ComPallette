@@ -104,7 +104,7 @@ static bool retainPriorityEvent(const String& packet, MessageType type) {
   return true;
 }
 static void updateOriginDelivery() {
-  if (!g_originEnabled || captivePortal.isActive()) return;
+  if (!g_originEnabled || !DeviceTrust::ready() || captivePortal.isActive()) return;
   static bool checked = false;
   static uint32_t lastCheck = 0;
   static size_t nextIndex = 0;
@@ -614,13 +614,13 @@ void printHelpMenu() {
   Serial.println("  testpost        - Verify a heartbeat using explicitly selected HTTP recovery");
   Serial.println("  trust           - Display device trust enrollment status & LittleFS details");
   Serial.println("  trust-init <64-hex-key> [gateway-credential] - Explicit new local enrollment");
-  Serial.println("  trust-wipe      - Wipe device trust credentials from LittleFS");
+  Serial.println("  trust-wipe      - Preview removal of local enrollment and show confirmation");
   Serial.println("  buffer          - Display store-and-forward queue depths & drop counters");
   Serial.println("  buffer-archive <installation UUID> - Preserve old queue for cutover (export archive afterward)");
   Serial.println("  api [url]       - View or set the backend REST API URL in NVS");
-  Serial.println("  key [token]     - View or set the 32+ character gateway API key in NVS");
+  Serial.println("  key             - Check if a gateway credential is loaded (read-only)");
   Serial.println("  uplink [ssid] [pass] - View or set uplink Wi-Fi credentials in NVS");
-  Serial.println("  reset           - Factory reset all persistent NVS settings");
+  Serial.println("  reset           - Clear node configuration only; keep trust, alarms and sequences");
   Serial.println("  reboot          - Perform a software restart of the ESP32");
   Serial.println("+--------------------------------------------------------------+\n");
 }
@@ -725,6 +725,76 @@ void printBootDiagnostics() {
   }
 }
 
+static void restartAfterMaintenance() {
+  Serial.println("[CLI] Restarting to reload enrollment and delivery state.");
+  Serial.flush();
+  delay(100);
+  ESP.restart();
+}
+
+static void handleTrustInit(char* args) {
+  const bool gateway = nodeConfigManager.getRole() == ROLE_GATEWAY;
+  char *key, *credential;
+  auto result = Enrollment::arguments(args, gateway, key, credential);
+  if (result != Enrollment::Result::Ready) {
+    Serial.printf("[TRUST] %s\n", Enrollment::diagnostic(result));
+    Serial.printf("  Hardware %s | %s | node %s\n", nodeConfigManager.getChipId(),
+                  nodeRoleToString(nodeConfigManager.getRole()), nodeConfigManager.getDeviceId());
+    Serial.printf("  Usage: trust-init <64-hex-device-key>%s\n", gateway ? " <gateway-credential>" : "");
+    if (gateway) Serial.println("  Gateway credential: 32-63 letters, digits, _ or -.");
+    Serial.println("  Use the matching backend enrollment bundle. Check role and ID with status.");
+    return;
+  }
+  result = DeviceTrust::provision(key, credential);
+  Serial.printf("[TRUST] %s\n", Enrollment::diagnostic(result));
+  if (result == Enrollment::Result::Ready) restartAfterMaintenance();
+}
+
+static Enrollment::Result previewTrustRemoval() {
+  if (!gatewayManager.getBuffer().isEmpty() || !originPriorityBuffer.isEmpty())
+    return Enrollment::Result::QueuePresent;
+  return DeviceTrust::previewWipe();
+}
+
+static void handleTrustWipe(char* args) {
+  static bool armed = false;
+  static uint32_t previewAt = 0;
+  const char* chip = nodeConfigManager.getChipId();
+  args += strspn(args, " \t");
+  if (!*args) {
+    DeviceTrust::printStatus();
+    const auto result = previewTrustRemoval();
+    armed = result == Enrollment::Result::Ready;
+    if (!armed) {
+      Serial.printf("[TRUST] %s\n", Enrollment::diagnostic(result));
+      return;
+    }
+    previewAt = millis();
+    Serial.println("  Removes /device-trust.json and /gateway-credentials.json only. Reboot follows.");
+    Serial.printf("  To confirm within 60 seconds: trust-wipe confirm %s\n", chip);
+    return;
+  }
+  const bool confirmed = armed && uint32_t(millis() - previewAt) < 60000 && Enrollment::confirmation(args, chip);
+  armed = false;
+  if (!confirmed) {
+    Serial.println("[TRUST] Confirmation invalid or expired. Run trust-wipe to preview.");
+    return;
+  }
+  const auto check = previewTrustRemoval();
+  if (check != Enrollment::Result::Ready) {
+    Serial.printf("[TRUST] %s\n", Enrollment::diagnostic(check));
+    return;
+  }
+  if (!gatewayManager.stopForMaintenance()) {
+    Serial.println("[TRUST] Could not stop gateway. Credentials preserved.");
+    restartAfterMaintenance();
+    return;
+  }
+  const auto result = DeviceTrust::wipe();
+  Serial.printf("[TRUST] %s\n", Enrollment::diagnostic(result));
+  restartAfterMaintenance();
+}
+
 void handleSerialCLI() {
   static char cliBuf[1024];
   static size_t cliIndex = 0;
@@ -734,6 +804,7 @@ void handleSerialCLI() {
     char c = Serial.read();
     if (c == '\r' || c == '\n') {
       if (discardLine) {
+        Serial.println("[CLI ERROR] Invalid or oversized command discarded.");
         memset(cliBuf, 0, sizeof(cliBuf));
         cliIndex = 0;
         discardLine = false;
@@ -741,10 +812,11 @@ void handleSerialCLI() {
       }
       if (cliIndex == 0) continue;
       cliBuf[cliIndex] = '\0';
+      cliIndex = 0;  // Early returns must not append the next command to this one.
 
       // Trim leading spaces
       char* cmd = cliBuf;
-      while (*cmd == ' ') cmd++;
+      cmd += strspn(cmd, " \t");
 
       if (strcmp(cmd, "setup-info-v1") == 0) {
         printUsbSetupStatus();
@@ -783,7 +855,11 @@ void handleSerialCLI() {
         runI2CScan();
         runWiFiScan();
       } else if (strncmp(cmd, "role ", 5) == 0) {
-        int r = atoi(cmd + 5);
+        if (!captivePortal.isActive()) {
+          Serial.println("[CLI] Use setup before changing role to stop active delivery.");
+          return;
+        }
+        int r = strlen(cmd + 5) == 1 ? cmd[5] - '0' : -1;
         if (r >= 0 && r <= 2) {
           NodeConfig cfg = nodeConfigManager.get();
           cfg.role = (NodeRole)r;
@@ -795,9 +871,14 @@ void handleSerialCLI() {
       } else if (strncmp(cmd, "id ", 3) == 0) {
         char* newId = cmd + 3;
         while (*newId == ' ') newId++;
-        if (strlen(newId) > 0) {
+        if (!captivePortal.isActive() || !*newId || strlen(newId) >= sizeof(NodeConfig::device_id) ||
+            strspn(newId, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(newId)) {
+          Serial.println("[CLI] Use setup before changing ID. ID requires 1-23 letters, digits, _ or -.");
+          return;
+        }
+        {
           NodeConfig cfg = nodeConfigManager.get();
-          strncpy(cfg.device_id, newId, sizeof(cfg.device_id) - 1);
+          strlcpy(cfg.device_id, newId, sizeof(cfg.device_id));
           if (!nodeConfigManager.save(cfg, true)) return;
           Serial.printf("[CLI] Device ID updated to: %s\n", cfg.device_id);
         }
@@ -894,7 +975,7 @@ void handleSerialCLI() {
             Serial.println("[CLI ERROR] Test heartbeat was not accepted. Inspect the response above; Verify the protected local credential bundle and gateway activation.");
           }
         }
-      } else if (strncmp(cmd, "api", 3) == 0) {
+      } else if (Enrollment::command(cmd, "api")) {
         char* newApi = cmd + 3;
         while (*newApi == ' ') newApi++;
         if (strlen(newApi) > 0) {
@@ -906,25 +987,9 @@ void handleSerialCLI() {
           Serial.printf("[CLI] Current Backend URL: %s\n", nodeConfigManager.getBackendUrl());
           Serial.println("  Usage: api <url> (e.g., api http://innovation-hub03.local:8000)");
         }
-      } else if (strncmp(cmd, "key", 3) == 0 || strncmp(cmd, "apikey", 6) == 0) {
-        char* newKey = strchr(cmd, ' ');
-        if (newKey) {
-          while (*newKey == ' ') newKey++;
-        }
-        if (newKey && strlen(newKey) > 0) {
-          if (strlen(newKey) >= 32 && strlen(newKey) < sizeof(NodeConfig::backend_api_key)) {
-            NodeConfig cfg = nodeConfigManager.get();
-            strncpy(cfg.backend_api_key, newKey, sizeof(cfg.backend_api_key) - 1);
-            if (!nodeConfigManager.save(cfg, true)) return;
-            Serial.println("[CLI] Gateway API key updated; value hidden.");
-          } else {
-            Serial.printf("[CLI ERROR] API key must be at least 32 characters (got %u).\n", (unsigned)strlen(newKey));
-          }
-        } else {
-          const char* curKey = nodeConfigManager.getBackendApiKey();
-          Serial.printf("  Gateway API Key: %s (Length: %u)\n", strlen(curKey) >= 4 ? "***configured***" : "(none)", (unsigned)strlen(curKey));
-          Serial.println("  Usage: key <32+ character api key>");
-        }
+      } else if (Enrollment::command(cmd, "key") || Enrollment::command(cmd, "apikey")) {
+        Serial.printf("[TRUST] Gateway credential: %s. Use the protected enrollment bundle for changes.\n",
+                      *nodeConfigManager.getBackendApiKey() ? "loaded" : "absent");
       } else if (strncmp(cmd, "uplink", 6) == 0) {
         char* args = cmd + 6;
         while (*args == ' ') args++;
@@ -957,36 +1022,10 @@ void handleSerialCLI() {
         }
       } else if (strcmp(cmd, "trust") == 0 || strcmp(cmd, "trust-status") == 0) {
         DeviceTrust::printStatus();
-      } else if (strncmp(cmd, "trust-init", 10) == 0) {
-        char* args = cmd + 10;
-        while (*args == ' ') args++;
-        char keyBuf[65] = {0};
-        char credBuf[65] = {0};
-        bool validArguments = false;
-        if (strlen(args) > 0) {
-          char* space = strchr(args, ' ');
-          if (space) {
-            *space = '\0';
-            validArguments = strlen(args) == 64;
-            strncpy(keyBuf, args, sizeof(keyBuf) - 1);
-            char* p = space + 1;
-            while (*p == ' ') p++;
-            validArguments = validArguments && strlen(p) >= 32 && strlen(p) <= 63;
-            strncpy(credBuf, p, sizeof(credBuf) - 1);
-          } else {
-            validArguments = strlen(args) == 64;
-            strncpy(keyBuf, args, sizeof(keyBuf) - 1);
-          }
-        }
-        bool ok = validArguments && DeviceTrust::provision(strlen(keyBuf) > 0 ? keyBuf : nullptr,
-                                         strlen(credBuf) > 0 ? credBuf : nullptr);
-        if (ok) {
-          Serial.println("[CLI] Device trust successfully provisioned and verified.");
-        } else {
-          Serial.println("[CLI ERROR] Failed to provision device trust. Run 'trust' for diagnostics.");
-        }
-      } else if (strcmp(cmd, "trust-wipe") == 0) {
-        DeviceTrust::wipe();
+      } else if (Enrollment::command(cmd, "trust-init")) {
+        handleTrustInit(cmd + 10);
+      } else if (Enrollment::command(cmd, "trust-wipe")) {
+        handleTrustWipe(cmd + 10);
       } else if (strcmp(cmd, "buffer") == 0) {
         if (nodeConfigManager.getRole() == ROLE_GATEWAY || g_originEnabled) {
           OfflineBuffer& buf = nodeConfigManager.getRole() == ROLE_GATEWAY
@@ -1015,8 +1054,7 @@ void handleSerialCLI() {
           Serial.println("[CLI] Delivery retention is inactive; inspect provisioning and trust state.");
         }
       } else if (strcmp(cmd, "reset") == 0) {
-        Serial.println("\n[CLI] Performing factory reset (wiping NVS)...");
-        nodeConfigManager.clear();
+        if (!nodeConfigManager.clear()) return;
         delay(300);
         ESP.restart();
       } else if (strcmp(cmd, "reboot") == 0 || strcmp(cmd, "restart") == 0) {
@@ -1027,7 +1065,7 @@ void handleSerialCLI() {
         Serial.println("[CLI] Unknown command. Type 'help' for available commands.");
       }
 
-      cliIndex = 0;
+      memset(cliBuf, 0, sizeof(cliBuf));
     } else if (!discardLine && c != '\0' && cliIndex < sizeof(cliBuf) - 1) {
       cliBuf[cliIndex++] = c;
     } else {
