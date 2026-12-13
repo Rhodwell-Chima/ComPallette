@@ -1,0 +1,84 @@
+name: Python tools compatibility
+
+on:
+  pull_request:
+    paths:
+      - "tools/**"
+      - "tests/test_*setup_wizard.py"
+      - "tests/test_softap_qr_viewer.py"
+      - "tests/test_check_pilot_partitions.py"
+      - "tests/test_inspect_priority_archive.py"
+      - "tests/test_broker_credentials.py"
+      - "tests/test_verify_pilot_*_tool.py"
+      - "tests/test_gateway_e2e.py"
+      - "tests/test_offline_buffer.py"
+      - "backend/django/mining_api/setup_volumes.py"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/workflows/tools-python.yml"
+  push:
+    paths:
+      - "tools/**"
+      - "tests/test_*setup_wizard.py"
+      - "tests/test_softap_qr_viewer.py"
+      - "tests/test_check_pilot_partitions.py"
+      - "tests/test_inspect_priority_archive.py"
+      - "tests/test_broker_credentials.py"
+      - "tests/test_verify_pilot_*_tool.py"
+      - "tests/test_gateway_e2e.py"
+      - "tests/test_offline_buffer.py"
+      - "backend/django/mining_api/setup_volumes.py"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/workflows/tools-python.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: tools/pyproject.toml
+      - name: Install from the repository root
+        run: python -m pip install -e "./tools[dev,setup,qr]"
+      - name: Check editable entry points outside the checkout
+        run: python -I tools/tests/check_install.py
+      - run: python -m ruff check tools
+      - run: python -m ruff format --check tools
+      - name: Run hardware-independent tool tests
+        run: >-
+          python -m pytest -q
+          tools/tests
+          tests/test_softap_qr_viewer.py
+          tests/test_setup_wizard.py
+          tests/test_linux_setup_wizard.py
+          tests/test_check_pilot_partitions.py
+          tests/test_broker_credentials.py
+          tests/test_verify_pilot_bootstrap_tool.py
+          tests/test_verify_pilot_restore_tool.py
+          tests/test_gateway_e2e.py
+      # This unittest suite uses TestCase.enterContext, introduced in 3.11.
+      # check_install.py exercises the installed inspector on every version.
+      - name: Run full archive inspection suite
+        if: matrix.python-version != '3.10'
+        run: python -m pytest -q tests/test_inspect_priority_archive.py
+      - name: Build the source distribution and its wheel
+        run: python -m build --outdir dist/tools tools
+      - name: Replace the editable install with the wheel
+        run: >-
+          python -m pip install --force-reinstall --no-deps --no-index
+          --only-binary=:all: --find-links dist/tools compallette-tools
+      - run: python -m pip check
+      - name: Check wheel entry points outside the checkout
+        run: python -I tools/tests/check_install.py
