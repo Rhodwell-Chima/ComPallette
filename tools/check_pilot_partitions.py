@@ -212,8 +212,9 @@ def audit(root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1],
-                        help="repository root; reads only the source adapter and three fixed CSV paths")
+    checkout = Path(__file__).resolve().parents[1]
+    parser.add_argument("--root", type=Path, default=checkout if (checkout / "ComPallete").is_dir() else Path.cwd(),
+                        help="repository root (default: source checkout or, for a wheel, current directory)")
     args = parser.parse_args(argv)
     report = audit(args.root)
     print(json.dumps(report, indent=2))

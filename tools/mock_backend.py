@@ -11,7 +11,6 @@ import argparse
 import json
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
-import sys
 
 API_KEY = "compallette-mining-secret-key-v1"
 
@@ -153,7 +152,7 @@ class MockBackendHandler(BaseHTTPRequestHandler):
 def run_mock_server(port=8080):
     server = HTTPServer(("127.0.0.1", port), MockBackendHandler)
     print("=" * 65)
-    print(f"  COMPALLETTE SURFACE MONITORING BACKEND (MOCK)  ")
+    print("  COMPALLETTE SURFACE MONITORING BACKEND (MOCK)  ")
     print(f"  Listening on http://127.0.0.1:{port}")
     print(f"  API Key: {API_KEY}")
     print("=" * 65)

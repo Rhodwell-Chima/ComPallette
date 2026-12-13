@@ -65,7 +65,7 @@ def send_packet(url, miner_idx, seq):
             latency_ms = (time.perf_counter() - t0) * 1000.0
             receipt = json.loads(resp.read())
             return resp.status == 200 and receipt.get("recorded") is True and receipt.get("installation_id") == INSTALLATION_ID, latency_ms
-    except Exception as e:
+    except Exception:
         latency_ms = (time.perf_counter() - t0) * 1000.0
         return False, latency_ms
 

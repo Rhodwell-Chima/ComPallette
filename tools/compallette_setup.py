@@ -6,9 +6,10 @@ import queue
 import sys
 from threading import Thread
 from time import monotonic
-import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
 import webbrowser
+
+if __name__ == '__main__' and not __package__ and not getattr(sys, 'frozen', False):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools.setup_wizard.kit import Kit, SetupError, require
 from tools.setup_wizard.platforms import current
@@ -19,6 +20,9 @@ from tools.setup_wizard.workflow import Workflow
 
 class App:
     def __init__(self, window, directory, host, profile=None, native_tools=False):
+        import tkinter as tk
+        from tkinter import ttk
+
         self.window, self.directory = window, directory
         self.host, self.native_tools = host, native_tools
         self.queue = queue.Queue()
@@ -91,12 +95,16 @@ class App:
         self.window.after(100, self.poll)
 
     def choose_profile(self):
+        from tkinter import filedialog
+
         selection = filedialog.askopenfilename(title='Select the prepared site profile', filetypes=[('Site profile', '*.json')])
         if selection:
             self.profile.set(selection)
             self.clear_board()
 
     def choose_kit(self):
+        from tkinter import filedialog
+
         selection = filedialog.askdirectory(title='Select the extracted setup kit folder')
         if selection:
             self.directory = Path(selection).resolve()
@@ -264,20 +272,32 @@ def main():
     parser.add_argument('--native-tools', action='store_true')
     options = parser.parse_args()
     try:
+        host = current()
+    except ValueError as error:
+        parser.error(str(error))
+    if options.native_tools and host.NAME != 'linux':
+        parser.error('--native-tools requires Linux.')
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+        import serial.tools.list_ports  # noqa: F401 - fail before starting the Tk polling loop
+    except ImportError:
+        parser.error('Use Python with Tk and install the setup extra (pyserial 3.5).')
+    try:
         window = tk.Tk()
     except tk.TclError:
         raise SystemExit('Open ComPallete Setup from a desktop session. On Linux, enable X11 or XWayland.') from None
     directory = (options.kit or (Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False)
                                  else Path.cwd())).resolve()
     try:
-        host = current()
         with host.application_lock():
             App(window, directory, host, options.profile, options.native_tools)
             window.mainloop()
     except (SetupError, OSError, ValueError) as error:
         messagebox.showerror('ComPallete Setup', str(error))
         window.destroy()
+        return 1
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

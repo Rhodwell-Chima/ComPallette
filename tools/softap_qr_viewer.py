@@ -1,7 +1,8 @@
 """Display the active ComPallete SoftAP credentials from the USB serial CLI."""
 
-from dataclasses import dataclass, field
+import argparse
 import re
+from dataclasses import dataclass, field
 from time import monotonic
 
 
@@ -88,8 +89,8 @@ class PortalResponse:
 
 
 def wifi_payload(credentials):
-    ssid = re.sub(r'([\\;,":])', r'\\\1', credentials.ssid)
-    password = re.sub(r'([\\;,":])', r'\\\1', credentials.password)
+    ssid = re.sub(r'([\\;,":])', r"\\\1", credentials.ssid)
+    password = re.sub(r'([\\;,":])', r"\\\1", credentials.password)
     return f"WIFI:T:WPA;S:{ssid};P:{password};;"
 
 
@@ -113,7 +114,7 @@ class SetupViewer:
         self.next_query = 0
         self.port = tk.StringVar()
         self.native_usb = tk.BooleanVar()
-        self.status = tk.StringVar(value="Connect an ESP32 in setup mode and select its COM port.")
+        self.status = tk.StringVar(value="Connect an ESP32 in setup mode and select its serial port.")
         self.network = tk.StringVar()
 
         root.title("ComPallete Setup Viewer")
@@ -123,13 +124,14 @@ class SetupViewer:
         panel.grid()
         connection = ttk.Frame(panel)
         connection.grid(sticky="ew")
-        ttk.Label(connection, text="COM port").grid(row=0, column=0, sticky="w")
-        self.ports = ttk.Combobox(connection, textvariable=self.port, state="readonly", width=12)
+        ttk.Label(connection, text="Serial port").grid(row=0, column=0, sticky="w")
+        self.ports = ttk.Combobox(connection, textvariable=self.port, state="readonly", width=18)
         self.ports.grid(row=0, column=1, padx=8)
         self.ports.bind("<<ComboboxSelected>>", self.change_connection)
         ttk.Button(connection, text="Rescan ports", command=self.rescan).grid(row=0, column=2)
-        ttk.Checkbutton(panel, text="Native USB CDC (ESP32-S3 USB port)", variable=self.native_usb,
-                        command=self.change_connection).grid(sticky="w", pady=(8, 12))
+        ttk.Checkbutton(
+            panel, text="Native USB CDC (ESP32-S3 USB port)", variable=self.native_usb, command=self.change_connection
+        ).grid(sticky="w", pady=(8, 12))
         ttk.Button(panel, text="Show / Refresh Wi-Fi QR", command=self.request_qr).grid(sticky="ew")
         self.canvas = tk.Canvas(panel, width=320, height=320, background="white", highlightthickness=0)
         self.canvas.grid(pady=(12, 8))
@@ -169,11 +171,11 @@ class SetupViewer:
         port = self.port.get()
         self.clear_qr("Reading the active setup network…")
         if not port:
-            self.clear_qr("Select the ESP32’s COM port first.")
+            self.clear_qr("Select the ESP32’s serial port first.")
             return
         try:
             if self.connection is None:
-                connection = self.serial.Serial(baudrate=115200, timeout=0, write_timeout=0.2)
+                connection = self.serial.Serial(baudrate=115200, timeout=0, write_timeout=0.2, exclusive=True)
                 connection.port = port
                 connection.dtr = self.native_usb.get()
                 connection.rts = self.native_usb.get()
@@ -182,7 +184,7 @@ class SetupViewer:
             self.connection.reset_input_buffer()
         except (OSError, self.serial.SerialException):
             self.disconnect()
-            self.clear_qr(f"Could not open {port}. Close Serial Monitor and check that the board is connected.")
+            self.clear_qr(f"Could not open {port}. Check serial permissions, close other serial tools and reconnect.")
             return
         self.parser = PortalResponse()
         self.next_query = monotonic() + 0.35
@@ -240,15 +242,22 @@ class SetupViewer:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.parse_args()
     try:
         import tkinter as tk
         from tkinter import ttk
+
+        import qrcode  # noqa: F401 - check before opening the serial port
         import serial
         from serial.tools import list_ports
-    except ImportError as error:
-        raise SystemExit("Use Python with Tk and install pyserial==3.5 and qrcode==8.2.") from error
+    except ImportError:
+        parser.error("Use Python with Tk and install the qr extra (pyserial and qrcode).")
 
-    root = tk.Tk()
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        parser.error("Open the QR viewer from a desktop session. On Linux, enable X11 or XWayland.")
     SetupViewer(root, tk, ttk, serial, list_ports)
     root.mainloop()
 

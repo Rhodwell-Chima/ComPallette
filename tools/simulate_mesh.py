@@ -15,7 +15,6 @@ via HTTP POST using the `--forward-to <URL>` parameter.
 import argparse
 import json
 import random
-import sys
 import time
 import urllib.request
 import urllib.error
@@ -55,9 +54,9 @@ def forward_packet_http(backend_url, endpoint, packet_dict):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=1.5) as resp:
+        with urllib.request.urlopen(req, timeout=1.5):
             pass
-    except Exception as e:
+    except Exception:
         # Gracefully handle backend unavailability during simulation
         pass
 
@@ -197,7 +196,7 @@ def run_simulation(duration_seconds=30, interval_seconds=2.0, forward_to=None, s
                         trigger_val=telem_pkt["payload"]["co"],
                     )
                     print("\n" + "!" * 70)
-                    print(f" [CRITICAL EMERGENCY ALERT DETECTED]")
+                    print(" [CRITICAL EMERGENCY ALERT DETECTED]")
                     print(f" --> Origin: {miner['id']} ({miner['name']}) | Zone: {miner['current_zone']}")
                     print(f" --> Payload: {json.dumps(alert_pkt)}")
                     print("!" * 70)
@@ -229,7 +228,7 @@ def run_simulation(duration_seconds=30, interval_seconds=2.0, forward_to=None, s
             # 3. Simulate Uncommissioned Node Enrollment Beacon (Option 1)
             if simulate_prov and cycle == 2:
                 prov_pkt = generate_prov_req_packet("8F4C2A", "24:6F:28:8F:4C:2A", 1, elapsed_ms)
-                print(f"[PROV_REQ TX] Uncommissioned Node #8F4C2A broadcasted enrollment beacon over mesh")
+                print("[PROV_REQ TX] Uncommissioned Node #8F4C2A broadcasted enrollment beacon over mesh")
                 forward_packet_http(forward_to, "/api/v1/provision/request", prov_pkt)
 
             time.sleep(interval_seconds)
