@@ -178,7 +178,11 @@ arduino-cli upload -p COM3 --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app,De
 
 ### 3.4 Check and Prepare LittleFS Over USB
 
+For a normal code update, upload the sketch only. Keep the board profile, flash size and partition layout unchanged. Leave full flash erase disabled. Replacing LittleFS is a separate maintenance action.
+
 Run `trust` at `115200` baud after uploading the firmware. A mounted filesystem reports total and used capacity. A fresh or unreadable partition can report `mount failed (-84)` and `LittleFS Storage : NOT MOUNTED`. The firmware leaves the partition contents intact on a mount failure, and enrollment requires a working mount.
+
+**Mounted with both files missing** means there is no local enrollment. Used space includes filesystem overhead and may include other files. There is no reason to format a mounted partition just to enroll. Run `trust-init` alone to see the required inputs for the current role. If the chip was previously in service, first check the registered owner and [follow the maintenance procedure](docs/device-trust-maintenance.md).
 
 The generic `huge_app` builds above use a partition labeled `spiffs`, which must contain a **LittleFS** image. The audited Feather default provides `ffat` and requires a compatible partition layout before enrollment or durable storage can work. See the [board partition audit](docs/pilot-goal-d-bench-checks.md#partition-findings-and-exact-sources).
 
@@ -242,6 +246,8 @@ Use these PowerShell steps for a new board, or after recovering and preserving t
 
 ### 4.2 Register the Gateway in the Web Cockpit
 
+These steps are for **new** hardware. If the chip already belongs to an assigned wearable, use [wearable retirement and gateway enrollment](docs/device-trust-maintenance.md#move-an-assigned-wearable-to-a-new-gateway) instead of registering the chip again.
+
 1. Open the Web Cockpit → navigate to **Gateways** (`/gateways`).
 2. Under **Register a gateway**:
    - **Gateway ID**: Enter an ID up to 23 characters using letters, digits, `_`, or `-` (e.g., `GW-SURFACE-01`).
@@ -261,7 +267,7 @@ Run these commands on the Compose host. The `backend` service has write access t
      --output-directory /tmp/gw-out \
      --ntp-host <YOUR_NTP_OR_SERVER_HOST>
    ```
-   This writes `<COMPALLETTE_DEVICE_KEY_DIR>/<CHIP_ID>.json` on the host and `device-trust.json` in the container's `/tmp/gw-out`. Use a reachable local NTP host for the gateway's TLS clock.
+   This writes `<COMPALLETTE_DEVICE_KEY_DIR>/<CHIP_ID>.json` on the host and `device-trust.json` in the container's `/tmp/gw-out`. Use a reachable local NTP host for the gateway's TLS clock. The container's `/tmp` is temporary. Copy the exports to protected host storage before restarting the container.
 
 2. **Prepare the gateway credentials and install the broker password**:
    - Use the numeric gateway registration ID from the database or the authenticated `GET /api/v1/gateways?site=1` response. Use the same site ID as above.
@@ -285,7 +291,7 @@ Run these commands on the Compose host. The `backend` service has write access t
 
 ### 4.4 Configure Network Settings on the Gateway ESP32
 
-Choose either the **Captive Portal** or the **Serial CLI**:
+Enter SoftAP setup mode before changing the local role or ID. On a running node, `setup` clears the local assignment and reboots. It does not end the assignment in the backend. Use either the **Captive Portal** or the **Serial CLI**.
 
 - **Option A — Captive Portal (Phone or Laptop)**:
   1. When unconfigured, the ESP32 creates a Wi-Fi network named `Compallette-Setup-<CHIP_ID>`. *(If it is already in mesh mode, hold `BOOT` (`GPIO 0`) for 3 seconds or type `setup` in Serial to enter portal mode.)*
@@ -315,12 +321,14 @@ Choose either the **Captive Portal** or the **Serial CLI**:
   uplink <ROUTER_SSID> <ROUTER_PASSWORD>
   api mqtts://<HOST>:8883
   ```
+  Run these commands after the setup portal starts. Verify `trust` shows the intended ID and gateway role before enrollment. The `id` and `role` commands leave enrollment files unchanged. `key` and `apikey` only report whether a credential is loaded.
+
   This CLI example uses the firmware's current mesh name and channel. Use the portal if you need to set them. The authenticated uplink uses the gateway credential loaded from LittleFS.
 
 ### 4.5 Enroll Local Trust & CA Certificate on LittleFS
 
 1. For a new gateway, put its exported `device-trust.json` and `gateway-credentials.json` in the root of the [LittleFS image](#34-check-and-prepare-littlefs-over-usb), along with the broker CA certificate named `mqtt-ca.pem`. Keep the registered gateway ID, hardware ID, site and installation consistent with both bundles. If preparing HTTPS recovery, also include the HTTPS CA as `http-ca.pem` (max 8 KiB).
-2. Reboot with the image installed. Verify `trust` reports `ENROLLED & ACTIVE`. If you instead installed an image with only the CA for a fresh device, use `trust-init <64-hex-key> <gateway-credential>` over USB. That command takes the installation, site, and NTP host from `Config.h`, so those defaults must match the prepared bundles and your deployment.
+2. Reboot and check `trust` for `ENROLLED & ACTIVE`, the correct ID and role, stored site, installation and `/mqtt-ca.pem`. On a fresh, CA-only image you can use `trust-init <64-hex-key> <gateway-credential>` after configuring role `2` and the registered ID. Use a private USB terminal with history and logging disabled. The serial command uses the `Config.h` installation, site and NTP defaults and writes credential version 1. Use the prepared files for other versions or different defaults. Successful serial enrollment restarts the board. This check confirms local files only.
 3. Activate the gateway after installing its local files. Use the broker certificate hostname, which the `backend` container must be able to resolve and reach on port `8883`. The broker CA must also be readable inside that container. For the example secret directory:
 
    ```bash
@@ -359,7 +367,7 @@ The server and the device must hold the exact same 256-bit (64-hex-character) ke
    docker compose cp backend:/tmp/node-out-CHIP_ID/device-trust.json "$HOME/compallette-node-enrollment/CHIP_ID/"
    ```
    Replace `CHIP_ID` in the directory names with the actual chip ID as well.
-2. On a fresh device, install its `device-trust.json` in the root of the [LittleFS image](#34-check-and-prepare-littlefs-over-usb) and reboot. If the device already has a mounted, unenrolled LittleFS and its firmware defaults match this site and installation, read the 64-hex `key` from the exported file and use the serial CLI instead:
+2. On a fresh device, install its `device-trust.json` in the root of the [LittleFS image](#34-check-and-prepare-littlefs-over-usb) and reboot. For a fresh, mounted device with no enrollment files, check the role and firmware defaults first. In a private USB terminal with logging and history disabled, supply the 64-hex `key` from the exported file. Successful enrollment restarts the board.
    ```text
    trust-init <64-hex-key>
    ```
@@ -411,7 +419,8 @@ In the Web Cockpit, open **Personnel** or **Assets**, choose a person or asset, 
 |---|---|---|
 | **Device doesn't appear in Discovered Hardware** | Serial CLI: `status`, `trust` | Confirm `trust` says `ENROLLED & ACTIVE`, the device ran `mesh` (or saved portal settings), `MESH_CHANNEL` matches the router's 2.4 GHz channel, and the Gateway is `Credentials installed`. |
 | **LittleFS reports `mount failed (-84)` or `NOT MOUNTED`** | Serial CLI: `trust` | Check the on-device partition table and back up the filesystem before any write. See [Step 3.4](#34-check-and-prepare-littlefs-over-usb). The portal and QR viewer can still work when LittleFS is unavailable. |
-| **`trust-init` fails** | Serial CLI: `trust` | Confirm LittleFS is mounted and the key is exactly 64 hex characters. For gateways, pass the matching 32–63 character gateway credential. If enrollment files already exist, preserve them and follow the [maintenance procedure](docs/pilot-cutover-package.md#future-authorized-maintenance-sequence). |
+| **`trust-init` prints usage** | `trust`, `status` | With no arguments this only explains what to supply. Wearables and anchors require the device key. Gateways also require their own 32–63 character credential. |
+| **Enrollment already present, partial or mismatched** | `trust`, `buffer` | Preserve the existing files and events. Check the chip, role, ID and protected bundles. Follow [device trust maintenance](docs/device-trust-maintenance.md) before attempting removal. |
 | **Gateway Wi-Fi connects, but MQTT traffic never arrives** | Serial CLI: `wifi`, `api`; Cockpit: **Gateways** | Verify the `mqtts://` hostname, port, `/mqtt-ca.pem`, the gateway bundle's `ntp_host`, and broker activation. Use `testpost` only for an explicitly configured HTTP recovery uplink. |
 | **QR viewer cannot read setup details** | USB viewer | Close Serial Monitor, pick the ESP32's COM port and correct USB mode, and confirm the board is in setup mode. Refresh after any restart. |
 | **Can't see Serial output on ESP32-S3** | Arduino IDE / CLI options | Ensure `CDCOnBoot=cdc` (Generic S3) or Feather board profile is selected, use a data-capable USB cable, and connect at `115200` baud. |

@@ -132,27 +132,13 @@ The firmware includes dedicated hardware profiles selectable in `ComPallete/Conf
 
 ### Flashing via Arduino CLI
 
-From the repository root (adjust COM port for your OS):
-
-**Windows**:
-```powershell
-& "C:\Users\innovation_hub\AppData\Local\Programs\arduino-ide\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn esp32:esp32:adafruit_feather_esp32s3:DebugLevel=info ComPallete/ComPallete.ino
-& "C:\Users\innovation_hub\AppData\Local\Programs\arduino-ide\resources\app\lib\backend\resources\arduino-cli.exe" upload -p COM3 --fqbn esp32:esp32:adafruit_feather_esp32s3:DebugLevel=info ComPallete/ComPallete.ino
-```
-
-**Linux / macOS**:
-```bash
-arduino-cli compile --fqbn esp32:esp32:adafruit_feather_esp32s3:DebugLevel=info ComPallete/ComPallete.ino
-arduino-cli upload -p /dev/ttyACM0 --fqbn esp32:esp32:adafruit_feather_esp32s3:DebugLevel=info ComPallete/ComPallete.ino
-```
+Use the [board-specific compile and upload commands](SETUP.md#33-compile--upload-firmware). Keep the current partition layout and full flash erase disabled for normal sketch updates. Replacing the filesystem image also replaces enrollment and queued events.
 
 ### Flashing via Arduino IDE
-1. Open `ComPallete/ComPallete.ino`.
-2. Under **Tools > Board**, select **Adafruit Feather ESP32-S3 2MB PSRAM** (or `ESP32S3 Dev Module`).
-3. Set **USB CDC On Boot**: `Enabled` (required for native USB serial output).
-4. Set **Partition Scheme**: `Huge APP (3MB No OTA/1MB SPIFFS)` or `Minimal SPIFFS (1.9MB APP with OTA)`.
-5. Set **Core Debug Level** to **Info** for production.
-6. Select the COM / serial port and click **Upload**.
+1. Open `ComPallete/ComPallete.ino` and select the exact board and serial port.
+2. For generic ESP32 and ESP32-S3, the verified build settings use **Huge APP (3MB No OTA/1MB SPIFFS)**. The generic S3 requires the hardware-profile build flag shown in SETUP and USB CDC on boot for native USB. Use the CLI if the IDE cannot pass the flag.
+3. Check the existing partition table before changing schemes. The audited Feather ESP32-S3 default uses `ffat` and lacks the `spiffs` partition required by this LittleFS implementation. Resolve the layout before enrollment.
+4. Set **Core Debug Level** to **Info**, keep **Erase All Flash Before Sketch Upload** disabled and click **Upload**.
 
 See [Firmware logging](docs/firmware-logging.md) for board-specific output routing, build levels, and verification.
 
@@ -167,24 +153,26 @@ The firmware provides a real-time, non-blocking serial CLI operating at **115200
 | `help` or `?` | Displays full CLI reference menu. |
 | `status` | Prints live telemetry (temperatures, humidity, pressure, gas resistance, battery, heap, peers, zone). |
 | `trust` | Displays cryptographic device trust status, hardware chip ID, installation UUID, and LittleFS storage metrics. |
-| `trust-init [key] [cred]` | Initializes or re-enrolls `/device-trust.json` and gateway credentials directly on LittleFS over serial. |
-| `trust-wipe` | Wipes trust files from LittleFS for decommissioning or clean re-enrollment. |
+| `trust-init` | Prints the required arguments for this role. Enrollment requires a 64-hex device key and, for gateways, a separate gateway credential. Existing files are protected. |
+| `trust-wipe` | Previews removal. Confirm with `trust-wipe confirm <CHIP_ID>` within 60 seconds. Active queue files block removal. |
 | `buffer` | Displays store-and-forward queue depths (RAM and Flash), flushed count, and dropped count. |
 | `testpost` | Dispatches an authentic test heartbeat packet to verify uplink persistence and server receipt. |
 | `wifi` | Displays Wi-Fi station status, SSID, IP address, router gateway, and RSSI. |
 | `mdns <host>` | Resolves a `.local` domain over Multicast DNS (e.g. `mdns innovation-hub03.local`). |
-| `id <name>` | Sets node badge ID in NVS and updates gateway credentials (e.g. `id GATEWAY` or `id MINER-106`). |
-| `role <0\|1\|2>` | Configures node operational role (`0`: Wearable, `1`: Anchor, `2`: Gateway). |
+| `id <name>` | Sets the local ID in setup mode. Gateway IDs must match their credential bundle. |
+| `role <0\|1\|2>` | In setup mode, configures the node role (`0`: Wearable, `1`: Anchor, `2`: Gateway). |
 | `zone [name\|auto]` | Views or sets zone. Wearables support `zone auto` (proximity tracking) or manual test override. |
-| `key [token]` | Views or updates the 32+ character gateway API key in NVS. |
+| `key` or `apikey` | Reports whether a gateway credential is loaded. Read-only. |
 | `api [url]` | Views or sets the upstream backend REST URL in NVS. |
 | `uplink [ssid] [pass]` | Views or updates the Gateway's router uplink credentials in NVS. |
 | `setup` | Forces the node into SoftAP Captive Portal commissioning mode and restarts. |
 | `portal` | Prints the active SoftAP SSID and temporary random WPA2 password. |
 | `mesh` | Re-enables Production Mesh mode and restarts. |
 | `scan` | Scans the hardware I2C bus for sensors (MPU6050 at `0x68`, BME688 at `0x76`/`0x77`). |
-| `reset` | Factory resets all persistent NVS settings. |
+| `reset` | Clears local node settings and assignment, then restarts. Preserves LittleFS trust, alarms and sequence reservations. |
 | `reboot` | Performs a clean software restart of the microcontroller. |
+
+See [Device trust maintenance](docs/device-trust-maintenance.md) for diagnostics, deliberate re-enrollment and moving an assigned wearable to a new gateway registration.
 
 ---
 
