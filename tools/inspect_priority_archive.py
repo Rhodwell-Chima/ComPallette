@@ -75,15 +75,28 @@ def _safe_path(value):
     if ".." in path.parts:
         raise InspectionRefused("parent_traversal_refused")
     path = Path(os.path.abspath(path))
+    if path.drive.startswith("\\\\"):
+        raise InspectionRefused("network_or_device_path_refused")
     # Includes ancestors outside the extraction: resolving a symlink first would
     # hide it. Reparse-point refusal also covers Windows directory junctions.
+    checked = []
     for part in reversed((path, *path.parents)):
         info = part.lstat()
         if _linked(info):
             raise InspectionRefused("symlink_or_reparse_point_refused")
-    if path.resolve(strict=True) != path:
-        raise InspectionRefused("resolved_path_changed")
-    return path
+        checked.append(info)
+    resolved = path.resolve(strict=True)
+    if resolved != path:
+        # Windows TEMP can contain 8.3 aliases. Accept expansion only when
+        # every component still identifies the same unlinked filesystem entry.
+        if (os.name != "nt" or "~" not in str(path) or path.anchor != resolved.anchor
+                or len(path.parts) != len(resolved.parts)):
+            raise InspectionRefused("resolved_path_changed")
+        for part, before in zip(reversed((resolved, *resolved.parents)), checked):
+            after = part.lstat()
+            if _linked(after) or not before.st_ino or not os.path.samestat(before, after):
+                raise InspectionRefused("resolved_path_changed")
+    return resolved
 
 
 def _stamp(info):

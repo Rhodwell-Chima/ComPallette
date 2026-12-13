@@ -6,13 +6,6 @@ import threading
 import time
 from pathlib import Path
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'compallette.settings')
-import django
-django.setup()
-from django.conf import settings
-from mining_api.models import Node, Site, IngestedEvent
-import paho.mqtt.client as mqtt
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -20,6 +13,16 @@ def main():
     parser.add_argument('--ca-file', required=True)
     parser.add_argument('--report', required=True)
     options = parser.parse_args()
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'compallette.settings')
+    try:
+        import django
+        import paho.mqtt.client as mqtt
+
+        django.setup()
+        from django.conf import settings
+        from mining_api.models import Node, Site, IngestedEvent
+    except ImportError:
+        parser.error('Use the isolated backend environment with backend/django on PYTHONPATH and its locked requirements.')
     if settings.DATABASES['default']['NAME'] != 'compallette_mqtt_verification':
         raise RuntimeError('Refusing a non-verification database.')
     auth_probe = options.phase.startswith('auth-')

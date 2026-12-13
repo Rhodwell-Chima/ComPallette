@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -26,7 +27,7 @@ def main():
         Path(os.environ['ARDUINOJSON_INCLUDE']) if os.environ.get('ARDUINOJSON_INCLUDE') else None,
         Path.home() / 'Documents/Arduino/libraries/ArduinoJson/src',
         Path.home() / 'Arduino/libraries/ArduinoJson/src',
-        Path('/usr/local/include'), Path('/usr/include'),
+        *([Path('/usr/local/include'), Path('/usr/include')] if os.name == 'posix' else []),
     ]
     arduinojson_include = next((path for path in candidates if path is not None
                                and (path / 'ArduinoJson.h').is_file()
@@ -37,10 +38,16 @@ def main():
                      '(containing ArduinoJson.h and ArduinoJson.hpp), or set ARDUINOJSON_INCLUDE. '
                      'No tests were run or skipped.')
     root = Path(__file__).resolve().parent.parent
+    sources = sorted((root / 'tests/native').glob('test_*.cpp'))
+    if not sources:
+        parser.error('Run tools/run_native_tests.py from a checkout containing tests/native and ComPallete.')
+    for compiler in (args.compiler, args.c_compiler):
+        if not shutil.which(compiler):
+            parser.error(f'Cannot find {compiler}. Install GCC/G++ or set --compiler and --c-compiler.')
     results = []
     with tempfile.TemporaryDirectory(prefix='compallete-native-') as temporary:
-        for source in sorted((root / 'tests/native').glob('test_*.cpp')):
-            executable = Path(temporary) / (source.stem + '.exe')
+        for source in sources:
+            executable = Path(temporary) / (source.stem + ('.exe' if os.name == 'nt' else ''))
             command = [args.compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror',
                        '-I' + str(root / 'tests/native'), str(source)]
             if source.stem == 'test_command_handler':
@@ -74,10 +81,11 @@ def main():
                 vendor_object = Path(temporary) / 'bme68x.o'
                 vendor = subprocess.run([args.c_compiler, '-std=c99', '-Wall', '-Wextra', '-Werror',
                                          '-c', str(root / 'ComPallete/src/vendor/bme68x/bme68x.c'),
-                                         '-o', str(vendor_object)], capture_output=True, text=True)
+                                         '-o', str(vendor_object)], capture_output=True, text=True, errors='replace')
                 command.append(str(vendor_object))
             command += ['-o', str(executable)]
-            compiled = vendor if vendor is not None and vendor.returncode else subprocess.run(command, capture_output=True, text=True)
+            compiled = vendor if vendor is not None and vendor.returncode else subprocess.run(
+                command, capture_output=True, text=True, errors='replace')
             ran = None
             if compiled.returncode == 0:
                 run_command = [str(executable)]
@@ -87,7 +95,7 @@ def main():
                     body_file = Path(temporary) / 'signed-body.utf8'
                     body_file.write_bytes(fixture['signed_body'].encode('utf-8'))
                     run_command += [str(body_file), fixture['mac'], fixture['body_digest']]
-                ran = subprocess.run(run_command, capture_output=True, text=True)
+                ran = subprocess.run(run_command, capture_output=True, text=True, errors='replace')
             passed = compiled.returncode == 0 and ran is not None and ran.returncode == 0
             results.append({'suite': source.name, 'status': 'PASS' if passed else 'FAIL',
                             'compile_exit': compiled.returncode,

@@ -92,7 +92,7 @@ def validate_application_environment(path, *, target):
 
 def run(arguments, *, data=None, expected=0):
     result = subprocess.run(['docker', *arguments], input=data, capture_output=True,
-                            text=True, timeout=300)
+                            encoding='utf-8', timeout=300)
     if result.returncode != expected:
         # No raw input, inspect environments or password-bearing command text.
         raise RuntimeError(f'Fixture Docker operation failed (exit={result.returncode}); inspect retained lab logs.')
@@ -119,7 +119,7 @@ def sha(path):
 
 
 def environment(path):
-    return dict(line.split('=', 1) for line in Path(path).read_text().splitlines()
+    return dict(line.split('=', 1) for line in Path(path).read_text(encoding='utf-8-sig').splitlines()
                 if line and not line.startswith('#'))
 
 
@@ -192,7 +192,7 @@ def application(stage, *, target=False, output=None, code_revision='initial'):
             '--expected-installation', json_read(LAB / 'context.json')['installation_id'],
             '--output', '/results/' + output]
     with logfile.open('x', encoding='utf-8') as stream:
-        result = subprocess.run(['docker', *args], capture_output=True, text=True, timeout=300)
+        result = subprocess.run(['docker', *args], capture_output=True, encoding='utf-8', timeout=300)
         json.dump({**process_evidence(result), 'frozen_code_revision': code_revision}, stream)
     if result.returncode:
         raise RuntimeError(f'Restore verifier {stage} failed; retained bounded lab log, no output overwritten.')
@@ -227,7 +227,7 @@ def setup():
             '--mount', f'type=bind,source={code},target=/workspace,readonly',
             '--env-file', str(private / 'runtime.env'), '-w', '/workspace/backend/django',
             TEST_IMAGE, 'python', 'manage.py', 'migrate', '--noinput']
-    result = subprocess.run(['docker', *args], capture_output=True, text=True, timeout=300)
+    result = subprocess.run(['docker', *args], capture_output=True, encoding='utf-8', timeout=300)
     (WORK / 'source-migrate.log').write_text(json.dumps(process_evidence(result))+'\n')
     if result.returncode:
         raise RuntimeError('Fresh fixture migration failed; source preserved.')
@@ -367,7 +367,7 @@ def restore():
     args = ['exec', TARGET, 'pg_restore', '--exit-on-error', '--single-transaction',
             '-U', 'restore_operator', '--dbname', TARGET_DB, remote]
     began = time.monotonic()
-    failed = subprocess.run(['docker', *args], capture_output=True, text=True, timeout=120)
+    failed = subprocess.run(['docker', *args], capture_output=True, encoding='utf-8', timeout=120)
     (WORK / 'missing-role-restore.log').write_text(json.dumps(process_evidence(failed))+'\n')
     if failed.returncode == 0 or 'role "pilot_f" does not exist' not in failed.stderr:
         raise RuntimeError('Expected missing-owner-role refusal was not observed.')
@@ -378,7 +378,7 @@ def restore():
     sql(TARGET, 'postgres', f"CREATE ROLE pilot_f LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{password}';\n"
         f'ALTER DATABASE {TARGET_DB} OWNER TO pilot_f;', user='restore_operator')
     target_empty()
-    result = subprocess.run(['docker', *args], capture_output=True, text=True, timeout=120)
+    result = subprocess.run(['docker', *args], capture_output=True, encoding='utf-8', timeout=120)
     (WORK / 'restore-console.log').write_text(json.dumps(process_evidence(result))+'\n')
     if result.returncode:
         raise RuntimeError('Strict transactional restoration failed; preserve the target.')

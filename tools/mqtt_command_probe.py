@@ -8,22 +8,25 @@ import time
 import uuid
 from datetime import timedelta
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'compallette.settings')
-import django
-django.setup()
-from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.utils import timezone
-from rest_framework.test import APIClient
-from mining_api.models import GatewayRegistration, DeviceDiscovery, DeviceCommand, Node, AuditEntry
-from mining_api.device_trust import sign, verify
-import paho.mqtt.client as mqtt
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', required=True)
     options = parser.parse_args()
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'compallette.settings')
+    try:
+        import django
+        import paho.mqtt.client as mqtt
+
+        django.setup()
+        from django.conf import settings
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from rest_framework.test import APIClient
+        from mining_api.models import GatewayRegistration, DeviceDiscovery, DeviceCommand, Node, AuditEntry
+        from mining_api.device_trust import sign, verify
+    except ImportError:
+        parser.error('Use the isolated backend environment with backend/django on PYTHONPATH and its locked requirements.')
     if settings.DATABASES['default']['NAME'] != 'compallette_mqtt_verification':
         raise RuntimeError('Refusing a non-verification database.')
     directory = Path(options.directory)
@@ -78,7 +81,8 @@ def main():
         reply = verify(receipt['control'], key)
         assert reply['kind'] == 'TIME_RESPONSE' and reply['sync_nonce'] == clock['sync_nonce']
         user, _ = get_user_model().objects.get_or_create(username='isolated-command-operator', defaults={'is_superuser': True, 'is_staff': True})
-        api = APIClient(); api.force_authenticate(user)
+        api = APIClient()
+        api.force_authenticate(user)
         discovery = DeviceDiscovery.objects.get(gateway=gateway, hardware_id=hardware)
         request = {'operation_id': str(uuid.uuid4()), 'gateway_id': gateway.pk, 'kind': 'PROVISION',
                    'discovery_id': discovery.pk, 'node_id': target, 'role': 'WEARABLE', 'expected_version': discovery.version}
@@ -121,7 +125,8 @@ def main():
         (directory / 'command-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
         print(json.dumps(report))
     finally:
-        client.disconnect(); client.loop_stop()
+        client.disconnect()
+        client.loop_stop()
 
 
 if __name__ == '__main__':
