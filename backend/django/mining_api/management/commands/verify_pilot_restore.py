@@ -26,7 +26,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from mining_api.access import ROLE_CAPABILITIES, operator_capabilities
-from mining_api.device_trust import device_key, ensure_device_key, sign, verify
+from mining_api.device_trust import (device_key, ensure_device_key, read_enrollment_key,
+                                     retired_filename, sign, verify)
 from mining_api.ingestion import ingest
 from mining_api.management.commands.verify_pilot_delivery import frame
 from mining_api.models import (Asset, AssetCustody, AuditEntry, DeviceAssignment,
@@ -189,12 +190,24 @@ def foreign_key_violations(cursor):
     return invalid
 
 
+def historical_identity(node, site_id):
+    """Only offline recovery may open the separately archived enrollment."""
+    if node.retired_hardware_id:
+        require(node.archived and not node.hardware_id, 'AMBIGUOUS_RETIRED_HARDWARE')
+        root = RECOVERY / 'retired'
+        require(root.is_dir() and not root.is_symlink(), 'RETIRED_ENROLLMENT_DIRECTORY_REQUIRED')
+        hardware = node.retired_hardware_id
+        return hardware, read_enrollment_key(root / retired_filename(node.pk), hardware, site_id)
+    return node.hardware_id, device_key(node.hardware_id, site_id)
+
+
 def lineage():
     require(IngestedEvent.objects.count() <= MAX_EVENTS, 'EVENT_CAP_EXCEEDED')
     identities = []
     for event in IngestedEvent.objects.select_related('node', 'gateway', 'assignment_at_receipt', 'capture_assignment').order_by('pk'):
-        body = verify(event.payload, device_key(event.node.hardware_id, event.site_id))
-        require(body['sender'] == event.node_id and body['hardware_id'] == event.node.hardware_id
+        hardware, key = historical_identity(event.node, event.site_id)
+        body = verify(event.payload, key)
+        require(body['sender'] == event.node_id and body['hardware_id'] == hardware
                 and body['role'] == event.node.role and body['type'] == event.event_type
                 and body['seq'] == event.sequence and event.gateway.site_id == event.site_id
                 and event.node.site_id == event.site_id, 'EVENT_IDENTITY_MISMATCH')
@@ -234,15 +247,24 @@ def enrollment_snapshot():
     root = RECOVERY / 'enrollment'
     require(root.is_dir() and not root.is_symlink(), 'ENROLLMENT_DIRECTORY_REQUIRED')
     nodes = list(Node.objects.order_by('pk'))
-    require(len(nodes) <= 16 and all(n.hardware_id for n in nodes), 'DEVICE_INVENTORY_REFUSED')
-    expected = {f'{node.hardware_id}.json' for node in nodes}
+    require(len(nodes) <= 16 and all(n.hardware_id or n.retired_hardware_id for n in nodes), 'DEVICE_INVENTORY_REFUSED')
+    expected = {f'{node.hardware_id}.json' for node in nodes if node.hardware_id}
     require({p.name for p in root.iterdir()} == expected, 'ENROLLMENT_INVENTORY_MISMATCH')
+    retired = RECOVERY / 'retired'
+    archived = {retired_filename(n.pk) for n in nodes if n.retired_hardware_id}
+    if archived or retired.exists() or retired.is_symlink():
+        require(retired.is_dir() and not retired.is_symlink()
+                and {p.name for p in retired.iterdir()} == archived, 'RETIRED_INVENTORY_MISMATCH')
     result = {}
     for node in nodes:
-        path = root / f'{node.hardware_id}.json'
+        historical_identity(node, node.site_id)
+        if node.retired_hardware_id:
+            path = RECOVERY / 'retired' / retired_filename(node.pk)
+        else:
+            path = root / f'{node.hardware_id}.json'
         require(path.is_file() and not path.is_symlink(), 'ENROLLMENT_FILE_REFUSED')
-        device_key(node.hardware_id, node.site_id)
-        result[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        name = 'retired/' + path.name if node.retired_hardware_id else path.name
+        result[name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return result
 
 

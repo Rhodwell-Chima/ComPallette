@@ -273,6 +273,8 @@ class Node(models.Model):
     version = models.PositiveIntegerField(default=1)
     commissioned = models.BooleanField(default=False)
     hardware_id = models.CharField(max_length=32, null=True, blank=True, unique=True)
+    # Historical attribution only. Live authentication always uses hardware_id.
+    retired_hardware_id = models.CharField(max_length=32, null=True, blank=True, editable=False)
     installation_zone = models.ForeignKey(Zone, null=True, blank=True, on_delete=models.PROTECT, related_name='installed_nodes')
     """Represents any tracked physical or simulated node in the mine network."""
     node_id = models.CharField(max_length=32, primary_key=True)

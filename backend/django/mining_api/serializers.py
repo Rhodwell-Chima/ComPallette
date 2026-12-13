@@ -47,7 +47,7 @@ class NodeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Node
-        fields = '__all__'
+        exclude = ('retired_hardware_id',)
         list_serializer_class = ProjectionListSerializer
 
     def to_representation(self, node):

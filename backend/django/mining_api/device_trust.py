@@ -23,10 +23,29 @@ def device_key(hardware, site_id):
         raise ValidationError('Invalid hardware identity.')
     if not settings.COMPALLETTE_DEVICE_KEY_DIR:
         raise PermissionDenied('Local enrollment keys are not configured.')
+    root = Path(settings.COMPALLETTE_DEVICE_KEY_DIR)
+    marker = root / f'.{hardware}.retiring'
     try:
-        path = Path(settings.COMPALLETTE_DEVICE_KEY_DIR) / f'{hardware}.json'
-        if path.is_symlink():
-            raise ValueError('Enrollment symlink refused')
+        marker.lstat()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        raise PermissionDenied('Cannot inspect enrollment status.')
+    else:
+        raise PermissionDenied('Hardware is undergoing credential maintenance.')
+    return read_enrollment_key(root / f'{hardware}.json', hardware, site_id)
+
+
+def retired_filename(node_id):
+    # Historical node IDs are not filesystem paths.
+    return hashlib.sha256(node_id.encode('utf-8')).hexdigest() + '.json'
+
+
+def read_enrollment_key(path, hardware, site_id):
+    """Validate one protected file. Live traffic must always use device_key()."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('Expected a regular enrollment file')
         data = json.loads(path.read_text(encoding='utf-8'))
         if not isinstance(data, dict) or data['installation_id'] != installation_id() or type(data['site_id']) is not int or data['site_id'] != site_id or data['hardware_id'] != hardware:
             raise ValueError('Key context mismatch')
