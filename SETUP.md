@@ -246,6 +246,8 @@ Use these PowerShell steps for a new board, or after recovering and preserving t
 
 ### 4.2 Register the Gateway in the Web Cockpit
 
+**Windows shortcut for an ESP32 already running ComPallete.** [Prepare the credentials in the Gateway Enrollment Assistant](tools/README.md#prepare-gateway-credentials-on-windows). It can register a new gateway or resume a matching unfinished registration. After it verifies both files, skip manual registration and key generation. Follow the assistant guide for the broker, manual USB enrollment and activation steps.
+
 These steps are for **new** hardware. If the chip already belongs to an assigned wearable, use [wearable retirement and gateway enrollment](docs/device-trust-maintenance.md#move-an-assigned-wearable-to-a-new-gateway) instead of registering the chip again.
 
 1. Open the Web Cockpit → navigate to **Gateways** (`/gateways`).
@@ -326,6 +328,10 @@ Enter SoftAP setup mode before changing the local role or ID. On a running node,
   This CLI example uses the firmware's current mesh name and channel. Use the portal if you need to set them. The authenticated uplink uses the gateway credential loaded from LittleFS.
 
 ### 4.5 Enroll Local Trust & CA Certificate on LittleFS
+
+**Already enrolled?** If `trust` shows `ENROLLED & ACTIVE`, use [USB certificate management](tools/README.md#install-or-verify-gateway-certificates-over-usb) to install or verify both CAs. This works on a commissioned gateway. Skip the filesystem image and `trust-init` steps. On older firmware, upload only the updated sketch using the same board and partition settings with full flash erase disabled. Check `trust` again. Do not use `setup`, `trust-wipe` or a filesystem upload for certificate maintenance.
+
+For new boards with mounted LittleFS and matching serial enrollment defaults, you can also enroll with `trust-init` first, then install both CAs via USB. The following image procedure remains available for new boards and prepared file installations.
 
 1. For a new gateway, put its exported `device-trust.json` and `gateway-credentials.json` in the root of the [LittleFS image](#34-check-and-prepare-littlefs-over-usb), along with the broker CA certificate named `mqtt-ca.pem`. Keep the registered gateway ID, hardware ID, site and installation consistent with both bundles. If preparing HTTPS recovery, also include the HTTPS CA as `http-ca.pem` (max 8 KiB).
 2. Reboot and check `trust` for `ENROLLED & ACTIVE`, the correct ID and role, stored site, installation and `/mqtt-ca.pem`. On a fresh, CA-only image you can use `trust-init <64-hex-key> <gateway-credential>` after configuring role `2` and the registered ID. Use a private USB terminal with history and logging disabled. The serial command uses the `Config.h` installation, site and NTP defaults and writes credential version 1. Use the prepared files for other versions or different defaults. Successful serial enrollment restarts the board. This check confirms local files only.

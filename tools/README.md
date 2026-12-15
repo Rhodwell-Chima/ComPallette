@@ -6,6 +6,8 @@ Choose your starting point.
 
 - **Try the tools without hardware.** [Install Python tools](#install-from-the-repository-root), then [run a local simulation](#run-a-local-simulation).
 - **Join an ESP32 setup network.** [Use the QR viewer](#join-the-setup-network-by-qr). This requires a board already running the portal firmware.
+- **Prepare a gateway on an existing Windows host.** [Generate protected enrollment files](#prepare-gateway-credentials-on-windows) for a board already running ComPallete.
+- **Update gateway certificates.** [Install and verify both CAs over USB](#install-or-verify-gateway-certificates-over-usb) on an enrolled gateway.
 - **Commission a blank board.** [Prepare the site and launch the wizard](#commission-a-device-with-a-prepared-kit). A packaged desktop kit includes Python. You can skip the Python installation when using its bundled launcher.
 - **Run offline checks or build a release.** See [offline checks](#inspect-local-files), the [component guide](#component-guide) and [developer checks](#developer-checks).
 
@@ -76,6 +78,61 @@ python tools/simulate_mesh.py --duration 10 --interval 1 --forward-to http://127
 4. Scan the code with your phone, accept the Wi-Fi prompt and open `http://192.168.4.1` if the portal does not appear. The code contains the temporary password. Keep it private and refresh after a restart.
 
 If the port is missing, check **Device Manager → Ports** and the USB driver on Windows. On Linux, run `python -m serial.tools.list_ports -v` and check permissions with `ls -l /dev/ttyACM0` using the actual device path. Ask the administrator for access to its group (often `dialout` or `uucp`) and sign out and back in after a group change. Run the tools as the operator.
+
+## Prepare gateway credentials on Windows
+
+Use the existing Windows Docker Desktop installation with the Linux engine, the local ComPallete checkout, its configured `.env`, and the running backend and database. An operator needs the site's **Manage devices** permission. Use a trusted checkout because the assistant runs its local Django command in a temporary container with access to this installation. It does not deploy containers, migrate the database or flash the board.
+
+1. Close Serial Monitor. Start **ComPallete Enrollment.exe** or run `python -m tools.gateway_enrollment` from the repository root with the setup extra installed. The installed command is `compallette-enroll`. Choose the project root containing `docker-compose.yml` if needed.
+2. Plug in one ESP32 running current ComPallete firmware in setup mode. Select the COM port if multiple devices are present or the bridge is unfamiliar. Opening some serial adapters can restart the board. The assistant reads `setup-info-v1`, `trust`, `status` and `buffer` at 115200 baud. A blank board needs the [prepared kit](#commission-a-device-with-a-prepared-kit).
+3. Sign in with your site account. Review the chip, site, installation UUID, Gateway ID and NTP host. A new ID defaults to `GW-<chip>`. A matching unfinished registration uses its assigned ID. A revoked, unbound, commissioned or conflicting record requires administrator review. Do not delete an existing key to retry.
+4. Select **Generate credentials**. The assistant rechecks the board, releases the port, registers eligible new hardware, and verifies the two files against Django. **Open output folder** takes you to `%LOCALAPPDATA%\ComPallete\Enrollments\<installation>\<site>\<chip>\<operation>`. Only your Windows user and SYSTEM are granted access on new export folders. The files contain plaintext secrets. Keep them private and use your site's protected backup procedure.
+5. After an interruption, reconnect the same device using the original Windows account, site, ID and NTP host. The assistant checks the original export before reuse. If a credential is already prepared but its export is lost or damaged, preserve the remaining files for administrator recovery. Django stores only a hash of the gateway credential.
+
+### Install or verify gateway certificates over USB
+
+Use **ComPallete Enrollment.exe** or `compallette-enroll` on the Windows Docker host. Close Serial Monitor before opening the COM port. The gateway must have active local enrollment, a matching active Django registration, and a mounted LittleFS partition. This operation also works while broker activation is pending. It does not depend on Wi-Fi, MQTT or the gateway clock.
+
+1. With older firmware, upload the [updated sketch](../ComPallete/ComPallete.ino) once using the existing board, flash size and partition scheme. Disable full flash erase. Never upload a filesystem image to add these certificates. A `setup-info-v1` response with `ca_version` equal to 1 identifies compatible firmware.
+2. Connect the board. Select the correct COM port when multiple ports are listed. Sign in to the trusted project with site device-management permission. The assistant selects the stored site and uses the enrolled Gateway ID. **Auto-install missing CAs after sign-in** is on by default. Uncheck it before connecting or signing in for a read-only comparison.
+3. The assistant obtains the MQTT CA from `MQTT_SECRETS_DIR/certs/ca.crt` and the HTTPS root from the final certificate in `HTTPS_CERT_DIR/fullchain.pem`. It verifies both server chains against a shared non-loopback host in `ALLOWED_HOSTS`. This deployment requires the root to be included in the HTTPS chain. Each root must fit in 4096 bytes of normalized PEM. No private key is transferred.
+4. Missing files install automatically. If either file differs or is unreadable, review the deployment and choose **Install & verify certificates** to confirm replacement. Existing matches are skipped. Wait for **Verified** beside both MQTT and HTTPS. After a change, restart the gateway when ready to reload its TLS connections. Reconnect and select **Verify again** to check the files after reboot.
+5. If USB disconnects, reconnect the same device and refresh. Each CA is committed independently. The assistant compares both files again and resumes only the unfinished work. If storage is low, preserve queued events and follow the site's maintenance procedure before retrying.
+
+The signed USB exchange uses a short-lived device challenge. Django verifies the gateway proof, then authorizes the exact SHA-256 digests of the two public roots. The firmware checks each transfer, parses a single CA, verifies a staged file and atomically renames it to `/mqtt-ca.pem` or `/http-ca.pem`. The assistant verifies a fresh signed readback from the board. Device enrollment files, assignment, sequence counters and event queues are outside the write paths. **Verified** refers to the certificate files. Broker activation, network reachability and live TLS communication are separate checks.
+
+### Complete enrollment manually
+
+Record the **numeric registration number** on the success screen. The assistant leaves broker configuration and gateway activation to the operator. For [Step 4.3](../SETUP.md#43-generate-device-trust--gateway-credentials), use the exported `gateway-credentials.json` with the broker password helper and the deployment's actual `MQTT_SECRETS_DIR`. Skip both generation commands. Schedule the broker reload because it disconnects clients.
+
+Configure [the gateway network](../SETUP.md#44-configure-network-settings-on-the-gateway-esp32) in setup mode. Verify the firmware's compiled installation, site and NTP defaults match the export. The NTP field in the assistant changes the file only. For other defaults, use the protected file procedure in [Step 4.5](../SETUP.md#45-enroll-local-trust--ca-certificate-on-littlefs). For matching defaults, ensure LittleFS is mounted and both enrollment files are absent. Check retained events before maintenance. Use a private terminal with history and logging disabled. Replace placeholders locally, using `key` from `device-trust.json` and `credential` from `gateway-credentials.json`.
+
+```text
+role 2
+id <Gateway-ID>
+trust
+trust-init <key> <credential>
+```
+
+After restart, check `trust`, close Serial Monitor and [install the certificates over USB](#install-or-verify-gateway-certificates-over-usb). If the export screen is still open, select **Configure another** and reselect the same COM port. The assistant's temporary container has exited. For the activation command in Step 4.5, create a new private directory in the running backend and copy the prepared gateway file into it. For example, from the project root in PowerShell, using the path from **Open output folder**:
+
+```powershell
+$folder = Read-Host 'Private export directory'
+$stage = '/tmp/gateway-' + [guid]::NewGuid().ToString()
+docker compose exec -T backend mkdir -m 700 $stage
+docker compose cp "$folder\gateway-credentials.json" "backend:$stage/gateway-credentials.json"
+Write-Output $stage
+```
+
+Use that directory instead of `/tmp/gw-out` for the CA copy, `--directory` and `--ca-file` in Step 4.5. Use the numeric registration number with `--gateway`. Once activated, verify fresh gateway data in the Cockpit. Sign out of the assistant after use.
+
+### Build the Windows enrollment executable
+
+From the repository root with `./tools[kit]` installed, run the following command. The executable bundles the Python UI and serial dependencies. It still needs access to the trusted checkout and Docker Desktop.
+
+```powershell
+python -m PyInstaller --onefile --windowed --name "ComPallete Enrollment" --paths . --specpath build/enrollment-pyi --workpath build/enrollment-pyi/work --distpath dist tools/gateway_enrollment/__main__.py
+```
 
 ## Commission a device with a prepared kit
 
@@ -184,4 +241,4 @@ python -I tools/tests/check_install.py
 python -m pip install -e "./tools[dev,setup,qr]"
 ```
 
-Ruff lints all Python tools. The formatter excludes the legacy files listed in `pyproject.toml` to keep unrelated formatting changes separate. The [Windows/Linux workflow](../.github/workflows/tools-python.yml) also runs the offline analyzer, credential, guarded lab and loopback gateway tests. It checks all four entry points and a synthetic archive after both editable and wheel installation. The full archive test suite uses Python 3.11+ unittest features. These checks do not exercise live commissioning or prove hardware compatibility.
+Ruff lints all Python tools. The formatter excludes the legacy files listed in `pyproject.toml` to keep unrelated formatting changes separate. The [Windows/Linux workflow](../.github/workflows/tools-python.yml) also runs the offline analyzer, credential, guarded lab and loopback gateway tests. It checks all five entry points and a synthetic archive after both editable and wheel installation. The full archive test suite uses Python 3.11+ unittest features. These checks do not exercise live commissioning or prove hardware compatibility.
