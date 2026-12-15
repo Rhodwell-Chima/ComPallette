@@ -165,7 +165,16 @@ void CaptivePortalManager::handleSave() {
   }
 
   if (_server.hasArg("m_pass") && _server.arg("m_pass").length() > 0) {
-    strncpy(cfg.mesh_password, _server.arg("m_pass").c_str(), sizeof(cfg.mesh_password) - 1);
+    const size_t passLen = _server.arg("m_pass").length();
+    if (passLen < 8 || passLen >= sizeof(cfg.mesh_password)) {
+      _server.send(400, "text/plain", "Mesh password must be 8 to 31 characters");
+      return;
+    }
+    strlcpy(cfg.mesh_password, _server.arg("m_pass").c_str(), sizeof(cfg.mesh_password));
+  }
+  if (strlen(cfg.mesh_password) < 8) {
+    _server.send(400, "text/plain", "Mesh password must be at least 8 characters");
+    return;
   }
 
   if (_server.hasArg("gw_ssid")) {

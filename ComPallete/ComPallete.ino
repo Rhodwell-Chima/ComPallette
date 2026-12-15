@@ -853,7 +853,10 @@ void handleSerialCLI() {
         NodeConfig cfg = nodeConfigManager.get();
         cfg.mesh_configured = true;
         cfg.is_provisioned = cfg.role == ROLE_GATEWAY;
-        nodeConfigManager.save(cfg, true);
+        if (!nodeConfigManager.save(cfg, true)) {
+          Serial.println("[CLI] Failed to save mesh configuration; staying in current mode.");
+          return;
+        }
         delay(200);
         ESP.restart();
       } else if (strcmp(cmd, "scan") == 0) {
