@@ -1,0 +1,19 @@
+# Only for the enrollment assistant's temporary certificate verification process.
+services:
+  backend:
+    volumes:
+      - type: bind
+        source: ${MQTT_SECRETS_DIR:?Configure MQTT_SECRETS_DIR}/certs/ca.crt
+        target: /run/site-ca/mqtt-root.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${MQTT_SECRETS_DIR}/certs/server.crt
+        target: /run/site-ca/mqtt-server.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${HTTPS_CERT_DIR:?Configure HTTPS_CERT_DIR}/fullchain.pem
+        target: /run/site-ca/https-chain.pem
+        read_only: true
+        bind: {create_host_path: false}
