@@ -35,6 +35,7 @@ const char* fileStatus(const char* name) {
   }
 }
 uint8_t key[32] = {};
+int enrolledSite = 0;
 char installationId[37] = {};
 char bootChallenge[33] = {};
 char syncChallenge[33] = {};
@@ -51,6 +52,7 @@ void publishEnrollmentClockState(bool enrolled) {
 }
 
 void deactivate() {
+  enrolledSite = 0;
   configured = false;
   publishEnrollmentClockState(false);
   memset(key, 0, sizeof(key));
@@ -86,6 +88,7 @@ bool DeviceTrust::begin() {
     if (*material.ntp) configTime(0, 0, material.ntp);
   }
   memcpy(key, material.key, sizeof(key));
+  enrolledSite = material.site;
   strlcpy(installationId, material.installation, sizeof(installationId));
   nonce(bootChallenge);
   configured = true;
@@ -144,6 +147,25 @@ bool DeviceTrust::ready() {
     && (!gatewayLoaded || !strcmp(boundNode, nodeConfigManager.getDeviceId()));
 }
 const char* DeviceTrust::installation() { return installationId; }
+int DeviceTrust::site() { return enrolledSite; }
+
+// Separate domains prevent a USB status proof from authorizing a write.
+static bool certificateMac(const char* kind, const char* challenge, const char* mqtt, const char* http,
+                           char* proof, const char* signature) {
+  if (!DeviceTrust::ready() || !gatewayLoaded) return false;
+  char body[320];
+  int length = snprintf(body, sizeof(body), "%s|%s|%d|%s|%s|%s|%s|%s", kind, installationId,
+                        enrolledSite, DeviceTrust::hardware(), boundNode, challenge, mqtt, http);
+  if (length <= 0 || size_t(length) >= sizeof(body)) return false;
+  return proof ? WireAuthentication::mac(key, body, length, proof)
+               : WireAuthentication::verify(key, body, length, signature);
+}
+bool DeviceTrust::certificateProof(const char* challenge, const char* mqtt, const char* http, char output[65]) {
+  return certificateMac("CA-READ1", challenge, mqtt, http, output, nullptr);
+}
+bool DeviceTrust::authorizeCertificates(const char* challenge, const char* mqtt, const char* http, const char* signature) {
+  return certificateMac("CA-WRITE1", challenge, mqtt, http, nullptr, signature);
+}
 const char* DeviceTrust::hardware() { return nodeConfigManager.getChipId(); }
 const char* DeviceTrust::bootNonce() { return bootChallenge; }
 bool DeviceTrust::clockValid() {

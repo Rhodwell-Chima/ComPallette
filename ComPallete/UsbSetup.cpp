@@ -32,7 +32,7 @@ bool sameNetwork(const NodeConfig& current, const NodeConfig& requested) {
 }
 
 void printUsbSetupStatus() {
-  Serial.printf("SETUP1 {\"status\":\"ok\",\"hardware\":\"%s\",\"mesh\":%s,\"enrolled\":%s,"
+  Serial.printf("SETUP1 {\"status\":\"ok\",\"ca_version\":1,\"hardware\":\"%s\",\"mesh\":%s,\"enrolled\":%s,"
     "\"installation\":\"%s\",\"nonce\":\"%s\"}\n", nodeConfigManager.getChipId(),
     nodeConfigManager.meshConfigured() ? "true" : "false", DeviceTrust::ready() ? "true" : "false",
     DeviceTrust::ready() ? DeviceTrust::installation() : "", DeviceTrust::ready() ? DeviceTrust::bootNonce() : "");

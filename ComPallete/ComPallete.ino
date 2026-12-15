@@ -16,6 +16,7 @@
 #include "Logging.h"
 #include "PriorityReplay.h"
 #include "UsbSetup.h"
+#include "UsbCertificates.h"
 
 static const char* const BOOT_TAG = "CP_BOOT";
 static const char* const MESH_TAG = "CP_MESH";
@@ -613,6 +614,7 @@ void printHelpMenu() {
   Serial.println("  mdns <host>     - Query Multicast DNS to resolve a .local hostname");
   Serial.println("  testpost        - Verify a heartbeat using explicitly selected HTTP recovery");
   Serial.println("  trust           - Display device trust enrollment status & LittleFS details");
+  Serial.println("  ca-info-v1      - Check gateway CA files (use Enrollment Assistant for signed updates)");
   Serial.println("  trust-init <64-hex-key> [gateway-credential] - Explicit new local enrollment");
   Serial.println("  trust-wipe      - Preview removal of local enrollment and show confirmation");
   Serial.println("  buffer          - Display store-and-forward queue depths & drop counters");
@@ -796,6 +798,7 @@ static void handleTrustWipe(char* args) {
 }
 
 void handleSerialCLI() {
+  UsbCertificates::expire();
   static char cliBuf[1024];
   static size_t cliIndex = 0;
   static bool discardLine = false;
@@ -818,7 +821,9 @@ void handleSerialCLI() {
       char* cmd = cliBuf;
       cmd += strspn(cmd, " \t");
 
-      if (strcmp(cmd, "setup-info-v1") == 0) {
+      if (!strncmp(cmd, "ca-", 3)) {
+        UsbCertificates::handle(cmd);
+      } else if (strcmp(cmd, "setup-info-v1") == 0) {
         printUsbSetupStatus();
       } else if (strncmp(cmd, "setup-config-v1 ", 16) == 0) {
         const bool restart = configureUsbSetup(cmd + 16);

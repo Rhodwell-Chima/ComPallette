@@ -1,4 +1,6 @@
 #include "../../ComPallete/EnrollmentStore.h"
+#include "../../ComPallete/CertificateTransfer.h"
+#include "../../ComPallete/WireAuthentication.h"
 #include <cassert>
 #include <cstdio>
 #include <map>
@@ -114,6 +116,15 @@ int main(int argc, char** argv) {
   assert(enroll(f) == Result::VerifyFailed && inspect(f, gateway, loaded) == Result::ReadFailed);
 #ifndef _WIN32
   TrustFiles real(argv[1]);
+  Certificates::Transfer transfer;
+  strcpy(transfer.expected[0], "authorized");
+  assert(!transfer.append(2, "0", "41") && !transfer.append(1, "0", "41"));
+  assert(!transfer.append(0, "3", "41") && !transfer.append(0, "0", "00"));
+  assert(transfer.append(0, "0", "50454d") && transfer.used == 3);
+  assert(!transfer.append(0, "0", "43") && transfer.append(0, "3", "0a"));
+  assert(!strcmp(transfer.pem, "PEM\n"));
+  transfer.complete();
+  assert(!transfer.append(0, "0", "41"));
   assert(real.queues() == Result::Ready);
   assert(real.create("/mqtt-ca.pem", "test", 4) == Result::Ready);
   assert(enroll(real) == Result::Ready);
@@ -123,6 +134,21 @@ int main(int argc, char** argv) {
     assert(inspect(reopened, gateway, loaded) == Result::Ready && credential == loaded.credential);
   }
   assert(mkdir((std::string(argv[1]) + "/priority").c_str(), 0700) == 0);
+  char pem[4097] = "test material", digest[65], check[1024], originalTrust[1024], originalLogin[1024];
+  assert(real.read(DeviceFile, originalTrust, sizeof(originalTrust)));
+  assert(real.read(GatewayFile, originalLogin, sizeof(originalLogin)));
+  assert(real.create("/priority/preserved.evt", "alert", 5) == Result::Ready);
+  assert(!real.publishCertificate(true, pem, sizeof(pem), "corrupt"));
+  assert(real.read("/mqtt-ca.pem", check, sizeof(check)) && !strcmp(check, "test"));
+  assert(WireAuthentication::storageSha256(pem, strlen(pem), digest));
+  for (bool mqtt : {true, false}) {
+    assert(real.publishCertificate(mqtt, pem, sizeof(pem), digest));
+    assert(real.read(mqtt ? "/mqtt-ca.pem" : "/http-ca.pem", check, sizeof(check)) && !strcmp(check, "test material"));
+    assert(real.read(DeviceFile, check, sizeof(check)) && !strcmp(originalTrust, check));
+    assert(real.read(GatewayFile, check, sizeof(check)) && !strcmp(originalLogin, check));
+    assert(real.read("/priority/preserved.evt", check, sizeof(check)) && !strcmp(check, "alert"));
+  }
+  assert(real.remove("/priority/preserved.evt"));
   for (const char* file : {"/priority/alert.evt", "/priority/unindexed.tmp", "/compallette_queue.bak"}) {
     assert(real.create(file, "x", 1) == Result::Ready);
     assert(removeTrust(real) == Result::QueuePresent && real.probe(DeviceFile) == FileState::Present);

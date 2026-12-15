@@ -60,7 +60,8 @@ def main():
             if source.stem == 'test_enrollment_store':
                 command += [str(root / 'ComPallete/EnrollmentStore.cpp')]
                 if os.name == 'posix':
-                    command += [str(root / 'ComPallete/TrustFiles.cpp')]
+                    command += [str(root / 'ComPallete/TrustFiles.cpp'), str(root / 'ComPallete/WireAuthentication.cpp'),
+                                '-I' + str(root / 'tests/native/runtime_stubs'), '-lcrypto']
             if source.stem == 'test_zone_tracker':
                 command.append(str(root / 'ComPallete/ZoneTracker.cpp'))
             if source.stem in {'test_priority_store', 'test_priority_store_crypto'}:

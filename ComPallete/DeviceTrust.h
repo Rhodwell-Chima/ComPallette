@@ -8,6 +8,9 @@
 namespace DeviceTrust {
 bool begin();
 bool ready();
+int site();
+bool certificateProof(const char* challenge, const char* mqtt, const char* http, char output[65]);
+bool authorizeCertificates(const char* challenge, const char* mqtt, const char* http, const char* signature);
 const char* installation();
 const char* hardware();
 const char* bootNonce();

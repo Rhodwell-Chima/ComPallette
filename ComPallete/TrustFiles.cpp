@@ -1,4 +1,6 @@
 #include "TrustFiles.h"
+#include "WireAuthentication.h"
+#include <cstdio>
 #include <cerrno>
 #include <dirent.h>
 #include <fcntl.h>
@@ -45,6 +47,27 @@ Result TrustFiles::create(const char* name, const char* data, size_t length) {
 
 bool TrustFiles::remove(const char* name) {
   return ::unlink((std::string(root) + name).c_str()) == 0;
+}
+
+bool TrustFiles::publishCertificate(bool mqtt, char* pem, size_t capacity, const char* expected) {
+  const char* finalName = mqtt ? "/mqtt-ca.pem" : "/http-ca.pem";
+  const char* temp = mqtt ? "/.mqtt-ca.pending" : "/.http-ca.pending";
+  const auto matches = [&](const char* file) {
+    char digest[65];
+    return read(file, pem, capacity) && WireAuthentication::storageSha256(pem, strlen(pem), digest)
+        && !strcmp(expected, digest);
+  };
+  if (probe(temp) == FileState::Present && !remove(temp)) return false;
+  if (create(temp, pem, strlen(pem)) != Result::Ready || !matches(temp)) {
+    remove(temp);
+    return false;
+  }
+  // LittleFS commits a single rename. Never unlink the live file before replacing it.
+  if (::rename((std::string(root) + temp).c_str(), (std::string(root) + finalName).c_str()) != 0) {
+    remove(temp);
+    return false;
+  }
+  return matches(finalName);
 }
 
 Result TrustFiles::queues() {
