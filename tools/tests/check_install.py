@@ -15,6 +15,7 @@ from tools.softap_qr_viewer import Credentials, qr_matrix
 def main():
     entries = {ep.name: ep for ep in distribution("compallette-tools").entry_points if ep.group == "console_scripts"}
     assert set(entries) == {
+        "compallette-enroll",
         "compallette-setup",
         "compallette-softap-qr",
         "compallette-check-pilot-partitions",
