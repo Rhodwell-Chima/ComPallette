@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, ChevronDown, Focus, Layers3, LocateFixed,
-  Map as MapIcon, Minus, Network, Plus, Radio, RefreshCw, RotateCcw, RotateCw, Search, Users, X,
+  Map as MapIcon, Maximize2, Minimize2, Minus, Network, Plus, Radio, RefreshCw, RotateCcw, RotateCw, Search, Users, X,
 } from 'lucide-react';
 import { usePlatform } from '../platform/PlatformContext';
 import { Pagination } from '../platform/pagination';
@@ -218,6 +218,15 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
     features: displayed, frame: activePlan.frame, zoneLabels: activePlan.zoneLabels,
     visibleByZone: mapped.byZone, selectedZone, selectedEvidence: selected?.evidence, onSelectZone: inspectZone,
   };
+  const [stageFullscreen, setStageFullscreen] = useState(false);
+  useEffect(() => {
+    if (!stageFullscreen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setStageFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stageFullscreen]);
   const canNavigateMap = Boolean(visual) && (mode === '2d' || !schematicFailed);
   const members = zone ? trackers.byZone.get(zone.id) ?? [] : [];
 
@@ -266,12 +275,18 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
               </label>}
             </div>
           </div>
-          <div className="dt-stage" data-stage-theme={stageTheme} data-mode={mode}>
+          <div className="dt-stage" data-stage-theme={stageTheme} data-mode={mode} data-fullscreen={stageFullscreen ? 'true' : undefined}>
             <div className="dt-stage-heading">
               <div><h2 id="dt-plan-title">{mode === '2d' ? 'Mine plan' : 'Mine schematic'}</h2>
                 <p>{activeLevel != null ? plan.levels.find(([id]) => id === activeLevel)?.[1] : data.layout?.version ? `Layout version ${data.layout.version}` : 'Site layout'}</p>
               </div>
-              <span className="dt-map-total">{mapped.count} mapped {mapped.count === 1 ? 'tracker report' : 'tracker reports'}</span>
+              <div className="dt-stage-head-actions">
+                <span className="dt-map-total">{mapped.count} mapped {mapped.count === 1 ? 'tracker report' : 'tracker reports'}</span>
+                <button type="button" className="dt-fs-btn" onClick={() => setStageFullscreen(v => !v)} aria-pressed={stageFullscreen} title={stageFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen control view'}>
+                  {stageFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  <span>{stageFullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>
+                </button>
+              </div>
             </div>
             <div className="dt-viewport">
               {!visual ? <EmptyState title="No usable mine plan" detail="The tracker list still shows this site’s reported location evidence." /> :
@@ -283,15 +298,23 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
                     </Suspense>
                   </SchematicBoundary>}
             </div>
-            <div className="dt-stage-controls" role="group" aria-label="Map navigation">
-              <div className="dt-map-control-group">{mapControl('fit', mode === '2d' ? 'Fit to view' : 'Reset view', Focus, 'dt-fit')}</div>
-              <div className="dt-map-control-group">{mapControl('out', 'Zoom out', Minus)}{mapControl('in', 'Zoom in', Plus)}</div>
-              <div className="dt-map-control-group" role="group" aria-label="Pan map">
-                {panControls.map(([action, label, Icon]) => mapControl(action, label, Icon))}
+            <div className="dt-hud" role="group" aria-label="Blender-style map navigation">
+              <div className="dt-hud-row">
+                <div className="dt-axes" aria-hidden="true">
+                  <span className="dt-ax-x">X</span>
+                  <span className="dt-ax-y">Y</span>
+                  <span className="dt-ax-z">Z</span>
+                </div>
+                <div className="dt-map-control-group">{mapControl('fit', mode === '2d' ? 'Fit to view' : 'Reset view', Focus, 'dt-fit')}</div>
+                <div className="dt-map-control-group">{mapControl('out', 'Zoom out', Minus)}{mapControl('in', 'Zoom in', Plus)}</div>
+                <div className="dt-map-control-group" role="group" aria-label="Pan map">
+                  {panControls.map(([action, label, Icon]) => mapControl(action, label, Icon))}
+                </div>
+                {mode === '3d' && <div className="dt-map-control-group" role="group" aria-label="Orbit schematic">
+                  {mapControl('orbit-left', 'Orbit left', RotateCcw)}{mapControl('orbit-right', 'Orbit right', RotateCw)}
+                </div>}
               </div>
-              {mode === '3d' && <div className="dt-map-control-group" role="group" aria-label="Orbit schematic">
-                {mapControl('orbit-left', 'Rotate left', RotateCcw)}{mapControl('orbit-right', 'Rotate right', RotateCw)}
-              </div>}
+              <div className="dt-hud-hints">Drag: {mode === '3d' ? 'Orbit' : 'Pan'} · Shift+Drag: Pan · Scroll: Zoom{stageFullscreen ? ' · Esc: Exit' : ''}</div>
             </div>
           </div>
           <div className="dt-map-key" role="group" aria-label="Map legend">

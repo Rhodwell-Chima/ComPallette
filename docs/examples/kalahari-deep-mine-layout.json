@@ -1,0 +1,668 @@
+{
+  "type": "FeatureCollection",
+  "version": 1,
+  "features": [
+    {
+      "id": "surface-portal-adit",
+      "type": "Feature",
+      "properties": {
+        "label": "Surface Portal & Decline Collar",
+        "level": "Surface (0m)",
+        "category": "surface"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[40, 40], [150, 40], [150, 95], [40, 95], [40, 40]]
+        ]
+      }
+    },
+    {
+      "id": "surface-lamp-room",
+      "type": "Feature",
+      "properties": {
+        "label": "Lamp Room & Tagboard House",
+        "level": "Surface (0m)",
+        "category": "surface"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[165, 42], [265, 42], [265, 95], [165, 95], [165, 42]]
+        ]
+      }
+    },
+    {
+      "id": "surface-intake-collar",
+      "type": "Feature",
+      "properties": {
+        "label": "Fresh Air Intake Collar",
+        "level": "Surface (0m)",
+        "category": "ventilation"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[275, 48], [320, 48], [320, 95], [275, 95], [275, 48]]
+        ]
+      }
+    },
+    {
+      "id": "surface-headframe-hoist",
+      "type": "Feature",
+      "properties": {
+        "label": "Main Shaft Headframe & Koepe Hoist",
+        "level": "Surface (0m)",
+        "category": "hoisting"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[430, 20], [530, 20], [530, 105], [430, 105], [430, 20]]
+        ]
+      }
+    },
+    {
+      "id": "surface-ore-bin",
+      "type": "Feature",
+      "properties": {
+        "label": "Crushed Ore Bin & Surface Conveyor",
+        "level": "Surface (0m)",
+        "category": "hoisting"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[545, 35], [645, 35], [645, 95], [545, 95], [545, 35]]
+        ]
+      }
+    },
+    {
+      "id": "surface-hv-substation",
+      "type": "Feature",
+      "properties": {
+        "label": "HV Electrical Substation & Switchyard",
+        "level": "Surface (0m)",
+        "category": "infrastructure"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[660, 35], [765, 35], [765, 95], [660, 95], [660, 35]]
+        ]
+      }
+    },
+    {
+      "id": "surface-main-exhaust-fan",
+      "type": "Feature",
+      "properties": {
+        "label": "Primary Exhaust Fan Complex (EF-001)",
+        "level": "Surface (0m)",
+        "category": "ventilation"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[810, 25], [925, 25], [925, 100], [810, 100], [810, 25]]
+        ]
+      }
+    },
+    {
+      "id": "surface-transfer-apron",
+      "type": "Feature",
+      "properties": {
+        "label": "Surface Haulage & Transfer Apron",
+        "level": "Surface (0m)",
+        "category": "surface"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[135, 95], [825, 95], [825, 118], [135, 118], [135, 95]]
+        ]
+      }
+    },
+    {
+      "id": "main-production-shaft",
+      "type": "Feature",
+      "properties": {
+        "label": "Main Production & Service Shaft",
+        "level": "Shaft (0m to -820m)",
+        "category": "shaft"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[468, 105], [492, 105], [492, 690], [468, 690], [468, 105]]
+        ]
+      }
+    },
+    {
+      "id": "fresh-air-intake-raise",
+      "type": "Feature",
+      "properties": {
+        "label": "Fresh Air Intake Raise",
+        "level": "Ventilation (0m to -640m)",
+        "category": "ventilation"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[288, 118], [306, 118], [306, 525], [288, 525], [288, 118]]
+        ]
+      }
+    },
+    {
+      "id": "return-air-exhaust-raise",
+      "type": "Feature",
+      "properties": {
+        "label": "Main Return Air Exhaust Raise",
+        "level": "Ventilation (0m to -820m)",
+        "category": "ventilation"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[855, 100], [877, 100], [877, 680], [855, 680], [855, 100]]
+        ]
+      }
+    },
+    {
+      "id": "decline-ramp-surface-to-l1",
+      "type": "Feature",
+      "properties": {
+        "label": "Decline Ramp (Surface -> L1)",
+        "level": "Decline (0m to -420m)",
+        "category": "decline"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[82, 95], [108, 95], [158, 195], [132, 195], [82, 95]]
+        ]
+      }
+    },
+    {
+      "id": "l1-west-service-drift",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 1 West Service Drift",
+        "level": "Level 1 (-420m)",
+        "category": "drift"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[125, 195], [468, 195], [468, 224], [125, 224], [125, 195]]
+        ]
+      }
+    },
+    {
+      "id": "l1-bev-charging-bay",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 1 BEV Battery & Charging Bay",
+        "level": "Level 1 (-420m)",
+        "category": "workshop"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[160, 224], [268, 224], [268, 268], [160, 268], [160, 224]]
+        ]
+      }
+    },
+    {
+      "id": "l1-shaft-station",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 1 Shaft Station & Cage Inset",
+        "level": "Level 1 (-420m)",
+        "category": "station"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[435, 182], [530, 182], [530, 236], [435, 236], [435, 182]]
+        ]
+      }
+    },
+    {
+      "id": "l1-east-vent-drift",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 1 East Ventilation Drift",
+        "level": "Level 1 (-420m)",
+        "category": "drift"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[530, 195], [855, 195], [855, 224], [530, 224], [530, 195]]
+        ]
+      }
+    },
+    {
+      "id": "l1-refuge-chamber-a",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 1 Fresh-Air Refuge Chamber A",
+        "level": "Level 1 (-420m)",
+        "category": "refuge"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[565, 224], [660, 224], [660, 268], [565, 268], [565, 224]]
+        ]
+      }
+    },
+    {
+      "id": "l1-booster-fan-chamber",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 1 Booster Fan Chamber (BF-102)",
+        "level": "Level 1 (-420m)",
+        "category": "ventilation"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[735, 175], [818, 175], [818, 236], [735, 236], [735, 175]]
+        ]
+      }
+    },
+    {
+      "id": "decline-ramp-l1-to-l2",
+      "type": "Feature",
+      "properties": {
+        "label": "Decline Ramp (L1 -> L2)",
+        "level": "Decline (-420m to -540m)",
+        "category": "decline"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[128, 224], [154, 224], [104, 345], [78, 345], [128, 224]]
+        ]
+      }
+    },
+    {
+      "id": "l2-explosives-magazine",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 Explosives Magazine Bunker",
+        "level": "Level 2 (-540m)",
+        "category": "hazardous"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[40, 282], [115, 282], [115, 324], [88, 324], [88, 345], [68, 345], [68, 324], [40, 324], [40, 282]]
+        ]
+      }
+    },
+    {
+      "id": "l2-arterial-haulage",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 Arterial Haulage Drive",
+        "level": "Level 2 (-540m)",
+        "category": "haulage"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[60, 345], [855, 345], [855, 376], [60, 376], [60, 345]]
+        ]
+      }
+    },
+    {
+      "id": "l2-heavy-fleet-workshop",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 Heavy Fleet Workshop",
+        "level": "Level 2 (-540m)",
+        "category": "workshop"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[135, 376], [262, 376], [262, 426], [135, 426], [135, 376]]
+        ]
+      }
+    },
+    {
+      "id": "l2-passing-siding",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 Autonomous Haulage Passing Bay",
+        "level": "Level 2 (-540m)",
+        "category": "haulage"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[315, 376], [432, 376], [418, 404], [329, 404], [315, 376]]
+        ]
+      }
+    },
+    {
+      "id": "l2-shaft-station",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 Shaft Inset & Tipping Grizzly",
+        "level": "Level 2 (-540m)",
+        "category": "station"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[448, 330], [516, 330], [516, 392], [448, 392], [448, 330]]
+        ]
+      }
+    },
+    {
+      "id": "l2-north-exploration-drift",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 North Exploration Drift",
+        "level": "Level 2 (-540m)",
+        "category": "exploration"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[660, 308], [830, 308], [830, 345], [660, 345], [660, 308]]
+        ]
+      }
+    },
+    {
+      "id": "l2-diamond-drill-cubby",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 2 Diamond Drill Cubby",
+        "level": "Level 2 (-540m)",
+        "category": "exploration"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[748, 270], [818, 270], [818, 308], [748, 308], [748, 270]]
+        ]
+      }
+    },
+    {
+      "id": "gravity-ore-pass-west",
+      "type": "Feature",
+      "properties": {
+        "label": "West Gravity Ore Pass Chute",
+        "level": "Ore Pass (-540m to -820m)",
+        "category": "ore-handling"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[374, 376], [392, 376], [392, 635], [374, 635], [374, 376]]
+        ]
+      }
+    },
+    {
+      "id": "gravity-ore-pass-east",
+      "type": "Feature",
+      "properties": {
+        "label": "East Gravity Ore Pass Chute",
+        "level": "Ore Pass (-540m to -820m)",
+        "category": "ore-handling"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[548, 550], [566, 550], [452, 635], [434, 635], [548, 550]]
+        ]
+      }
+    },
+    {
+      "id": "decline-ramp-l2-to-l3",
+      "type": "Feature",
+      "properties": {
+        "label": "Decline Ramp (L2 -> L3)",
+        "level": "Decline (-540m to -640m)",
+        "category": "decline"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[78, 376], [104, 376], [164, 520], [138, 520], [78, 376]]
+        ]
+      }
+    },
+    {
+      "id": "l3-footwall-extraction-drive",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 3 Footwall Extraction Drive",
+        "level": "Level 3 (-640m)",
+        "category": "haulage"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[138, 520], [855, 520], [855, 550], [138, 550], [138, 520]]
+        ]
+      }
+    },
+    {
+      "id": "l3-refuge-chamber-b",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 3 Production Refuge Station B",
+        "level": "Level 3 (-640m)",
+        "category": "refuge"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[180, 550], [278, 550], [278, 594], [180, 594], [180, 550]]
+        ]
+      }
+    },
+    {
+      "id": "l3-stope-4a",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 3 Production Stope 4A (With Crown Pillar)",
+        "level": "Level 3 (-640m)",
+        "category": "stope"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[318, 434], [442, 434], [442, 496], [318, 496], [318, 434]],
+          [[366, 454], [394, 454], [394, 476], [366, 476], [366, 454]]
+        ]
+      }
+    },
+    {
+      "id": "l3-drawpoint-4a-west",
+      "type": "Feature",
+      "properties": {
+        "label": "Stope 4A West LHD Drawpoint",
+        "level": "Level 3 (-640m)",
+        "category": "drawpoint"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[336, 496], [358, 496], [358, 520], [336, 520], [336, 496]]
+        ]
+      }
+    },
+    {
+      "id": "l3-drawpoint-4a-east",
+      "type": "Feature",
+      "properties": {
+        "label": "Stope 4A East LHD Drawpoint",
+        "level": "Level 3 (-640m)",
+        "category": "drawpoint"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[404, 496], [426, 496], [426, 520], [404, 520], [404, 496]]
+        ]
+      }
+    },
+    {
+      "id": "l3-stope-4b-active",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 3 Active Production Stope 4B",
+        "level": "Level 3 (-640m)",
+        "category": "stope"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[545, 424], [735, 424], [735, 496], [545, 496], [545, 424]],
+          [[618, 446], [662, 446], [662, 474], [618, 474], [618, 446]]
+        ]
+      }
+    },
+    {
+      "id": "l3-drawpoint-4b-west",
+      "type": "Feature",
+      "properties": {
+        "label": "Stope 4B West LHD Drawpoint",
+        "level": "Level 3 (-640m)",
+        "category": "drawpoint"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[572, 496], [596, 496], [596, 520], [572, 520], [572, 496]]
+        ]
+      }
+    },
+    {
+      "id": "l3-drawpoint-4b-east",
+      "type": "Feature",
+      "properties": {
+        "label": "Stope 4B East LHD Drawpoint",
+        "level": "Level 3 (-640m)",
+        "category": "drawpoint"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[684, 496], [708, 496], [708, 520], [684, 520], [684, 496]]
+        ]
+      }
+    },
+    {
+      "id": "l3-seismic-alcove",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 3 Geotech & Microseismic Alcove (MS-201)",
+        "level": "Level 3 (-640m)",
+        "category": "safety"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[762, 478], [835, 478], [835, 520], [762, 520], [762, 478]]
+        ]
+      }
+    },
+    {
+      "id": "decline-ramp-l3-to-l4",
+      "type": "Feature",
+      "properties": {
+        "label": "Crusher Access Decline (L3 -> L4)",
+        "level": "Decline (-640m to -820m)",
+        "category": "decline"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[285, 550], [310, 550], [362, 648], [337, 648], [285, 550]]
+        ]
+      }
+    },
+    {
+      "id": "l4-crusher-chamber",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 4 Primary Jaw Crusher Chamber (CR-301)",
+        "level": "Level 4 (-820m)",
+        "category": "ore-handling"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[335, 635], [468, 635], [468, 692], [335, 692], [335, 635]]
+        ]
+      }
+    },
+    {
+      "id": "l4-loading-pocket",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 4 Skip Loading Pocket (LP-302)",
+        "level": "Level 4 (-820m)",
+        "category": "hoisting"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[468, 668], [538, 668], [538, 718], [468, 718], [468, 668]]
+        ]
+      }
+    },
+    {
+      "id": "l4-pump-station",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 4 Dewatering Pump Station (DP-301 / DP-302)",
+        "level": "Level 4 (-820m)",
+        "category": "dewatering"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[538, 645], [765, 645], [765, 682], [538, 682], [538, 645]]
+        ]
+      }
+    },
+    {
+      "id": "l4-main-sump-basin",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 4 Clarifier & Main Dewatering Sump",
+        "level": "Level 4 (-820m)",
+        "category": "dewatering"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[560, 682], [742, 682], [742, 732], [560, 732], [560, 682]]
+        ]
+      }
+    },
+    {
+      "id": "l4-exhaust-collector",
+      "type": "Feature",
+      "properties": {
+        "label": "Level 4 Deep Return Air Collector",
+        "level": "Level 4 (-820m)",
+        "category": "ventilation"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[765, 650], [855, 650], [855, 680], [765, 680], [765, 650]]
+        ]
+      }
+    }
+  ]
+}
