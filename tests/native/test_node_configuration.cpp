@@ -19,6 +19,9 @@ int main() {
   auto config = node.get();
   config.role = ROLE_GATEWAY;
   strcpy(config.device_id, "GW-TEST");
+  const std::string maxSsid = "ComPallette-Gateway-24GHz-SSID32";
+  assert(maxSsid.size() == 32);
+  strlcpy(config.uplink_ssid, maxSsid.c_str(), sizeof(config.uplink_ssid));
   config.is_provisioned = true;
   assert(node.loadGatewayCredential(credential.c_str()) && node.save(config));
   auto& record = records.at("compallette/config_v2");
@@ -29,6 +32,7 @@ int main() {
   NodeConfigManager rebooted;
   assert(rebooted.begin() && rebooted.isProvisioned() && rebooted.getRole() == ROLE_GATEWAY);
   assert(!strcmp(rebooted.getDeviceId(), "GW-TEST") && !*rebooted.getBackendApiKey());
+  assert(!strcmp(rebooted.getUplinkSsid(), maxSsid.c_str()));
   assert(rebooted.loadGatewayCredential(credential.c_str()));
   assert(rebooted.nextSequence() == 257);
   CommandNvs::clearFails = true;

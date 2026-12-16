@@ -178,11 +178,19 @@ void CaptivePortalManager::handleSave() {
   }
 
   if (_server.hasArg("gw_ssid")) {
-    strncpy(cfg.uplink_ssid, _server.arg("gw_ssid").c_str(), sizeof(cfg.uplink_ssid) - 1);
+    if (_server.arg("gw_ssid").length() >= sizeof(cfg.uplink_ssid)) {
+      _server.send(400, "text/plain", "Uplink Wi-Fi SSID must be 32 characters or fewer");
+      return;
+    }
+    strlcpy(cfg.uplink_ssid, _server.arg("gw_ssid").c_str(), sizeof(cfg.uplink_ssid));
   }
 
   if (_server.hasArg("gw_pass") && _server.arg("gw_pass").length() > 0) {
-    strncpy(cfg.uplink_password, _server.arg("gw_pass").c_str(), sizeof(cfg.uplink_password) - 1);
+    if (_server.arg("gw_pass").length() >= sizeof(cfg.uplink_password)) {
+      _server.send(400, "text/plain", "Uplink Wi-Fi password must be 63 characters or fewer");
+      return;
+    }
+    strlcpy(cfg.uplink_password, _server.arg("gw_pass").c_str(), sizeof(cfg.uplink_password));
   }
 
   if (_server.hasArg("api_url")) {
@@ -318,7 +326,8 @@ String CaptivePortalManager::buildPortalHtml() {
                 "<div id='gw_container' style='display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #27272a;'>"
                 "<div style='font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:6px;'>Gateway Surface Uplink Config</div>"
                 "<label for='gw_ssid'>Uplink Wi-Fi SSID</label>"
-                "<input type='text' name='gw_ssid' id='gw_ssid' value='" + String(cfg.uplink_ssid) + "' placeholder='e.g. Innov_Hub'>"
+                "<input type='text' name='gw_ssid' id='gw_ssid' maxlength='32' value='" + String(cfg.uplink_ssid) + "' placeholder='e.g. Innov_Hub'>"
+                "<div style='font-size:11px;color:#a1a1aa;margin-top:4px;'>Must be a visible 2.4 GHz WPA2-PSK network on the exact same channel as Mesh Wi-Fi Channel.</div>"
                 "<label for='gw_pass'>Uplink Wi-Fi Password</label>"
                 "<input type='password' name='gw_pass' id='gw_pass' autocomplete='new-password' placeholder='Leave blank to keep current password'>"
                 "<label for='api_url'>Backend URL / mDNS Host</label>"

@@ -282,6 +282,104 @@ void changedConnectionCallback() {
   lastNodeCount = currentNodeCount;
 }
 
+// Gateway Wi-Fi preflight & disconnect diagnostics (read-only observations;
+// painlessMesh remains the sole owner of STA association via stationManual()).
+enum class GatewayWifiPreflightState : uint8_t {
+  NotRun = 0,
+  EmptySsid,
+  ScanFailed,
+  MatchedChannel,
+  ChannelMismatch,
+  NotFound24Ghz
+};
+
+struct GatewayWifiDiagnostics {
+  GatewayWifiPreflightState preflight = GatewayWifiPreflightState::NotRun;
+  uint8_t commissionedChannel = MESH_CHANNEL;
+  uint8_t detectedChannel = 0;
+  int32_t detectedRssi = 0;
+  volatile uint8_t lastDisconnectReason = 0;
+  volatile uint32_t lastDisconnectMs = 0;
+  volatile uint32_t disconnectCount = 0;
+};
+
+static GatewayWifiDiagnostics g_gwWifiDiag;
+
+static const char* wifiDisconnectReasonHint(uint8_t reason) {
+  switch (reason) {
+    case 2:   return "AUTH_EXPIRE (check password/security mode)";
+    case 8:   return "ASSOC_LEAVE (station disconnected)";
+    case 15:  return "4WAY_HANDSHAKE_TIMEOUT (likely wrong password)";
+    case 201: return "NO_AP_FOUND (AP missing on commissioned channel)";
+    case 202: return "AUTH_FAIL (check password/WPA2-PSK)";
+    case 203: return "ASSOC_FAIL (router rejected association)";
+    case 204: return "HANDSHAKE_TIMEOUT (likely wrong password)";
+    case 205: return "CONNECTION_FAIL (AP connection failed)";
+    default:  return "see ESP-IDF wifi_err_reason_t";
+  }
+}
+
+static void runGatewayWifiPreflight(const char* ssid, uint8_t meshChannel) {
+  g_gwWifiDiag = GatewayWifiDiagnostics{};
+  g_gwWifiDiag.commissionedChannel = meshChannel;
+  if (!ssid || !*ssid) {
+    g_gwWifiDiag.preflight = GatewayWifiPreflightState::EmptySsid;
+    ESP_LOGW(WIFI_TAG, "Gateway uplink SSID is empty; configure via setup portal, USB setup, or 'uplink' CLI");
+    return;
+  }
+
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect(false, false);
+  const int16_t found = WiFi.scanNetworks(false, false);
+  if (found < 0) {
+    g_gwWifiDiag.preflight = GatewayWifiPreflightState::ScanFailed;
+    ESP_LOGW(WIFI_TAG, "Pre-mesh 2.4 GHz scan failed; status=%d", static_cast<int>(found));
+    return;
+  }
+
+  bool matched = false;
+  int32_t matchedRssi = -127;
+  bool otherFound = false;
+  uint8_t otherChannel = 0;
+  int32_t otherRssi = -127;
+
+  for (int16_t i = 0; i < found; ++i) {
+    if (WiFi.SSID(i) != ssid) continue;
+    const int32_t ch = WiFi.channel(i);
+    const int32_t rssi = WiFi.RSSI(i);
+    if (ch == static_cast<int32_t>(meshChannel)) {
+      if (!matched || rssi > matchedRssi) {
+        matched = true;
+        matchedRssi = rssi;
+      }
+    } else if (ch >= 1 && ch <= 13) {
+      if (!otherFound || rssi > otherRssi) {
+        otherFound = true;
+        otherChannel = static_cast<uint8_t>(ch);
+        otherRssi = rssi;
+      }
+    }
+  }
+  WiFi.scanDelete();
+
+  if (matched) {
+    g_gwWifiDiag.preflight = GatewayWifiPreflightState::MatchedChannel;
+    g_gwWifiDiag.detectedChannel = meshChannel;
+    g_gwWifiDiag.detectedRssi = matchedRssi;
+    ESP_LOGI(WIFI_TAG, "Uplink SSID found on commissioned channel %u; rssi=%" PRId32,
+             static_cast<unsigned>(meshChannel), matchedRssi);
+  } else if (otherFound) {
+    g_gwWifiDiag.preflight = GatewayWifiPreflightState::ChannelMismatch;
+    g_gwWifiDiag.detectedChannel = otherChannel;
+    g_gwWifiDiag.detectedRssi = otherRssi;
+    ESP_LOGE(WIFI_TAG, "Uplink SSID found on channel %u, but mesh is locked to channel %u; router and mesh channels must match",
+             static_cast<unsigned>(otherChannel), static_cast<unsigned>(meshChannel));
+  } else {
+    g_gwWifiDiag.preflight = GatewayWifiPreflightState::NotFound24Ghz;
+    ESP_LOGE(WIFI_TAG, "Uplink SSID not found on 2.4 GHz (verify 2.4 GHz band, visible SSID, range, and spelling)");
+  }
+}
+
 // Gateway radio events are diagnostic only. painlessMesh remains responsible
 // for station association and reconnection through stationManual().
 void gatewayWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
@@ -290,9 +388,13 @@ void gatewayWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
       ESP_LOGD(WIFI_TAG, "Router association accepted; waiting for DHCP");
       break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+      g_gwWifiDiag.lastDisconnectReason = 0;
       ESP_LOGI(WIFI_TAG, "Station DHCP completed; channel=%u", static_cast<unsigned>(WiFi.channel()));
       break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+      g_gwWifiDiag.lastDisconnectReason = info.wifi_sta_disconnected.reason;
+      g_gwWifiDiag.lastDisconnectMs = millis();
+      g_gwWifiDiag.disconnectCount = g_gwWifiDiag.disconnectCount + 1;
       static DiagnosticInterval<ARDUHAL_LOG_LEVEL_WARN> disconnectLog;
       if (disconnectLog.ready()) {
         ESP_LOGW(WIFI_TAG, "Station disconnected; reason=%u",
@@ -936,10 +1038,49 @@ void handleSerialCLI() {
           Serial.printf("  IP Address    : %s\n", WiFi.localIP().toString().c_str());
           Serial.printf("  Subnet Mask   : %s\n", WiFi.subnetMask().toString().c_str());
           Serial.printf("  Router Gateway: %s\n", WiFi.gatewayIP().toString().c_str());
-          Serial.printf("  Signal (RSSI) : %d dBm\n", WiFi.RSSI());
+          Serial.printf("  Channel / RSSI: CH %u | %d dBm\n", static_cast<unsigned>(WiFi.channel()), WiFi.RSSI());
+        } else if (nodeConfigManager.getRole() == ROLE_GATEWAY && !captivePortal.isActive() && millis() < 35000) {
+          Serial.println("  Startup Note  : painlessMesh delays the first manual STA scan by ~30s after boot.");
         }
-        Serial.printf("  Configured GW : %s\n", nodeConfigManager.getUplinkSsid());
+        Serial.printf("  Configured GW : %s\n", *nodeConfigManager.getUplinkSsid() ? nodeConfigManager.getUplinkSsid() : "(empty)");
+        Serial.printf("  Mesh Channel  : CH %u\n", static_cast<unsigned>(nodeConfigManager.getMeshChannel()));
+        if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
+          switch (g_gwWifiDiag.preflight) {
+            case GatewayWifiPreflightState::MatchedChannel:
+              Serial.printf("  Boot 2.4G Scan: MATCHED on CH %u (%" PRId32 " dBm)\n",
+                            static_cast<unsigned>(g_gwWifiDiag.detectedChannel), g_gwWifiDiag.detectedRssi);
+              break;
+            case GatewayWifiPreflightState::ChannelMismatch:
+              Serial.printf("  Boot 2.4G Scan: MISMATCH - AP is on CH %u (%" PRId32 " dBm), mesh locked to CH %u\n",
+                            static_cast<unsigned>(g_gwWifiDiag.detectedChannel), g_gwWifiDiag.detectedRssi,
+                            static_cast<unsigned>(g_gwWifiDiag.commissionedChannel));
+              break;
+            case GatewayWifiPreflightState::NotFound24Ghz:
+              Serial.println("  Boot 2.4G Scan: NOT FOUND on 2.4 GHz (5 GHz-only, hidden SSID, out of range, or typo)");
+              break;
+            case GatewayWifiPreflightState::EmptySsid:
+              Serial.println("  Boot 2.4G Scan: SKIPPED (uplink SSID is empty)");
+              break;
+            case GatewayWifiPreflightState::ScanFailed:
+              Serial.println("  Boot 2.4G Scan: FAILED");
+              break;
+            default:
+              Serial.println("  Boot 2.4G Scan: NOT RUN");
+              break;
+          }
+          const uint8_t reason = g_gwWifiDiag.lastDisconnectReason;
+          const uint32_t disconnects = g_gwWifiDiag.disconnectCount;
+          if (reason != 0) {
+            Serial.printf("  Last Disconn. : reason=%u (%s) | count=%" PRIu32 "\n",
+                          static_cast<unsigned>(reason), wifiDisconnectReasonHint(reason), disconnects);
+          } else if (disconnects > 0) {
+            Serial.printf("  Disconnects   : %" PRIu32 " since boot\n", disconnects);
+          }
+        }
         Serial.printf("  Backend URL   : %s\n", nodeConfigManager.getBackendUrl());
+        Serial.printf("  Device Trust  : %s | Gateway Key: %s\n",
+                      DeviceTrust::ready() ? "READY" : "INACTIVE",
+                      *nodeConfigManager.getBackendApiKey() ? "LOADED" : "ABSENT");
         Serial.printf("  Gateway State : %s\n", gatewayManager.getStateString());
         Serial.println("+--------------------------------------------------------------+\n");
       } else if (strncmp(cmd, "mdns ", 5) == 0) {
@@ -1002,26 +1143,57 @@ void handleSerialCLI() {
         char* args = cmd + 6;
         while (*args == ' ') args++;
         if (strlen(args) > 0) {
-          char ssidBuf[32] = {0};
-          char passBuf[64] = {0};
-          char* space = strchr(args, ' ');
-          if (space) {
-            *space = '\0';
-            strncpy(ssidBuf, args, sizeof(ssidBuf) - 1);
-            char* p = space + 1;
+          char ssidBuf[sizeof(NodeConfig::uplink_ssid)] = {0};
+          char passBuf[sizeof(NodeConfig::uplink_password)] = {0};
+          const char* ssidSrc = nullptr;
+          size_t ssidLen = 0;
+          const char* passSrc = "";
+
+          if (*args == '"') {
+            ssidSrc = args + 1;
+            char* endQuote = strchr(args + 1, '"');
+            if (!endQuote) {
+              Serial.println("[CLI ERROR] Unterminated quote in SSID. Usage: uplink \"My SSID\" [password]");
+              return;
+            }
+            ssidLen = static_cast<size_t>(endQuote - ssidSrc);
+            char* p = endQuote + 1;
             while (*p == ' ') p++;
-            strncpy(passBuf, p, sizeof(passBuf) - 1);
+            passSrc = p;
           } else {
-            strncpy(ssidBuf, args, sizeof(ssidBuf) - 1);
+            ssidSrc = args;
+            char* space = strchr(args, ' ');
+            if (space) {
+              ssidLen = static_cast<size_t>(space - ssidSrc);
+              char* p = space + 1;
+              while (*p == ' ') p++;
+              passSrc = p;
+            } else {
+              ssidLen = strlen(ssidSrc);
+            }
           }
+
+          if (ssidLen == 0 || ssidLen >= sizeof(ssidBuf)) {
+            Serial.println("[CLI ERROR] Uplink SSID must be 1 to 32 characters.");
+            return;
+          }
+          if (strlen(passSrc) >= sizeof(passBuf)) {
+            Serial.println("[CLI ERROR] Uplink password must be 63 characters or fewer.");
+            return;
+          }
+          memcpy(ssidBuf, ssidSrc, ssidLen);
+          ssidBuf[ssidLen] = '\0';
+          strlcpy(passBuf, passSrc, sizeof(passBuf));
+
           NodeConfig cfg = nodeConfigManager.get();
-          strncpy(cfg.uplink_ssid, ssidBuf, sizeof(cfg.uplink_ssid) - 1);
-          strncpy(cfg.uplink_password, passBuf, sizeof(cfg.uplink_password) - 1);
+          strlcpy(cfg.uplink_ssid, ssidBuf, sizeof(cfg.uplink_ssid));
+          strlcpy(cfg.uplink_password, passBuf, sizeof(cfg.uplink_password));
           if (!nodeConfigManager.save(cfg, true)) return;
           Serial.printf("[CLI] Uplink Wi-Fi credentials updated: SSID='%s'\n", cfg.uplink_ssid);
+          Serial.println("[CLI] Run 'reboot' to apply the new uplink Wi-Fi credentials.");
         } else {
           Serial.printf("[CLI] Uplink Wi-Fi: SSID='%s'\n", nodeConfigManager.getUplinkSsid());
-          Serial.println("  Usage: uplink <ssid> [password]");
+          Serial.println("  Usage: uplink <ssid> [password]  (use quotes for SSIDs with spaces)");
         }
       } else if (strncmp(cmd, "buffer-archive ", 15) == 0) {
         if (nodeConfigManager.getRole() != ROLE_GATEWAY
@@ -1161,6 +1333,11 @@ void setup() {
       ESP_LOGW(MESH_TAG, "Invalid commissioned channel %u; using default %u",
                static_cast<unsigned>(meshChannel), static_cast<unsigned>(MESH_CHANNEL));
       meshChannel = MESH_CHANNEL;
+    }
+    if (nodeConfigManager.getRole() == ROLE_GATEWAY) {
+      // One bounded 2.4 GHz preflight scan before painlessMesh owns the radio
+      // surfaces channel mismatches or 5 GHz-only routers explicitly.
+      runGatewayWifiPreflight(nodeConfigManager.getUplinkSsid(), meshChannel);
     }
     mesh.setDebugMsgTypes(ERROR | STARTUP);
     mesh.init(nodeConfigManager.getMeshPrefix(),

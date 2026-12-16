@@ -21,7 +21,7 @@ struct NodeConfig {
   char      mesh_prefix[32];           // Mesh network prefix / SSID
   char      mesh_password[32];         // Mesh encryption key
   uint8_t   mesh_channel;              // Fixed Wi-Fi channel
-  char      uplink_ssid[32];           // Surface Wi-Fi SSID (Gateway role only)
+  char      uplink_ssid[33];           // Surface Wi-Fi SSID (Gateway role only, up to 32 bytes + NUL)
   char      uplink_password[64];       // Surface Wi-Fi Password (Gateway role only)
   char      backend_url[64];           // REST API URL
   float     co_warning_ppm;            // Configured project warning threshold (ppm)
