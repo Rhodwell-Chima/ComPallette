@@ -1,0 +1,489 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T16:50:00+02:00",
+  "title": "Design System: ComPallette",
+  "extensions": {
+    "colorMeta": {
+      "telemetry-blue": {
+        "role": "primary",
+        "displayName": "Telemetry Blue",
+        "canonical": "oklch(54.2% 0.214 261.2)",
+        "tonalRamp": [
+          "oklch(19% 0.065 261)",
+          "oklch(28% 0.115 261)",
+          "oklch(39% 0.165 261)",
+          "oklch(48% 0.200 261)",
+          "oklch(54.2% 0.214 261.2)",
+          "oklch(67% 0.175 261)",
+          "oklch(81% 0.095 261)",
+          "oklch(94% 0.028 261)"
+        ]
+      },
+      "telemetry-blue-strong": {
+        "role": "primary",
+        "displayName": "Deep Telemetry Blue",
+        "canonical": "oklch(43.8% 0.181 259.6)",
+        "tonalRamp": [
+          "oklch(17% 0.055 260)",
+          "oklch(26% 0.105 260)",
+          "oklch(35% 0.150 260)",
+          "oklch(43.8% 0.181 259.6)",
+          "oklch(55% 0.175 260)",
+          "oklch(68% 0.140 260)",
+          "oklch(82% 0.075 260)",
+          "oklch(94% 0.022 260)"
+        ]
+      },
+      "clear-line-green": {
+        "role": "secondary",
+        "displayName": "Clear-Line Green",
+        "canonical": "oklch(53.4% 0.125 162.5)",
+        "tonalRamp": [
+          "oklch(18% 0.045 163)",
+          "oklch(28% 0.075 163)",
+          "oklch(39% 0.102 163)",
+          "oklch(53.4% 0.125 162.5)",
+          "oklch(64% 0.130 163)",
+          "oklch(76% 0.105 163)",
+          "oklch(87% 0.062 163)",
+          "oklch(95% 0.020 163)"
+        ]
+      },
+      "drift-ochre": {
+        "role": "secondary",
+        "displayName": "Drift Ochre",
+        "canonical": "oklch(58.4% 0.147 64.2)",
+        "tonalRamp": [
+          "oklch(19% 0.048 64)",
+          "oklch(30% 0.085 64)",
+          "oklch(44% 0.122 64)",
+          "oklch(58.4% 0.147 64.2)",
+          "oklch(69% 0.142 64)",
+          "oklch(80% 0.110 64)",
+          "oklch(90% 0.060 64)",
+          "oklch(96% 0.018 64)"
+        ]
+      },
+      "alarm-red": {
+        "role": "secondary",
+        "displayName": "Alarm Red",
+        "canonical": "oklch(51.4% 0.186 24.8)",
+        "tonalRamp": [
+          "oklch(18% 0.062 25)",
+          "oklch(28% 0.110 25)",
+          "oklch(40% 0.155 25)",
+          "oklch(51.4% 0.186 24.8)",
+          "oklch(63% 0.165 25)",
+          "oklch(75% 0.120 25)",
+          "oklch(86% 0.068 25)",
+          "oklch(95% 0.022 25)"
+        ]
+      },
+      "queued-cobalt": {
+        "role": "secondary",
+        "displayName": "Queued Cobalt",
+        "canonical": "oklch(54.6% 0.215 262.9)",
+        "tonalRamp": [
+          "oklch(19% 0.065 263)",
+          "oklch(29% 0.120 263)",
+          "oklch(41% 0.175 263)",
+          "oklch(54.6% 0.215 262.9)",
+          "oklch(66% 0.180 263)",
+          "oklch(77% 0.130 263)",
+          "oklch(87% 0.068 263)",
+          "oklch(95% 0.020 263)"
+        ]
+      },
+      "instrument-white": {
+        "role": "neutral",
+        "displayName": "Instrument White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "oklch(16% 0.014 256)",
+          "oklch(26% 0.016 256)",
+          "oklch(40% 0.015 256)",
+          "oklch(56% 0.014 256)",
+          "oklch(72% 0.012 256)",
+          "oklch(86% 0.008 256)",
+          "oklch(96% 0.004 256)",
+          "oklch(100% 0 0)"
+        ]
+      },
+      "recessed-mist": {
+        "role": "neutral",
+        "displayName": "Recessed Mist",
+        "canonical": "oklch(98.1% 0.005 258.3)",
+        "tonalRamp": [
+          "oklch(16% 0.016 258)",
+          "oklch(27% 0.018 258)",
+          "oklch(41% 0.018 258)",
+          "oklch(56% 0.016 258)",
+          "oklch(72% 0.013 258)",
+          "oklch(85% 0.010 258)",
+          "oklch(94% 0.007 258)",
+          "oklch(98.1% 0.005 258.3)"
+        ]
+      },
+      "deck-canvas": {
+        "role": "neutral",
+        "displayName": "Deck Canvas",
+        "canonical": "oklch(97.2% 0.006 258.3)",
+        "tonalRamp": [
+          "oklch(15% 0.018 258)",
+          "oklch(26% 0.020 258)",
+          "oklch(39% 0.020 258)",
+          "oklch(54% 0.018 258)",
+          "oklch(70% 0.015 258)",
+          "oklch(84% 0.011 258)",
+          "oklch(93% 0.008 258)",
+          "oklch(97.2% 0.006 258.3)"
+        ]
+      },
+      "hairline-steel": {
+        "role": "neutral",
+        "displayName": "Hairline Steel",
+        "canonical": "oklch(91.4% 0.016 257.1)",
+        "tonalRamp": [
+          "oklch(17% 0.022 257)",
+          "oklch(29% 0.026 257)",
+          "oklch(42% 0.025 257)",
+          "oklch(57% 0.023 257)",
+          "oklch(72% 0.020 257)",
+          "oklch(83% 0.018 257)",
+          "oklch(91.4% 0.016 257.1)",
+          "oklch(96% 0.008 257)"
+        ]
+      },
+      "slate-iron": {
+        "role": "neutral",
+        "displayName": "Slate Iron",
+        "canonical": "oklch(24.2% 0.036 263.4)",
+        "tonalRamp": [
+          "oklch(16% 0.030 263)",
+          "oklch(24.2% 0.036 263.4)",
+          "oklch(36% 0.035 263)",
+          "oklch(50% 0.032 263)",
+          "oklch(65% 0.026 263)",
+          "oklch(79% 0.019 263)",
+          "oklch(90% 0.011 263)",
+          "oklch(96% 0.005 263)"
+        ]
+      },
+      "gauge-slate": {
+        "role": "neutral",
+        "displayName": "Gauge Slate",
+        "canonical": "oklch(55.4% 0.041 257.4)",
+        "tonalRamp": [
+          "oklch(18% 0.028 257)",
+          "oklch(30% 0.034 257)",
+          "oklch(43% 0.038 257)",
+          "oklch(55.4% 0.041 257.4)",
+          "oklch(68% 0.034 257)",
+          "oklch(80% 0.024 257)",
+          "oklch(90% 0.014 257)",
+          "oklch(96% 0.006 257)"
+        ]
+      },
+      "deep-pit-navy": {
+        "role": "neutral",
+        "displayName": "Deep Pit Navy",
+        "canonical": "oklch(17.7% 0.032 259.6)",
+        "tonalRamp": [
+          "oklch(14% 0.026 260)",
+          "oklch(17.7% 0.032 259.6)",
+          "oklch(27% 0.038 260)",
+          "oklch(40% 0.035 260)",
+          "oklch(55% 0.030 260)",
+          "oklch(71% 0.022 260)",
+          "oklch(85% 0.013 260)",
+          "oklch(95% 0.005 260)"
+        ]
+      },
+      "rail-slate-text": {
+        "role": "neutral",
+        "displayName": "Rail Slate Text",
+        "canonical": "oklch(87.2% 0.025 260.1)",
+        "tonalRamp": [
+          "oklch(18% 0.024 260)",
+          "oklch(29% 0.028 260)",
+          "oklch(43% 0.030 260)",
+          "oklch(58% 0.030 260)",
+          "oklch(73% 0.028 260)",
+          "oklch(87.2% 0.025 260.1)",
+          "oklch(93% 0.014 260)",
+          "oklch(97% 0.006 260)"
+        ]
+      },
+      "blueprint-stage": {
+        "role": "neutral",
+        "displayName": "Blueprint Stage",
+        "canonical": "oklch(94.7% 0.010 242.0)",
+        "tonalRamp": [
+          "oklch(18% 0.022 242)",
+          "oklch(29% 0.026 242)",
+          "oklch(43% 0.026 242)",
+          "oklch(58% 0.022 242)",
+          "oklch(73% 0.018 242)",
+          "oklch(85% 0.014 242)",
+          "oklch(94.7% 0.010 242.0)",
+          "oklch(97% 0.005 242)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Large KPI metric card readouts and fluid telemetry totals."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Primary workspace headers (h1) and dashboard/auth titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Control panel headers, modal titles, and slide-over drawer titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Operational copy, alert details, and empty-state guidance."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase eyebrows, table headers, metric pill labels, and status badges."
+      },
+      "mono": {
+        "displayName": "Monospace",
+        "purpose": "Hardware identifiers, diagnostic tiles, and JSON layout editors."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-subtle",
+        "value": "0 1px 2px #17203308",
+        "purpose": "Minimal grounding on legacy panel containers."
+      },
+      {
+        "name": "card-rest",
+        "value": "0 1px 3px rgba(0, 0, 0, 0.04)",
+        "purpose": "Whisper-light boundary depth on metric cards and table frames."
+      },
+      {
+        "name": "card-hover",
+        "value": "0 8px 20px rgba(0, 0, 0, 0.08)",
+        "purpose": "Hover lift under linked metric cards."
+      },
+      {
+        "name": "sticky-bar",
+        "value": "0 4px 16px rgba(0, 0, 0, 0.15)",
+        "purpose": "Separates sticky settings action bar from scrolling panels."
+      },
+      {
+        "name": "nav-floating",
+        "value": "0 12px 32px #080e1a30",
+        "purpose": "Floating navigation dropdowns, diagnostics popovers, and mobile sheets."
+      },
+      {
+        "name": "combobox-popover",
+        "value": "0 14px 34px rgba(8, 14, 26, 0.24)",
+        "purpose": "Searchable Combobox dropdown and DataTable column picker."
+      },
+      {
+        "name": "drawer-panel",
+        "value": "-12px 0 36px rgba(8, 14, 26, 0.28)",
+        "purpose": "Right-aligned SlideOverDrawer inspection panel."
+      },
+      {
+        "name": "modal-dialog",
+        "value": "0 24px 60px rgba(0, 0, 0, 0.45)",
+        "purpose": "Centered Modal dialog above blurred backdrop scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "industrial-ease",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Primary deceleration curve for route transitions, inputs, and overlays."
+      },
+      {
+        "name": "nav-ease",
+        "value": "cubic-bezier(.22, .68, .24, 1)",
+        "purpose": "Navigation sheet, floating menu, and rail transitions."
+      },
+      {
+        "name": "settle-ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Dashboard panel settle, slider thumb, and settings tab transitions."
+      },
+      {
+        "name": "stagger-ease",
+        "value": "cubic-bezier(0.25, 0.1, 0.25, 1)",
+        "purpose": "60ms fast stagger entry for telemetry lists and grids."
+      },
+      {
+        "name": "spring-snappy",
+        "value": "spring(stiffness: 400, damping: 30)",
+        "purpose": "Dropdown reveal and interactive card hover response."
+      },
+      {
+        "name": "spring-smooth",
+        "value": "spring(stiffness: 200, damping: 25)",
+        "purpose": "Modal dialog and slide-over drawer entry."
+      },
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Hover, press, and fast exit transitions."
+      },
+      {
+        "name": "duration-normal",
+        "value": "250ms",
+        "purpose": "Default page drill-down and overlay transition duration."
+      }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "520px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "820px" },
+      { "name": "settings", "value": "900px" },
+      { "name": "twin-collapse", "value": "960px" },
+      { "name": "split", "value": "980px" },
+      { "name": "desktop", "value": "1024px" },
+      { "name": "wide", "value": "1100px" },
+      { "name": "container-2col", "value": "32rem" },
+      { "name": "container-detail", "value": "44rem" },
+      { "name": "container-4col", "value": "52rem" },
+      { "name": "container-analysis", "value": "58rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary control-plane action (Confirm, Commission, Refresh snapshot).",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/></svg><span>Refresh snapshot</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; background: var(--primary, #1666d9); color: #ffffff; font-size: 0.82rem; font-weight: 700; line-height: 1.2; cursor: pointer; user-select: none; transition: background-color 0.15s ease, transform 0.12s ease; } .ds-btn-primary:hover { background: var(--primary-strong, #0c4fac); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid var(--primary, #1666d9); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Routine navigation and non-destructive inspection actions.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><polyline points=\"14 2 14 8 20 8\"/><line x1=\"16\" y1=\"13\" x2=\"8\" y2=\"13\"/><line x1=\"16\" y1=\"17\" x2=\"8\" y2=\"17\"/></svg><span>Inspect queue</span></button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 14px; border: 1px solid var(--border, #dce3ee); border-radius: 8px; background: var(--surface, #ffffff); color: var(--text, #172033); font-size: 0.82rem; font-weight: 700; line-height: 1.2; cursor: pointer; user-select: none; transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease; } .ds-btn-secondary:hover { background: var(--surface-muted, #f7f9fc); border-color: color-mix(in srgb, var(--text, #172033) 25%, var(--border, #dce3ee)); } .ds-btn-secondary:active { transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--primary, #1666d9); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "High-consequence destructive or emergency override action.",
+      "html": "<button type=\"button\" class=\"ds-btn-danger\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z\"/><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"/><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/></svg><span>Revoke gateway</span></button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; background: var(--danger, #c42a2a); color: #ffffff; font-size: 0.82rem; font-weight: 700; line-height: 1.2; cursor: pointer; user-select: none; transition: opacity 0.15s ease, transform 0.12s ease; } .ds-btn-danger:hover { opacity: 0.9; } .ds-btn-danger:active { transform: scale(0.98); } .ds-btn-danger:focus-visible { outline: 2px solid var(--danger, #c42a2a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Control Panel",
+      "kind": "card",
+      "refersTo": "control-panel",
+      "description": "1px bordered control-plane container with recessed header and telemetry strip.",
+      "html": "<section class=\"ds-cp-panel\"><div class=\"ds-cp-header\"><div><div class=\"ds-cp-title-row\"><h2>GW-SHAFT-04</h2><span class=\"ds-cp-badge ds-cp-badge-online\"><span class=\"ds-cp-dot\"></span>ONLINE</span></div><p class=\"ds-cp-subtitle\">Direct RF anchor uplink · Level 3 Haulage</p></div><button type=\"button\" class=\"ds-cp-action\">Sync queue</button></div><div class=\"ds-cp-body\"><div class=\"ds-cp-strip\"><div class=\"ds-cp-pill\"><span class=\"ds-cp-pill-label\">LittleFS Free</span><strong>194 KiB</strong><span class=\"ds-cp-pill-meta\">Above 128 KiB floor</span></div><div class=\"ds-cp-pill\"><span class=\"ds-cp-pill-label\">Capture Age</span><strong>14 s</strong><span class=\"ds-cp-pill-meta\">CURRENT (&le; 45 s)</span></div></div></div></section>",
+      "css": ".ds-cp-panel { border: 1px solid var(--border, #dce3ee); border-radius: 8px; background: var(--surface, #ffffff); color: var(--text, #172033); overflow: hidden; } .ds-cp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border, #dce3ee); background: color-mix(in srgb, var(--surface-muted, #f7f9fc) 80%, var(--surface, #ffffff)); } .ds-cp-title-row { display: flex; align-items: center; gap: 8px; } .ds-cp-title-row h2 { margin: 0; font-size: 0.94rem; font-weight: 700; letter-spacing: -0.015em; } .ds-cp-subtitle { margin: 4px 0 0; font-size: 0.78rem; color: var(--muted, #64748b); } .ds-cp-action { padding: 6px 10px; border: 1px solid var(--border, #dce3ee); border-radius: 6px; background: var(--surface, #ffffff); color: var(--text, #172033); font-size: 0.75rem; font-weight: 700; cursor: pointer; } .ds-cp-action:hover { background: var(--surface-muted, #f7f9fc); } .ds-cp-action:focus-visible { outline: 2px solid var(--primary, #1666d9); outline-offset: 2px; } .ds-cp-body { padding: 14px 16px; } .ds-cp-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .ds-cp-pill { display: grid; gap: 3px; padding: 9px 12px; border: 1px solid var(--border, #dce3ee); border-radius: 6px; background: var(--surface, #ffffff); font-variant-numeric: tabular-nums; } .ds-cp-pill-label { font-size: 0.69rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted, #64748b); } .ds-cp-pill strong { font-size: 0.92rem; color: var(--text, #172033); } .ds-cp-pill-meta { font-size: 0.72rem; color: var(--muted, #64748b); } .ds-cp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 7px; border: 1px solid #a7f3d0; border-radius: 999px; background: #ecfdf5; color: #065f46; font-size: 0.68rem; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-cp-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "status-badge-online",
+      "description": "Paired color-plus-label pills for live node health, evidence, and queue state.",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-badge ds-badge-online\"><span class=\"ds-badge-dot ds-badge-pulse\"></span>CURRENT</span><span class=\"ds-badge ds-badge-stale\"><span class=\"ds-badge-dot\"></span>STALE</span><span class=\"ds-badge ds-badge-offline\"><span class=\"ds-badge-dot\"></span>OFFLINE</span><span class=\"ds-badge ds-badge-queued\"><span class=\"ds-badge-dot\"></span>QUEUED</span></div>",
+      "css": ".ds-badge-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 0.72rem; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; } .ds-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; } .ds-badge-pulse { animation: dsDotPulse 1.8s ease-in-out infinite; } .ds-badge-online { color: #065f46; background: #ecfdf5; border-color: #a7f3d0; } .ds-badge-stale { color: #92400e; background: #fffbeb; border-color: #fde68a; } .ds-badge-offline { color: #991b1b; background: #fef2f2; border-color: #fecaca; } .ds-badge-queued { color: #1e40af; background: #eff6ff; border-color: #bfdbfe; } @keyframes dsDotPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.38; } }"
+    },
+    {
+      "name": "Metric Card",
+      "kind": "card",
+      "refersTo": "metric-card",
+      "description": "Interactive KPI card with tabular numerals and lift hover.",
+      "html": "<a href=\"#\" class=\"ds-metric-card\"><p class=\"ds-metric-title\">Verified Zone Wearables</p><strong>24</strong><span>20 CURRENT · 4 LAST_KNOWN</span></a>",
+      "css": ".ds-metric-card { display: grid; gap: 6px; min-height: 120px; padding: 18px; border: 1px solid var(--border, #dce3ee); border-radius: 12px; background: var(--surface, #ffffff); color: var(--text, #172033); text-decoration: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; } .ds-metric-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08); border-color: color-mix(in srgb, var(--primary, #1666d9) 40%, var(--border, #dce3ee)); } .ds-metric-card:focus-visible { outline: 2px solid var(--primary, #1666d9); outline-offset: 2px; } .ds-metric-title { margin: 0; color: var(--muted, #64748b); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; } .ds-metric-card strong { font-size: 1.85rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; font-feature-settings: \"tnum\" 1; color: var(--text, #172033); } .ds-metric-card span { color: var(--muted, #64748b); font-size: 0.76rem; }"
+    },
+    {
+      "name": "Text Input & Combobox",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Standard form input paired with a status-aware Combobox trigger.",
+      "html": "<div class=\"ds-field-stack\"><input class=\"ds-input\" type=\"text\" value=\"ANCHOR-L3-WEST\" aria-label=\"Anchor ID\" /><button type=\"button\" class=\"ds-combobox\"><span class=\"ds-combobox-val\"><span class=\"ds-status-dot\"></span><span class=\"ds-combobox-label\">GW-SHAFT-04</span><span class=\"ds-combobox-meta\">192.168.4.1</span></span><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><polyline points=\"6 9 12 15 18 9\"/></svg></button></div>",
+      "css": ".ds-field-stack { display: grid; gap: 10px; width: 100%; } .ds-input { width: 100%; height: 40px; padding: 0.5rem 0.85rem; border: 1px solid var(--border, #dce3ee); border-radius: 7px; background: var(--surface, #ffffff); color: var(--text, #172033); font-size: 0.88rem; outline: none; transition: border-color 0.18s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.18s cubic-bezier(0.32, 0.72, 0, 1); } .ds-input:focus { border-color: var(--primary, #1666d9); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #1666d9) 28%, transparent); } .ds-combobox { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--border, #dce3ee); border-radius: 6px; background: var(--surface, #ffffff); color: var(--text, #172033); font-size: 0.84rem; cursor: pointer; } .ds-combobox:hover { border-color: color-mix(in srgb, var(--text, #172033) 18%, var(--border, #dce3ee)); } .ds-combobox:focus-visible { outline: 2px solid var(--primary, #1666d9); outline-offset: 2px; } .ds-combobox-val { display: flex; align-items: center; gap: 7px; min-width: 0; } .ds-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex: 0 0 auto; } .ds-combobox-label { font-weight: 600; } .ds-combobox-meta { font-size: 0.73rem; color: var(--muted, #64748b); }"
+    },
+    {
+      "name": "Cockpit Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-control",
+      "description": "Sticky cockpit top header with brand mark, active route selection, and incident badge.",
+      "html": "<header class=\"ds-nav-bar\"><div class=\"ds-nav-left\"><span class=\"ds-brand-mark\">C</span><div class=\"ds-brand-text\"><strong>ComPallette</strong><small>Operations Cockpit</small></div></div><nav class=\"ds-nav-links\"><a href=\"#\" class=\"ds-nav-item ds-nav-active\" aria-current=\"page\">Overview</a><a href=\"#\" class=\"ds-nav-item\">Gateways</a><a href=\"#\" class=\"ds-nav-item ds-nav-alert\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/></svg><span class=\"ds-alert-badge\">3</span></a></nav></header>",
+      "css": ".ds-nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 0 14px; border-bottom: 1px solid var(--border, #dce3ee); background: var(--surface, #ffffff); color: var(--text, #172033); } .ds-nav-left { display: flex; align-items: center; gap: 10px; } .ds-brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--primary-strong, #0c4fac); color: #ffffff; font-weight: 850; font-size: 1.05rem; } .ds-brand-text strong { display: block; font-size: 0.9rem; letter-spacing: -0.025em; } .ds-brand-text small { display: block; font-size: 0.68rem; color: var(--muted, #64748b); font-weight: 600; } .ds-nav-links { display: flex; align-items: center; gap: 4px; } .ds-nav-item { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; border-radius: 6px; color: var(--muted, #64748b); text-decoration: none; font-size: 0.85rem; font-weight: 600; transition: background-color 0.15s ease, color 0.15s ease; } .ds-nav-item:hover { background: color-mix(in srgb, var(--text, #172033) 6%, var(--surface, #ffffff)); color: var(--text, #172033); } .ds-nav-active { background: color-mix(in srgb, var(--primary, #1666d9) 11%, var(--surface, #ffffff)); border: 1px solid color-mix(in srgb, var(--primary, #1666d9) 28%, var(--border, #dce3ee)); color: var(--primary-strong, #0c4fac); font-weight: 700; } .ds-nav-item:focus-visible { outline: 2px solid var(--primary-strong, #0c4fac); outline-offset: -2px; } .ds-nav-alert { min-width: 44px; } .ds-alert-badge { position: absolute; top: 4px; right: 2px; min-width: 16px; padding: 2px 4px; border: 1px solid var(--surface, #ffffff); border-radius: 99px; background: var(--danger, #c42a2a); color: #ffffff; font-size: 0.625rem; font-weight: 800; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Emergency Incident Banner",
+      "kind": "custom",
+      "refersTo": "emergency-banner",
+      "description": "Sticky critical hazard strip with severity tag and keyboard-ready triage actions.",
+      "html": "<div class=\"ds-emergency-bar\"><div class=\"ds-emergency-info\"><span class=\"ds-severity-critical\">CRITICAL</span><span class=\"ds-emergency-text\"><strong>CO_THRESHOLD_EXCEEDED</strong> — NODE-W12 at Level 3 East</span></div><div class=\"ds-emergency-actions\"><button type=\"button\" class=\"ds-emergency-btn\">Acknowledge</button><button type=\"button\" class=\"ds-emergency-btn\">Resolve</button></div></div>",
+      "css": ".ds-emergency-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 10px 18px; border-bottom: 2px solid var(--danger, #c42a2a); background: color-mix(in srgb, var(--danger, #c42a2a) 14%, var(--surface, #ffffff)); color: var(--text, #172033); } .ds-emergency-info { display: flex; align-items: center; gap: 10px; font-size: 0.86rem; } .ds-severity-critical { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 4px; background: var(--danger, #c42a2a); color: #ffffff; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; font-variant-numeric: tabular-nums; } .ds-emergency-actions { display: flex; gap: 8px; } .ds-emergency-btn { padding: 6px 14px; border: 1px solid var(--border, #dce3ee); border-radius: 6px; background: var(--surface, #ffffff); color: var(--text, #172033); font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; } .ds-emergency-btn:hover { background: var(--surface-muted, #f7f9fc); border-color: var(--primary, #1666d9); } .ds-emergency-btn:focus-visible { outline: 2px solid var(--primary, #1666d9); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Telemetry Instrument Panel",
+    "overview": "ComPallette's interface is engineered for clinical, calibrated precision in subterranean and GPS-denied industrial safety operations. Whether a control-room shift supervisor is triaging an active hazard alert or a field commissioning engineer is verifying gateway link and LittleFS storage health, every border, tabular numeral, and status dot behaves like verified safety instrumentation rather than consumer software.\n\nThe visual system is disciplined, technical, and high-contrast. It explicitly rejects marketing softness, oversized whitespace, and ambiguous color-only status cues—paired with a flat-by-default surface model where 1px hairline steel boundaries and crisp tonal layering separate live telemetry, zone evidence states, and persistent operator controls without ambient shadow clutter or fabricated certainty.",
+    "keyCharacteristics": [
+      "Dual-theme shift parity: Normative Light cockpit (.app-shell) paired with a synchronized Dark Control-Room theme (:root[data-theme='dark']) for low-glare control-room monitoring.",
+      "Flat-by-default hairline geometry: 1px structural borders and tonal header bands anchor resting panels; shadows appear strictly on floating overlays, drawers, popovers, and hover lift.",
+      "Calibrated and tactile controls: Crisp 1px strokes, deterministic micro-press feedback (scale(0.98)), 44px (2.75rem) minimum navigation hit targets, and immediate high-contrast 2px focus rings.",
+      "Truthful status encoding: Mandatory tabular numerals (tnum) across readouts and tables, paired with icon + text + color status badges that never smooth over stale, unverified, or unavailable telemetry."
+    ],
+    "rules": [
+      {
+        "name": "The Truthful Signal Rule",
+        "body": "Semantic colors (Clear-Line Green, Drift Ochre, Alarm Red) are never used for decoration. Unavailable, unverified, or stale telemetry never borrows healthy green styling.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired-Evidence Rule",
+        "body": "Status color never acts alone; every semantic cue pairs color with an explicit uppercase label, evidence state text, or Lucide/SVG indicator icon.",
+        "section": "colors"
+      },
+      {
+        "name": "The Shift-Theme Parity Rule",
+        "body": "All UI styles must bind to CSS custom properties (var(--surface), var(--border), var(--text), var(--primary), var(--success), var(--warning), var(--danger)) so Light and Dark control-room modes stay synchronized.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "All numeric metrics, timestamps, tables, data freshness stamps, status pills, and severity badges must enforce font-variant-numeric: tabular-nums and font-feature-settings: \"tnum\" 1.",
+        "section": "typography"
+      },
+      {
+        "name": "The Uppercase Micro-Label Rule",
+        "body": "Table headers, eyebrows, metric pill labels, and severity badges use uppercase styling at 700–800 weight with +0.035em to +0.1em letter-spacing to separate metadata from live values.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Resting control panels and form sections remain shadow-free; reserve directional and ambient shadows strictly for interactive hover lift, sticky bars, popovers, drawers, and modals.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do bind every surface, border, ink, and signal color to CSS custom properties (--surface, --border, --text, --primary, --success, --warning, --danger) so Light and Dark control-room themes remain synchronized.",
+      "Do enforce font-variant-numeric: tabular-nums and font-feature-settings: \"tnum\" 1 on every KPI metric, sensor reading, table cell, timestamp, and status pill.",
+      "Do pair every status color with an explicit text label, evidence state (CURRENT, STALE, LAST_KNOWN, UNKNOWN), or icon so status never depends on color alone.",
+      "Do maintain a minimum 44px (2.75rem) hit target on navigation controls and preserve 2px high-contrast :focus-visible outlines across all interactive elements.",
+      "Do honor prefers-reduced-motion: reduce by disabling infinite dot pulses, shimmer sweeps, and scale/translate transitions.",
+      "Do preserve 62ch–680px max line measure and text-wrap: pretty on explanatory prose so operational guidance stays scannable and never cramped."
+    ],
+    "donts": [
+      "Don't add wide ambient drop shadows to resting panels or cards that already carry 1px structural borders.",
+      "Don't use Clear-Line Green, Drift Ochre, Alarm Red, or decorative gradients/glassmorphism outside live semantic safety states and modal scrims.",
+      "Don't mask stale, unverified, or unavailable telemetry with healthy green styling or fabricated placeholder values.",
+      "Don't drop explanatory prose below 0.875rem (14px)—or 1rem (16px) for primary standalone copy—or introduce consumer-style oversized hero whitespace inside operational views."
+    ]
+  }
+}
