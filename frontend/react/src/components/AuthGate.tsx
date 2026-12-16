@@ -132,10 +132,16 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
   if (!ready) return <div className="auth-loading">Checking operator session…</div>;
   if (!authenticated) return (
     <main className="auth-screen"><form className="auth-card" onSubmit={signIn}>
-      <h1>ComPallette Operations</h1><p>Sign in with your Django operator account.</p>
-      <label>Username<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
-      <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-      {error && <p role="alert" className="auth-error">{error}</p>}<button className="button primary" type="submit" disabled={signingIn || signingOut} aria-busy={signingIn || signingOut}>{signingOut ? 'Signing out…' : signingIn ? 'Signing in…' : 'Sign in'}</button>
+      <div className="auth-card-banner">
+        <h1>ComPallette Operations</h1>
+        <p>Sign in with your Django operator account.</p>
+      </div>
+      <div className="auth-card-body">
+        <label>Username<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
+        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+        {error && <p role="alert" className="auth-error">{error}</p>}
+        <button className="button primary" type="submit" disabled={signingIn || signingOut} aria-busy={signingIn || signingOut}>{signingOut ? 'Signing out…' : signingIn ? 'Signing in…' : 'Sign in'}</button>
+      </div>
     </form></main>
   );
   if (!session) return null;
