@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { GatewaysPage } from './pages/GatewaysPage';
-import { EntityDetailPage } from './pages/EntityDetailPage';
+import { DeviceDetailsPage } from './pages/infrastructure/DeviceDetailsPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './platform/AppShell';
 import { DashboardPage } from './pages/DashboardPage';
@@ -45,7 +45,7 @@ export function App() {
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="personnel/:id" element={<PersonDetailsPage />} />
         <Route path="assets/:id" element={<AssetDetailsPage />} />
-        <Route path="devices/:id" element={<EntityDetailPage kind="devices" />} />
+        <Route path="devices/:id" element={<DeviceDetailsPage />} />
         <Route path="personnel" element={<PersonnelPage />} />
         <Route path="assets" element={<AssetsPage />} />
         <Route path="environment" element={<EnvironmentalPage />} />
