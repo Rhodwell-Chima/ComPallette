@@ -341,6 +341,7 @@ class PlatformIntegrityTests(TestCase):
         first = command_result(self.gateway, message)
         second = command_result(self.gateway, message)
         self.assertEqual(first, second)
+        self.assertEqual(first['status'], 'ok')
         self.assertEqual(first['state'], 'EXPIRED')
         self.assertEqual(first['received_state'], 'DEVICE_CONFIRMED')
         self.assertEqual(AuditEntry.objects.filter(action='COMMAND_RESULT').count(), 1)

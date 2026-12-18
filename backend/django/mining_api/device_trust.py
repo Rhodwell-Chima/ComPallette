@@ -22,7 +22,7 @@ def device_key(hardware, site_id):
     if not isinstance(hardware, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,32}', hardware):
         raise ValidationError('Invalid hardware identity.')
     if not settings.COMPALLETTE_DEVICE_KEY_DIR:
-        raise PermissionDenied('Local enrollment keys are not configured.')
+        raise PermissionDenied({'error_code': 'ENROLLMENT_CONFIGURATION', 'error': 'Local enrollment keys are not configured.'})
     root = Path(settings.COMPALLETTE_DEVICE_KEY_DIR)
     marker = root / f'.{hardware}.retiring'
     try:
@@ -30,9 +30,9 @@ def device_key(hardware, site_id):
     except FileNotFoundError:
         pass
     except OSError:
-        raise PermissionDenied('Cannot inspect enrollment status.')
+        raise PermissionDenied({'error_code': 'ENROLLMENT_KEY_UNAVAILABLE', 'error': 'Cannot inspect enrollment status.'})
     else:
-        raise PermissionDenied('Hardware is undergoing credential maintenance.')
+        raise PermissionDenied({'error_code': 'ENROLLMENT_MAINTENANCE', 'error': 'Hardware is undergoing credential maintenance.'})
     return read_enrollment_key(root / f'{hardware}.json', hardware, site_id)
 
 
@@ -56,7 +56,7 @@ def read_enrollment_key(path, hardware, site_id):
             raise ValueError('Key must be 256 bits')
         return key
     except (OSError, ValueError, KeyError, TypeError):
-        raise PermissionDenied('Install a valid local enrollment key for this hardware and site.')
+        raise PermissionDenied({'error_code': 'ENROLLMENT_KEY_UNAVAILABLE', 'error': 'Install a valid local enrollment key for this hardware and site.'})
 
 
 def ensure_device_key(hardware, site_id, secret_hex=None):
@@ -129,7 +129,7 @@ def verify(frame, key):
         raise ValidationError('Invalid signed control frame.')
     expected = hmac.new(key, encoded.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, mac):
-        raise PermissionDenied('Device control authentication failed.')
+        raise PermissionDenied({'error_code': 'INVALID_CONTROL_MAC', 'error': 'Device control authentication failed.'})
     try:
         body = json.loads(encoded)
     except ValueError:
@@ -172,7 +172,7 @@ def accept_result(gateway, frame):
     from .models import GatewayRegistration
     gateway = GatewayRegistration.objects.select_for_update().get(pk=gateway.pk)
     if not gateway.active or not gateway.credentials_installed or not gateway.site.active or not gateway.site.organisation.active:
-        raise PermissionDenied('Gateway access is disabled.')
+        raise PermissionDenied({'error_code': 'GATEWAY_REVOKED', 'error': 'Gateway access is disabled.'})
     from .commands import command_result
     if isinstance(frame, dict) and frame.get('kind') == 'GATEWAY_RECEIPT':
         verify_installation(frame)
@@ -183,7 +183,7 @@ def accept_result(gateway, frame):
     hardware = frame.get('hardware_id') if isinstance(frame, dict) else None
     body = verify(frame, device_key(hardware, gateway.site_id))
     if body.get('hardware_id') != hardware or body.get('kind') != 'COMMAND_RESULT':
-        raise PermissionDenied('Result target mismatch.')
+        raise PermissionDenied({'error_code': 'TARGET_MISMATCH', 'error': 'Result target mismatch.'})
     if body.get('state') not in {'DEVICE_CONFIRMED', 'REJECTED'}:
         raise ValidationError('A device result must confirm or reject execution.')
     return command_result(gateway, body)

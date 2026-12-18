@@ -13,7 +13,7 @@ from django.db.models import Count
 from django.utils import timezone
 from .models import IngestedEvent, RejectedEvent
 
-KINDS = ('TELEMETRY', 'HEARTBEAT', 'ALERT', 'LOCAL_ACK', 'PROV_REQ', 'UNKNOWN')
+KINDS = ('TELEMETRY', 'HEARTBEAT', 'ALERT', 'LOCAL_ACK', 'PROV_REQ', 'COMMAND_RESULT', 'UNKNOWN')
 TRANSPORTS = ('HTTP', 'MQTT', 'INTERNAL')
 REASONS = ('IDENTITY_CONFLICT', 'VALIDATION', 'IDENTITY_BINDING', 'INSTALLATION', 'DECODE', 'AUTH', 'ENVELOPE')
 EVENTS = ('accepted', 'duplicate', 'rejected', 'identity_conflict', 'discovery', 'receipt_enqueued', 'rejection_log_omitted')
@@ -69,7 +69,7 @@ def rejection_reason(error):
     code = detail.get('error_code') if isinstance(detail, dict) else None
     if code == 'IDENTITY_CONFLICT': return 'IDENTITY_CONFLICT'
     if code == 'INSTALLATION_MISMATCH': return 'INSTALLATION'
-    if code in ('INVALID_EVENT_MAC', 'SIGNED_FRAME_REQUIRED') or getattr(error, 'status_code', None) == 401: return 'AUTH'
+    if code in ('INVALID_EVENT_MAC', 'INVALID_CONTROL_MAC', 'SIGNED_FRAME_REQUIRED', 'GATEWAY_REVOKED') or getattr(error, 'status_code', None) == 401: return 'AUTH'
     return 'IDENTITY_BINDING' if getattr(error, 'status_code', None) in (401, 403) else 'VALIDATION'
 
 

@@ -1,4 +1,5 @@
 """One supervised MQTT consumer/outbox process, never imported by web workers."""
+import hashlib
 import json
 import os
 import signal
@@ -10,13 +11,47 @@ from django.db import DatabaseError, close_old_connections, connections, transac
 from django.utils import timezone
 from django.db.models import F, Case, When, Value
 from mining_api.ingestion import ingest
-from mining_api.ingestion_diagnostics import note_receipt, note_rejection, store_rejections
+from mining_api.ingestion_diagnostics import note_receipt, note_rejection, rejection_reason, store_rejections
+from mining_api.installation import InstallationNotConfigured, installation_id
 from mining_api.commands import command_frame
 from mining_api.device_trust import accept_result
 from mining_api.models import GatewayRegistration, DeviceCommand
 from mining_api.operational_wire import decode_frame_bytes
 from mining_api.worker_health import WorkerProgress
 from rest_framework.exceptions import APIException, AuthenticationFailed, PermissionDenied
+
+
+RETRYABLE_ERROR_CODES = frozenset({
+    'SENDER_NOT_BOUND',
+    'ENROLLMENT_KEY_UNAVAILABLE',
+    'ENROLLMENT_MAINTENANCE',
+    'ENROLLMENT_CONFIGURATION',
+})
+
+
+def _error_code(error):
+    detail = getattr(error, 'detail', None)
+    return str(detail['error_code']) if isinstance(detail, dict) and 'error_code' in detail else None
+
+
+def rejection_feedback(message, error, reason):
+    code = _error_code(error)
+    if code == 'GATEWAY_REVOKED' or getattr(message, 'retain', False):
+        return None
+    raw = getattr(message, 'payload', None)
+    if not isinstance(raw, (bytes, bytearray)):
+        return None
+    try:
+        deployment = installation_id()
+    except InstallationNotConfigured:
+        return None
+    return {
+        'status': 'rejected',
+        'installation_id': deployment,
+        'frame_digest': hashlib.sha256(bytes(raw)).hexdigest(),
+        'reason': reason,
+        'retryable': code in RETRYABLE_ERROR_CODES,
+    }
 
 
 @transaction.atomic
@@ -27,31 +62,44 @@ def persist_deliveries(messages):
     outcomes = []
     rejections = []
     for message in messages:
+        gateway_id = None
         handled = False
-        rejection_reason = 'AUTH'
+        default_reason = 'AUTH'
         try:
             parts = message.topic.split('/')
+            if len(parts) != 5 or parts[4] not in ('events', 'results'):
+                raise ValueError('Invalid MQTT topic.')
             gateway = GatewayRegistration.objects.select_related('site', 'node').get(
                 node_id=parts[3], active=True, credentials_installed=True,
                 site__organisation__active=True, site__active=True, node__archived=False)
-            rejection_reason = 'DECODE'
+            gateway_id = parts[3]
+            default_reason = 'DECODE'
             data = decode_frame_bytes(message.payload)
-            rejection_reason = 'ENVELOPE'
+            default_reason = 'ENVELOPE'
             if message.retain or not isinstance(data, dict):
                 raise ValueError('Retained or non-object event/result is forbidden.')
+            default_reason = 'VALIDATION'
             if parts[4] == 'results':
                 result = accept_result(gateway, data)
             else:
                 handled = True
                 result = ingest(gateway, data, transport='MQTT', rejection_buffer=rejections)
-            outcomes.append((message, parts[3], result, None))
+            outcomes.append((message, gateway_id, result, None, None))
         except (ValueError, GatewayRegistration.DoesNotExist, APIException) as error:
             if isinstance(error, APIException) and error.status_code >= 500:
                 raise
-            if not handled:
-                reason = 'AUTH' if isinstance(error, (AuthenticationFailed, PermissionDenied)) else rejection_reason
+            code = _error_code(error)
+            if handled:
+                reason = rejection_reason(error)
+            else:
+                reason = ('INSTALLATION' if code == 'INSTALLATION_MISMATCH' else
+                          'AUTH' if isinstance(error, (AuthenticationFailed, PermissionDenied)) else default_reason)
                 note_rejection('MQTT', reason=reason)
-            outcomes.append((message, None, None, type(error).__name__))
+            if gateway_id is None or code == 'GATEWAY_REVOKED':
+                outcomes.append((message, None, None, type(error).__name__, None))
+            else:
+                outcomes.append((message, gateway_id, None, type(error).__name__,
+                                 rejection_feedback(message, error, reason)))
     # Take the bounded rejection-log admission lock only after every event's
     # gateway/node work, never before a later event can acquire those locks.
     store_rejections(rejections, using='default')
@@ -141,17 +189,26 @@ class Command(BaseCommand):
                 outcomes = persist_deliveries(messages)
                 # The outer batch transaction has committed. QoS acknowledgements
                 # and persistence receipts are never emitted from inside it.
-                for message, gateway_id, result, rejected in outcomes:
+                for outcome in outcomes:
+                    message, gateway_id, result, rejected = outcome[:4]
+                    feedback = outcome[4] if len(outcome) > 4 else None
                     if rejected:
                         self.stderr.write(f'Rejected MQTT packet: {rejected}')
+                        if gateway_id and feedback:
+                            published = client.publish(
+                                f'compallette/v1/gateways/{gateway_id}/receipts',
+                                json.dumps(feedback, separators=(',', ':')), qos=1, retain=False)
+                            if published.rc != mqtt.MQTT_ERR_SUCCESS:
+                                raise TransportFailure('NETWORK')
                     else:
                         published = client.publish(f'compallette/v1/gateways/{gateway_id}/receipts', json.dumps(result), qos=1, retain=False)
                         if published.rc != mqtt.MQTT_ERR_SUCCESS:
                             raise TransportFailure('NETWORK')
                         # Oldest callback -> post-commit publish enqueue upper
                         # bound; this does not measure MQTT/network delivery.
+                        kind = result.get('event_type') or ('COMMAND_RESULT' if 'command_id' in result else 'UNKNOWN')
                         note_receipt('MQTT', max(0, (time.monotonic() - oldest_callback) * 1000),
-                                     kind=result.get('event_type', 'UNKNOWN'))
+                                     kind=kind)
                     client.ack(message.mid, message.qos)
             except Exception as error:
                 self.stderr.write(f'MQTT batch deferred: {type(error).__name__}')

@@ -138,12 +138,21 @@ class EventReceiptTests(ReceiptFixtures, TestCase):
             self.assertNotIn('persistence_receipt', result)
 
     def test_mqtt_conflict_is_rejection_and_original_replay_still_succeeds(self):
+        import hashlib
         first = persist_deliveries([self.message()])[0][2]
         body = copy.deepcopy(self.body)
         body['payload']['details'] = 'Changed'
-        conflict, replay = persist_deliveries([self.message(self.frame(body)), self.message()])
+        conflict_msg = self.message(self.frame(body))
+        conflict, replay = persist_deliveries([conflict_msg, self.message()])
         self.assertIsNone(conflict[2])
         self.assertEqual(conflict[3], 'IdentityConflict')
+        self.assertEqual(conflict[4], {
+            'status': 'rejected',
+            'installation_id': wire_fixtures.INSTALLATION,
+            'frame_digest': hashlib.sha256(conflict_msg.payload).hexdigest(),
+            'reason': 'IDENTITY_CONFLICT',
+            'retryable': False,
+        })
         self.assertEqual(replay[2]['persistence_receipt'], first['persistence_receipt'])
         self.assertEqual(IngestedEvent.objects.count(), 1)
 

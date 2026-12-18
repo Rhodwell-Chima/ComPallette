@@ -1,14 +1,16 @@
 """MQTT diagnostic orchestration; existing PostgreSQL tests prove commit order."""
+import hashlib
 import json
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.db import DatabaseError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from . import test_worker_recovery as recovery
 from .management.commands import run_mqtt
+from .management.commands.verify_pilot_delivery import classify_worker_output
 
 
 class MqttBatchDiagnosticsTests(SimpleTestCase):
@@ -57,6 +59,7 @@ class MqttBatchDiagnosticsTests(SimpleTestCase):
         self.assertEqual(len(buffers[0]), 1)
         self.assertEqual(outcomes[0][3], 'ValidationError')
         self.assertEqual(outcomes[1][2], {'status': 'ok'})
+        self.assertIsNone(outcomes[1][4])
         self.note.assert_not_called()  # The ingestion wrapper owns its counter.
 
     def test_32_rejections_are_collected_before_one_storage_call(self):
@@ -98,6 +101,77 @@ class MqttBatchDiagnosticsTests(SimpleTestCase):
         self.note.assert_called_once_with('MQTT', reason='AUTH')
         self.ingest.assert_not_called()
         self.store.assert_called_once_with([], using='default')
+
+    @override_settings(COMPALLETTE_INSTALLATION_ID='11111111-1111-1111-1111-111111111111')
+    def test_rejection_feedback_classifies_retryable_vs_permanent_and_suppresses_revoked(self):
+        payload = b'{"ver":3,"secret":"never-echoed"}'
+        expected_digest = hashlib.sha256(payload).hexdigest()
+
+        for code in ('SENDER_NOT_BOUND', 'ENROLLMENT_KEY_UNAVAILABLE', 'ENROLLMENT_MAINTENANCE', 'ENROLLMENT_CONFIGURATION'):
+            self.ingest.side_effect = PermissionDenied({'error_code': code, 'error': 'retryable'})
+            outcome = self.batch([self.message(payload=payload)])[0]
+            self.assertEqual(outcome[1], 'GW')
+            self.assertIsNone(outcome[2])
+            self.assertEqual(outcome[4], {
+                'status': 'rejected',
+                'installation_id': '11111111-1111-1111-1111-111111111111',
+                'frame_digest': expected_digest,
+                'reason': 'IDENTITY_BINDING',
+                'retryable': True,
+            })
+
+        permanent_cases = [
+            ('events', PermissionDenied({'error_code': 'INVALID_EVENT_MAC', 'error': 'bad mac'}), 'AUTH'),
+            ('events', PermissionDenied({'error_code': 'SIGNED_FRAME_REQUIRED', 'error': 'v3 required'}), 'AUTH'),
+            ('events', PermissionDenied({'error_code': 'INSTALLATION_MISMATCH', 'error': 'wrong site'}), 'INSTALLATION'),
+            ('events', PermissionDenied({'error_code': 'HARDWARE_MISMATCH', 'error': 'hw mismatch'}), 'IDENTITY_BINDING'),
+            ('results', PermissionDenied({'error_code': 'INVALID_CONTROL_MAC', 'error': 'bad ctrl mac'}), 'AUTH'),
+            ('results', PermissionDenied({'error_code': 'TARGET_MISMATCH', 'error': 'wrong node'}), 'AUTH'),
+            ('results', PermissionDenied({'error_code': 'INSTALLATION_MISMATCH', 'error': 'wrong install'}), 'INSTALLATION'),
+            ('results', ValidationError('invalid state'), 'VALIDATION'),
+        ]
+        for kind, exc, expected_reason in permanent_cases:
+            if kind == 'events':
+                self.ingest.side_effect = exc
+            else:
+                self.accept_result.side_effect = exc
+            outcome = self.batch([self.message(payload=payload, kind=kind)])[0]
+            self.assertIsNone(outcome[2])
+            self.assertEqual(outcome[4], {
+                'status': 'rejected',
+                'installation_id': '11111111-1111-1111-1111-111111111111',
+                'frame_digest': expected_digest,
+                'reason': expected_reason,
+                'retryable': False,
+            })
+
+        # Revoked gateways, retained frames, unknown gateways, and unconfigured installation stay silent.
+        self.accept_result.side_effect = PermissionDenied({'error_code': 'GATEWAY_REVOKED', 'error': 'revoked'})
+        revoked = self.batch([self.message(payload=payload, kind='results')])[0]
+        self.assertIsNone(revoked[1])
+        self.assertIsNone(revoked[4])
+
+        retained = self.batch([self.message(payload=payload, retain=True)])[0]
+        self.assertIsNone(retained[4])
+
+        with override_settings(COMPALLETTE_INSTALLATION_ID=''):
+            self.ingest.side_effect = PermissionDenied({'error_code': 'SENDER_NOT_BOUND', 'error': 'unbound'})
+            unconfigured = self.batch([self.message(payload=payload)])[0]
+            self.assertIsNone(unconfigured[4])
+
+        self.lookup.get.side_effect = run_mqtt.GatewayRegistration.DoesNotExist
+        unknown_gw = self.batch([self.message(payload=payload)])[0]
+        self.assertIsNone(unknown_gw[1])
+        self.assertIsNone(unknown_gw[4])
+
+    def test_results_outcome_returns_status_ok_for_command_receipts(self):
+        expected = {'status': 'ok', 'command_id': 'cmd-1', 'state': 'DEVICE_CONFIRMED', 'received_state': 'DEVICE_CONFIRMED'}
+        self.accept_result.return_value = expected
+        outcome = self.batch([self.message(kind='results')])[0]
+        self.assertEqual(outcome[1], 'GW')
+        self.assertEqual(outcome[2], expected)
+        self.assertIsNone(outcome[3])
+        self.assertIsNone(outcome[4])
 
     def test_database_failure_propagates_for_retry_instead_of_rejection(self):
         self.ingest.side_effect = DatabaseError('fixture database unavailable')
@@ -188,3 +262,48 @@ class MqttReceiptDiagnosticsTests(SimpleTestCase):
         self.assertEqual([first.kwargs['kind'], second.kwargs['kind']], ['ALERT', 'LOCAL_ACK'])
         self.assertEqual([json.loads(call.args[1]) for call in self.client.publish.call_args_list], results)
         self.assertEqual(self.client.ack.call_count, 2)
+
+    def test_command_result_receipt_logs_command_result_kind(self):
+        message = self.message()
+        result = {'status': 'ok', 'command_id': 'cmd-1', 'state': 'GATEWAY_RECEIVED', 'received_state': 'GATEWAY_RECEIVED'}
+        self.persist.return_value = [(message, 'GW', result, None, None)]
+        self.queue_messages([message])
+        with patch.object(run_mqtt, 'note_receipt') as note:
+            self.run_worker()
+        note.assert_called_once()
+        self.assertEqual(note.call_args.kwargs, {'kind': 'COMMAND_RESULT'})
+        self.client.publish.assert_called_once_with(
+            'compallette/v1/gateways/GW/receipts', json.dumps(result), qos=1, retain=False)
+
+    def test_rejection_feedback_publishes_post_commit_without_receipt_metric_or_log_drift(self):
+        message, order = self.message(), []
+        message.payload = b'{"raw":"secret"}'
+        feedback = {'status': 'rejected', 'installation_id': 'inst-1',
+                    'frame_digest': 'a' * 64, 'reason': 'IDENTITY_BINDING', 'retryable': True}
+        self.persist.side_effect = lambda msgs: order.append('persist') or [(message, 'GW', None, 'PermissionDenied', feedback)]
+        self.client.publish.side_effect = lambda *args, **kwargs: order.append('publish') or SimpleNamespace(rc=0)
+        self.client.ack.side_effect = lambda *args: order.append('ack') or 0
+        self.queue_messages([message])
+        with patch.object(run_mqtt, 'note_receipt') as note:
+            stderr = self.run_worker()
+        self.assertEqual(order, ['persist', 'publish', 'ack'])
+        note.assert_not_called()
+        self.client.publish.assert_called_once_with(
+            'compallette/v1/gateways/GW/receipts',
+            json.dumps(feedback, separators=(',', ':')), qos=1, retain=False)
+        self.assertNotIn('secret', self.client.publish.call_args.args[1])
+        classified = classify_worker_output(stderr.splitlines())
+        self.assertEqual(classified['Rejected MQTT packet'], 1)
+        self.assertEqual(classified['unexpected_output_lines'], 0)
+
+    def test_failed_rejection_publish_raises_network_before_ack(self):
+        message = self.message()
+        feedback = {'status': 'rejected', 'installation_id': 'inst-1',
+                    'frame_digest': 'b' * 64, 'reason': 'VALIDATION', 'retryable': False}
+        self.persist.return_value = [(message, 'GW', None, 'ValidationError', feedback)]
+        self.client.publish.return_value = SimpleNamespace(rc=4)
+        self.queue_messages([message])
+        with patch.object(run_mqtt, 'note_receipt') as note:
+            self.run_worker()
+        note.assert_not_called()
+        self.client.ack.assert_not_called()

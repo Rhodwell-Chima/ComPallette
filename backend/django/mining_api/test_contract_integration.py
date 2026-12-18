@@ -75,8 +75,11 @@ class ContractIntegrationTests(TestCase):
         self.assertEqual(changed.status_code, 409)
         response = self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
         self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.json()['status'], 'ok')
         self.assertTrue(Node.objects.get(pk='TRACK-TEST').commissioned)
-        self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
+        dup = self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
+        self.assertEqual(dup.status_code, 200, dup.data)
+        self.assertEqual(dup.json()['status'], 'ok')
         self.assertEqual(AuditEntry.objects.filter(action='COMMAND_RESULT').count(), 1)
 
     def test_command_replay_after_gateway_credentials_are_disabled(self):
@@ -128,6 +131,7 @@ class ContractIntegrationTests(TestCase):
         self.assertTrue(AuditEntry.objects.filter(action='COMMAND_QUEUED', metadata__retry_of=str(previous.pk)).exists())
         response = self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
         self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.json()['status'], 'ok')
         command.node.refresh_from_db()
         self.assertTrue(command.node.commissioned)
 
@@ -231,6 +235,7 @@ class ContractIntegrationTests(TestCase):
         command, _ = self.queue()
         command.expires_at = timezone.now() - timedelta(seconds=1); command.save()
         response = self.client.post('/api/v1/provision/confirm', self.result(command), format='json', **self.headers)
+        self.assertEqual(response.json()['status'], 'ok')
         self.assertEqual(response.json()['state'], 'EXPIRED')
         self.assertEqual(response.json()['received_state'], 'DEVICE_CONFIRMED')
         self.assertFalse(Node.objects.get(pk='TRACK-TEST').commissioned)
@@ -240,7 +245,10 @@ class ContractIntegrationTests(TestCase):
         packet = {'installation_id': INSTALLATION, 'kind': 'GATEWAY_RECEIPT', 'command_id': str(command.pk), 'node_id': command.node_id, 'state': 'DEVICE_CONFIRMED'}
         self.assertEqual(self.client.post('/api/v1/provision/confirm', packet, format='json', **self.headers).status_code, 400)
         packet['state'] = 'GATEWAY_RECEIVED'
-        self.assertEqual(self.client.post('/api/v1/provision/confirm', packet, format='json', **self.headers).status_code, 200)
+        res = self.client.post('/api/v1/provision/confirm', packet, format='json', **self.headers)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['status'], 'ok')
+        self.assertEqual(res.json()['received_state'], 'GATEWAY_RECEIVED')
         self.assertFalse(Node.objects.get(pk='TRACK-TEST').commissioned)
 
     def test_unknown_events_are_durable_and_old_installation_is_rejected(self):
@@ -254,6 +262,49 @@ class ContractIntegrationTests(TestCase):
         response = self.client.post('/api/v1/heartbeat', packet, format='json', **self.headers)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()['error_code'], 'INSTALLATION_MISMATCH')
+
+    def test_structured_permission_denied_error_codes_and_clean_enrollment_error(self):
+        # Unwrapped enrollment_key PermissionDenied must not leak dict repr to operator UI.
+        discovery = self.discover()
+        Path(self.directory.name, '.123ABC.retiring').write_text('retiring', encoding='utf-8')
+        retiring = self.client.post('/api/v1/commands', {
+            'operation_id': str(uuid.uuid4()), 'gateway_id': self.gateway.pk, 'node_id': 'TRACK-RETIRING',
+            'kind': 'PROVISION', 'discovery_id': discovery.pk, 'role': 'WEARABLE', 'expected_version': discovery.version,
+        }, format='json')
+        self.assertEqual(retiring.status_code, 403)
+        self.assertEqual(retiring.json()['error_code'], 'ENROLLMENT_KEY_UNAVAILABLE')
+        self.assertEqual(retiring.json()['error'], 'Hardware is undergoing credential maintenance.')
+        Path(self.directory.name, '.123ABC.retiring').unlink()
+
+        # Verify HTTP 403 structured error codes for control/operational rejections.
+        command, _ = self.queue()
+        bad_mac = self.result(command, bytes(32))
+        bad_mac_res = self.client.post('/api/v1/provision/confirm', bad_mac, format='json', **self.headers)
+        self.assertEqual(bad_mac_res.status_code, 403)
+        self.assertEqual(bad_mac_res.json()['error_code'], 'INVALID_CONTROL_MAC')
+
+        mismatch_body = {'installation_id': INSTALLATION, 'hardware_id': '123ABC', 'boot_nonce': 'a' * 32,
+                         'kind': 'COMMAND_RESULT', 'command_id': str(command.pk), 'node_id': 'WRONG-NODE', 'state': 'DEVICE_CONFIRMED'}
+        mismatch_res = self.client.post('/api/v1/provision/confirm', {'hardware_id': '123ABC', **sign(mismatch_body, KEY)},
+                                         format='json', **self.headers)
+        self.assertEqual(mismatch_res.status_code, 403)
+        self.assertEqual(mismatch_res.json()['error_code'], 'TARGET_MISMATCH')
+
+        # Signed v3 operational packet from reserved/uncommissioned node returns SENDER_NOT_BOUND.
+        v3_body = {'ver': 3, 'installation_id': INSTALLATION, 'hardware_id': '123ABC', 'boot_nonce': 'a' * 32,
+                   'type': 'HEARTBEAT', 'seq': 1, 'sender': 'TRACK-TEST', 'role': 'WEARABLE', 'zone': 'UNASSIGNED',
+                   'uptime': 1000, 'capture_uptime_ms': 1000, 'captured_at_ms': None, 'clock_quality': 'UNSYNCHRONIZED',
+                   'payload': {'heap': 10000}}
+        v3_res = self.client.post('/api/v1/events', {'ver': 3, 'hardware_id': '123ABC', **sign(v3_body, KEY)}, format='json', **self.headers)
+        self.assertEqual(v3_res.status_code, 403)
+        self.assertEqual(v3_res.json()['error_code'], 'SENDER_NOT_BOUND')
+
+        GatewayRegistration.objects.filter(pk=self.gateway.pk).update(active=False)
+        revoked_res = self.client.post('/api/v1/provision/confirm', {
+            'installation_id': INSTALLATION, 'kind': 'GATEWAY_RECEIPT',
+            'command_id': str(command.pk), 'node_id': command.node_id, 'state': 'GATEWAY_RECEIVED',
+        }, format='json', **self.headers)
+        self.assertEqual(revoked_res.status_code, 401)  # authenticate_gateway excludes inactive gateways.
 
     def test_registration_never_returns_credentials(self):
         response = self.client.post('/api/v1/gateways', {'operation_id': str(uuid.uuid4()), 'site': self.site.pk, 'node_id': 'NEW-GW', 'hardware_id': '999AAA'}, format='json')
@@ -650,6 +701,9 @@ class DiscoveryAndQuarantineResolutionTests(TestCase):
         confirm_packet = {'hardware_id': hardware, **sign(confirm_body, key)}
         res = self.client.post('/api/v1/provision/confirm', confirm_packet, format='json', **self.headers)
         self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['status'], 'ok')
+        self.assertEqual(res.json()['state'], 'REJECTED')
+        self.assertEqual(res.json()['received_state'], 'REJECTED')
 
         node = Node.objects.get(node_id='TAG-REJECTED')
         self.assertFalse(node.commissioned)

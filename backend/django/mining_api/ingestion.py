@@ -123,7 +123,7 @@ def _ingest(gateway, data, expected_type=None, verified_context=None):
     # Recheck revocation under lock, including long-lived MQTT sessions.
     gateway = GatewayRegistration.objects.select_for_update(of=('self',)).select_related('site__organisation').get(pk=gateway.pk)
     if not gateway.active or not gateway.credentials_installed or not gateway.site.active or not gateway.site.organisation.active:
-        raise PermissionDenied('Gateway has been revoked.')
+        raise PermissionDenied({'error_code': 'GATEWAY_REVOKED', 'error': 'Gateway has been revoked.'})
     sender, seq = envelope['sender'], envelope['seq']
     receipt = {'status': 'ok', 'node_id': sender, 'seq': seq, 'event_type': kind, 'deduplicated': False, 'installation_id': deployment}
     node = Node.objects.select_for_update().filter(pk=sender).first()
@@ -148,13 +148,13 @@ def _ingest(gateway, data, expected_type=None, verified_context=None):
         attach_downlink_control(gateway, receipt)
         return {**receipt, 'recorded': False, 'discovered': True, 'quarantined': True, 'quarantine_id': quarantined.pk, 'deduplicated': not created}
     if node.site_id != gateway.site_id or node.organisation_id != gateway.site.organisation_id:
-        raise PermissionDenied('Sender is not registered in this gateway site.')
+        raise PermissionDenied({'error_code': 'SENDER_NOT_BOUND', 'error': 'Sender is not registered in this gateway site.'})
     if node.archived or not node.commissioned:
-        raise PermissionDenied('Sender is not commissioned and active.')
+        raise PermissionDenied({'error_code': 'SENDER_NOT_BOUND', 'error': 'Sender is not commissioned and active.'})
     if envelope['role'] != node.role:
         raise ValidationError('Reported role differs from registered role.')
     if verified and node.hardware_id != verified['hardware_id']:
-        raise PermissionDenied('Registered hardware binding changed during authentication.')
+        raise PermissionDenied({'error_code': 'HARDWARE_MISMATCH', 'error': 'Registered hardware binding changed during authentication.'})
     existing = IngestedEvent.objects.filter(node=node, event_type=kind, sequence=seq).first()
     if existing:
         if verified:

@@ -94,7 +94,8 @@ def main():
         assert body['boot_nonce'] == clock['boot_nonce'] and body['node_id'] == target and body['kind'] == 'PROVISION'
         publish('results', {'kind': 'GATEWAY_RECEIPT', 'installation_id': installation,
             'command_id': command_id, 'node_id': target, 'state': 'GATEWAY_RECEIVED'})
-        await_message(lambda topic, body: body.get('command_id') == command_id and body.get('received_state') == 'GATEWAY_RECEIVED')
+        gw_receipt = await_message(lambda topic, body: body.get('command_id') == command_id and body.get('received_state') == 'GATEWAY_RECEIVED')
+        assert gw_receipt.get('status') == 'ok'
         assert not Node.objects.get(pk=target).commissioned
 
         def confirmation(identity):
@@ -105,6 +106,7 @@ def main():
         for _ in range(2):
             publish('results', confirmation(command_id))
             result = await_message(lambda topic, body: body.get('command_id') == command_id and body.get('received_state') == 'DEVICE_CONFIRMED')
+            assert result.get('status') == 'ok'
             assert result['state'] == 'DEVICE_CONFIRMED'
         assert Node.objects.get(pk=target).commissioned
         assert AuditEntry.objects.filter(action='COMMAND_RESULT', metadata__command_id=command_id,
@@ -118,6 +120,7 @@ def main():
         DeviceCommand.objects.filter(pk=diagnostic_id).update(expires_at=timezone.now() - timedelta(seconds=1))
         publish('results', confirmation(diagnostic_id))
         expired = await_message(lambda topic, body: body.get('command_id') == diagnostic_id)
+        assert expired.get('status') == 'ok'
         assert expired['state'] == 'EXPIRED'
         report = {'signed_time': True, 'signed_provisioning': True, 'gateway_receipt_did_not_commission': True,
                   'device_confirmation_commissioned': True, 'duplicate_confirmation_audit_count': 1,

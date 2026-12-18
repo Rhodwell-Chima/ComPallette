@@ -45,7 +45,8 @@ def enrollment_key(hardware, site_id, *, provided=None, existing_only=False):
             return device_key(hardware, site_id)
         return ensure_device_key(hardware, site_id, secret_hex=provided)
     except PermissionDenied as exc:
-        raise PermissionDenied({'error': str(exc.detail), 'error_code': 'ENROLLMENT_KEY_UNAVAILABLE'}) from exc
+        detail = str(exc.detail.get('error', exc.detail)) if isinstance(exc.detail, dict) else str(exc.detail)
+        raise PermissionDenied({'error': detail, 'error_code': 'ENROLLMENT_KEY_UNAVAILABLE'}) from exc
     except ValidationError as exc:
         raise ValidationError({'device_key': exc.detail}) from exc
 

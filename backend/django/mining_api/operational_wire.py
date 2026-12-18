@@ -80,7 +80,7 @@ def normalize_operational(gateway, frame, _verified_context=None):
         raise ValidationError('Invalid signed operational type/version.')
     verify_installation(body)
     if body.get('hardware_id') != hardware:
-        raise PermissionDenied('Signed hardware identity mismatch.')
+        raise PermissionDenied({'error_code': 'HARDWARE_MISMATCH', 'error': 'Signed hardware identity mismatch.'})
     boot = body.get('boot_nonce')
     if not isinstance(boot, str) or not re.fullmatch(r'[0-9a-f]{32}', boot):
         raise ValidationError('A bounded boot identity is required.')
@@ -91,7 +91,7 @@ def normalize_operational(gateway, frame, _verified_context=None):
     if (node is None or node.hardware_id != hardware or node.role != body.get('role')
             or node.site_id != gateway.site_id or node.organisation_id != gateway.site.organisation_id
             or not node.commissioned or node.archived):
-        raise PermissionDenied('Signed sender is not bound to this active enrolled hardware and site.')
+        raise PermissionDenied({'error_code': 'SENDER_NOT_BOUND', 'error': 'Signed sender is not bound to this active enrolled hardware and site.'})
     quality = body.get('clock_quality')
     uptime, captured = body.get('capture_uptime_ms'), body.get('captured_at_ms')
     if (not {'clock_quality', 'capture_uptime_ms', 'captured_at_ms'} <= body.keys()

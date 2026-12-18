@@ -25,12 +25,12 @@ def command_result(gateway, message):
     if state not in {'GATEWAY_RECEIVED', 'DEVICE_CONFIRMED', 'REJECTED'}:
         raise ValidationError('Invalid confirmation state.')
     if message.get('node_id') != command.node_id:
-        raise PermissionDenied('Confirmation target mismatch.')
+        raise PermissionDenied({'error_code': 'TARGET_MISMATCH', 'error': 'Confirmation target mismatch.'})
     if state in {'DEVICE_CONFIRMED', 'REJECTED'} and message.get('hardware_id') != command.node.hardware_id:
         raise ValidationError('Confirmed hardware does not match the target.')
     if command.state in TERMINAL:
         record_result(command, message)
-        return {'command_id': str(command.pk), 'state': command.state, 'received_state': state}
+        return {'status': 'ok', 'command_id': str(command.pk), 'state': command.state, 'received_state': state}
     if command.expires_at <= timezone.now():
         command.state = 'EXPIRED'
     else:
@@ -48,7 +48,7 @@ def command_result(gateway, message):
                     QuarantinedEvent.objects.filter(site=gateway.site, sender_id=f'PROV-{hardware}').delete()
     command.save(update_fields=['state', 'result'])
     record_result(command, message)
-    return {'command_id': str(command.pk), 'state': command.state, 'received_state': state}
+    return {'status': 'ok', 'command_id': str(command.pk), 'state': command.state, 'received_state': state}
 
 
 def record_result(command, message):
