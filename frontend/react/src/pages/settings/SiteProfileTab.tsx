@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Building2,
   Check,
-  Globe,
-  Layers,
+  Info,
   Lock,
   PowerOff,
 } from 'lucide-react';
@@ -163,150 +161,155 @@ export function SiteProfileTab({
         </div>
       </div>
 
-      <div className="settings-cards-grid">
-        <section className="settings-panel-card">
-          <div className="card-header">
-            <Building2 size={18} className="card-icon" aria-hidden="true" />
+      <div className="callout-muted">
+        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>
+          Changes here persist to{' '}
+          <strong>{authoritativeSite?.name ?? 'the selected site'}</strong>{' '}
+          (<code className="font-mono">{authoritativeSite?.code ?? 'N/A'}</code>) in Django and apply for all permitted operators.
+        </span>
+      </div>
+
+      <section className="settings-divider-section" aria-labelledby="site-identity-heading">
+        <div className="settings-divider-section-header">
+          <h3 id="site-identity-heading">Site Identity &amp; Active Scope</h3>
+          <p>Enterprise ownership, persistent display identity, and active operational status.</p>
+        </div>
+
+        <div className="settings-grid-2">
+          <FormField label="Parent Organization" helperText="Governed by parent enterprise tenancy">
+            <Input value={authoritativeSite?.organisation_name ?? 'Unavailable'} disabled readOnly />
+          </FormField>
+
+          <FormField label="Site Code (Immutable Identifier)" helperText="Unique hardware telemetry routing prefix">
+            <Input
+              value={authoritativeSite?.code ?? ''}
+              disabled
+              readOnly
+              className="font-mono"
+            />
+          </FormField>
+
+          <FormField
+            label="Display Name"
+            required
+            error={nameError || undefined}
+            helperText="Human-readable site title displayed on consoles (max 120 characters)"
+          >
+            <Input
+              maxLength={120}
+              value={siteName}
+              onChange={(e) => {
+                setSiteName(e.target.value);
+                if (nameError) setNameError('');
+              }}
+              disabled={!hasSitePermission}
+              placeholder="e.g. Copperbelt Horizon Alpha"
+            />
+          </FormField>
+
+          <div className="grid gap-1.5 content-start">
+            <span className="text-[0.82rem] font-semibold text-[var(--text)]">
+              Operational Scope Status
+            </span>
+            <div className="flex min-h-[38px] items-center justify-between gap-2 rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5">
+              <StatusBadge variant={authoritativeSite?.active ? 'online' : 'offline'} size="sm" dot>
+                {authoritativeSite?.active ? 'Active in Cockpit' : 'Inactive'}
+              </StatusBadge>
+            </div>
+            <span className="text-xs text-[var(--muted)]">
+              {authoritativeSite?.active ? 'Included in permitted operator site switchers.' : 'Inactive in cockpit scope.'}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="settings-divider-section" aria-labelledby="site-preset-heading">
+        <div className="settings-divider-section-header">
+          <h3 id="site-preset-heading">Operating Environment Preset</h3>
+          <p>Backend-supported site classification presets (max 40 characters).</p>
+        </div>
+
+        <FormField label="Environment Preset">
+          <Select
+            value={industry}
+            onChange={(e) => setIndustry(e.target.value)}
+            disabled={!hasSitePermission || presetsQuery.isLoading}
+            options={presetOptions}
+          />
+        </FormField>
+
+        {presetsQuery.isError && (
+          <p role="alert" className="m-0 text-xs text-[var(--danger)]">
+            Could not load backend presets. Showing saved site value.
+          </p>
+        )}
+
+        {selectedPreset && (
+          <div className="grid gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs">
             <div>
-              <h3>Site Identity &amp; Active Scope</h3>
-              <p>Enterprise ownership, persistent display identity, and active operational status.</p>
-            </div>
-          </div>
-
-          <div className="card-body grid gap-4">
-            <div className="settings-grid-2">
-              <FormField label="Parent Organization" helperText="Governed by parent enterprise tenancy">
-                <Input value={authoritativeSite?.organisation_name ?? 'Unavailable'} disabled readOnly />
-              </FormField>
-
-              <FormField label="Site Code (Immutable Identifier)" helperText="Unique hardware telemetry routing prefix">
-                <Input
-                  value={authoritativeSite?.code ?? ''}
-                  disabled
-                  readOnly
-                  className="font-mono"
-                />
-              </FormField>
-
-              <FormField
-                label="Display Name"
-                required
-                error={nameError || undefined}
-                helperText="Human-readable site title displayed on consoles (max 120 characters)"
-              >
-                <Input
-                  maxLength={120}
-                  value={siteName}
-                  onChange={(e) => {
-                    setSiteName(e.target.value);
-                    if (nameError) setNameError('');
-                  }}
-                  disabled={!hasSitePermission}
-                  placeholder="e.g. Copperbelt Horizon Alpha"
-                />
-              </FormField>
-
-              <div className="grid gap-1.5">
-                <span className="text-[0.82rem] font-semibold text-[var(--text)]">
-                  Operational Scope Status
-                </span>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">
-                  <StatusBadge variant={authoritativeSite?.active ? 'online' : 'offline'} size="sm" dot>
-                    {authoritativeSite?.active ? 'Active in Cockpit' : 'Inactive'}
-                  </StatusBadge>
-                  {hasSitePermission && authoritativeSite?.active && (
-                    <button
-                      type="button"
-                      className="button danger cp-btn-compact"
-                      onClick={() => setConfirmDeactivate(true)}
-                    >
-                      <PowerOff size={13} aria-hidden="true" /> Deactivate site…
-                    </button>
-                  )}
-                </div>
-                <span className="text-xs text-[var(--muted)]">
-                  Deactivating a site removes it from cockpit scope and halts gateway ingestion.
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="settings-panel-card">
-          <div className="card-header">
-            <Layers size={18} className="card-icon" aria-hidden="true" />
-            <div>
-              <h3>Operating Environment Preset</h3>
-              <p>Backend-supported site classification presets (max 40 characters).</p>
-            </div>
-          </div>
-
-          <div className="card-body grid gap-3">
-            <FormField label="Environment Preset">
-              <Select
-                value={industry}
-                onChange={(e) => setIndustry(e.target.value)}
-                disabled={!hasSitePermission || presetsQuery.isLoading}
-                options={presetOptions}
-              />
-            </FormField>
-
-            {presetsQuery.isError && (
-              <p role="alert" className="m-0 text-xs text-[var(--danger)]">
-                Could not load backend presets. Showing saved site value.
-              </p>
-            )}
-
-            {selectedPreset && (
-              <div className="grid gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs">
-                <div>
-                  <strong className="text-[var(--text)]">Suggested measurement keys</strong>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {selectedPreset.suggested_measurements.length > 0 ? (
-                      selectedPreset.suggested_measurements.map((key) => (
-                        <StatusBadge key={key} variant="neutral" size="sm">
-                          <span className="font-mono">{key}</span>
-                        </StatusBadge>
-                      ))
-                    ) : (
-                      <span className="text-[var(--muted)]">None predefined for this preset</span>
-                    )}
-                  </div>
-                </div>
-                {selectedPreset.notice && (
-                  <p role="note" className="m-0 text-[var(--muted)]">
-                    {selectedPreset.notice}
-                  </p>
+              <strong className="text-[var(--text)]">Suggested measurement keys</strong>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {selectedPreset.suggested_measurements.length > 0 ? (
+                  selectedPreset.suggested_measurements.map((key) => (
+                    <StatusBadge key={key} variant="neutral" size="sm">
+                      <span className="font-mono">{key}</span>
+                    </StatusBadge>
+                  ))
+                ) : (
+                  <span className="text-[var(--muted)]">None predefined for this preset</span>
                 )}
               </div>
+            </div>
+            {selectedPreset.notice && (
+              <p role="note" className="m-0 text-[var(--muted)]">
+                {selectedPreset.notice}
+              </p>
             )}
           </div>
-        </section>
+        )}
+      </section>
 
-        <section className="settings-panel-card">
-          <div className="card-header">
-            <Globe size={18} className="card-icon" aria-hidden="true" />
+      <section className="settings-divider-section" aria-labelledby="site-localization-heading">
+        <div className="settings-divider-section-header">
+          <h3 id="site-localization-heading">Localization</h3>
+          <p>Site clock alignment for dashboard charts, timestamps, and reporting views.</p>
+        </div>
+
+        <FormField
+          label="Site Timezone (IANA)"
+          helperText="All monitoring timelines and audit timestamps render in this timezone"
+        >
+          <Select
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            disabled={!hasSitePermission}
+            options={timezoneOptions}
+          />
+        </FormField>
+      </section>
+
+      {hasSitePermission && authoritativeSite?.active && (
+        <section className="settings-divider-section" aria-labelledby="site-danger-heading">
+          <div className="settings-danger-strip">
             <div>
-              <h3>Localization</h3>
-              <p>Site clock alignment for dashboard charts, timestamps, and reporting views.</p>
+              <h3 id="site-danger-heading" className="m-0 text-[0.9rem] font-semibold text-[var(--text)]">
+                Deactivate Site
+              </h3>
+              <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">
+                Removes {authoritativeSite.code} from active cockpit scope and halts incoming gateway uplinks.
+              </p>
             </div>
-          </div>
-
-          <div className="card-body">
-            <FormField
-              label="Site Timezone (IANA)"
-              helperText="All monitoring timelines and audit timestamps render in this timezone"
+            <button
+              type="button"
+              className="button danger cp-btn-compact"
+              onClick={() => setConfirmDeactivate(true)}
             >
-              <Select
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                disabled={!hasSitePermission}
-                options={timezoneOptions}
-              />
-            </FormField>
+              <PowerOff size={13} aria-hidden="true" /> Deactivate site…
+            </button>
           </div>
         </section>
-      </div>
+      )}
 
       <Modal
         isOpen={confirmDeactivate}

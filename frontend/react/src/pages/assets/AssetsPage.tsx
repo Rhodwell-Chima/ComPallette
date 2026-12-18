@@ -165,7 +165,7 @@ function AssetRegistry({ site, canRegister }: { site: Site; canRegister: boolean
     { key: 'custody', header: 'Custodian', className: narrowColumn, render: asset => asset.custodian ? <>
       {asset.custodian.name}<small className="block text-[var(--muted)]">{asset.custodian.identifier}</small>
     </> : <span className="text-[var(--muted)]">No custodian</span> },
-    { key: 'tracker', header: 'Tracker', className: narrowColumn, render: asset => asset.node_id || <span className="text-[var(--muted)]">No tracker assigned</span> },
+    { key: 'tracker', header: 'Tracker', className: narrowColumn, render: asset => asset.node_id ? <span className="asset-mono-tag font-mono">{asset.node_id}</span> : <span className="text-[var(--muted)]">No tracker assigned</span> },
     { key: 'location', header: 'Last reported location', className: narrowColumn, render: asset => <AssetEvidence asset={asset} timezone={site.timezone} /> },
   ];
   const classifications = Array.from(new Set([...(data?.classifications ?? []), query.classification])).filter(Boolean);
@@ -187,12 +187,22 @@ function AssetRegistry({ site, canRegister }: { site: Site; canRegister: boolean
           <Link className="button secondary" {...linkProps(registered, 'custody')}>Issue custody</Link></>}
       </div>
     </div>}
-    <section className="panel min-w-0 p-3 sm:p-4" aria-labelledby="asset-results">
-      <div className="grid gap-3 border-b border-[var(--border)] pb-3">
-        <SearchInput role="searchbox" aria-label="Search assets" placeholder="Search by name, asset ID, or classification" value={search}
-          onChange={event => { setSearch(event.target.value); updateParams({}); }}
-          onClear={() => { setSearch(''); updateParams({}); }} />
-        <div className="grid grid-cols-2 items-end gap-x-2 gap-y-1 sm:grid-cols-3 xl:grid-cols-5">
+    <section className="panel asset-list-surface min-w-0" aria-labelledby="asset-results">
+      <div className="asset-toolbar-strip">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-[240px] flex-1">
+            <SearchInput role="searchbox" aria-label="Search assets" placeholder="Search by name, asset ID, or classification" value={search}
+              onChange={event => { setSearch(event.target.value); updateParams({}); }}
+              onClear={() => { setSearch(''); updateParams({}); }} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+            {data?.site_total !== undefined && <span className="tabular-nums font-medium">{rows.length} of {data.site_total} assets</span>}
+            {isFiltered && <button type="button" className="button ghost cp-btn-compact" onClick={() => {
+              setSearch(''); updateParams({ classification: '', status: '', custody: '', tracker: '', archive: '' });
+            }}>Clear filters</button>}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 items-end gap-x-2 gap-y-2 sm:grid-cols-3 xl:grid-cols-5">
           {select('Classification', 'classification', query.classification, [{ value: '', label: 'All classifications' }, ...classifications.map(value => ({ value, label: value }))])}
           {select('Operational status', 'status', query.status, [{ value: '', label: 'All statuses' }, ...statuses.map(value => ({ value, label: statusLabel(value) }))])}
           {select('Custody', 'custody', query.custody, [{ value: '', label: 'All custody states' }, { value: 'issued', label: 'Issued' }, { value: 'unissued', label: 'No custodian' }])}
@@ -200,15 +210,10 @@ function AssetRegistry({ site, canRegister }: { site: Site; canRegister: boolean
           {select('Record visibility', 'archive', query.archive, [{ value: 'current', label: 'Current assets' }, { value: 'archived', label: 'Archived assets' }, { value: 'all', label: 'All records' }])}
         </div>
       </div>
-      <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2">
         <h2 ref={results} id="asset-results" tabIndex={-1} className="font-semibold">Asset registry</h2>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-          {data?.site_total !== undefined && <span>{data.site_total} current assets at this site</span>}
-          {isFiltered && <button type="button" className="button ghost" onClick={() => {
-            setSearch(''); updateParams({ classification: '', status: '', custody: '', tracker: '', archive: '' });
-          }}>Clear filters</button>}
-        </div>
       </div>
+      <div className="px-4 pb-4">
       {notice && <p role="status" className="mb-2 text-sm text-[var(--muted)]">{notice}</p>}
       {records.isError && <ErrorState message={data ? 'Showing prior results for these filters. Refresh failed.' : 'Asset records could not be loaded.'}
         retry={() => void records.refetch()} />}
@@ -231,6 +236,7 @@ function AssetRegistry({ site, canRegister }: { site: Site; canRegister: boolean
           totalItems={count} pageSize={query.page_size} itemLabel="assets" enableKeyboardNavigation={false}
           onPageChange={page => updateParams({ page }, false)} />
       </div>}
+      </div>
     </section>
     <Modal className="asset-modal" isOpen={register && canRegister} onClose={() => { if (!create.isPending) setRegister(false); }}
       title="Register asset" subtitle={site.name}>

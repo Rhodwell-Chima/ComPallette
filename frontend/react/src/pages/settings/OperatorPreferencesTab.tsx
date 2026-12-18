@@ -1,11 +1,8 @@
 import { useState, useEffect } from 'react';
 import {
-  Bell,
   Check,
-  Eye,
-  Gauge,
+  Info,
   Moon,
-  RefreshCw,
   Sun,
   Volume2,
   VolumeX,
@@ -106,123 +103,124 @@ export function OperatorPreferencesTab({
         {isDirty && <span className="status-pill warning">Unsaved Changes</span>}
       </div>
 
-      <div className="settings-cards-grid">
-        {/* Visual & Ergonomics Card */}
-        <section className="settings-panel-card">
-          <div className="card-header">
-            <Eye size={18} className="card-icon" />
-            <div>
-              <h3>Display & Ergonomics</h3>
-              <p>Tailor the cockpit interface for high-ambient daylight or darkened subterranean control rooms.</p>
+      <div className="callout-muted">
+        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>
+          Preferences here apply only to <strong>this workstation browser</strong> and do not alter other operators or site hardware thresholds.
+        </span>
+      </div>
+
+      {/* Display & Ergonomics */}
+      <section className="settings-divider-section" aria-labelledby="prefs-display-heading">
+        <div className="settings-divider-section-header">
+          <h3 id="prefs-display-heading">Display &amp; Ergonomics</h3>
+          <p>Tailor the cockpit interface for high-ambient daylight or darkened control rooms.</p>
+        </div>
+
+        <div className="grid gap-4">
+          <div className="settings-field-row">
+            <label className="field-meta">
+              <strong>Color Theme</strong>
+              <span>Controls surface luminosity and data contrast across all pages.</span>
+            </label>
+            <div className="segmented" style={{ margin: 0 }}>
+              <button
+                type="button"
+                className={prefs.themeMode === 'light' ? 'active' : ''}
+                onClick={() => setPrefs(p => ({ ...p, themeMode: 'light' }))}
+              >
+                <Sun size={14} aria-hidden="true" /> Light
+              </button>
+              <button
+                type="button"
+                className={prefs.themeMode === 'dark' ? 'active' : ''}
+                onClick={() => setPrefs(p => ({ ...p, themeMode: 'dark' }))}
+              >
+                <Moon size={14} aria-hidden="true" /> Dark
+              </button>
+              <button
+                type="button"
+                className={prefs.themeMode === 'high-contrast' ? 'active' : ''}
+                onClick={() => setPrefs(p => ({ ...p, themeMode: 'high-contrast' }))}
+              >
+                High Contrast
+              </button>
             </div>
           </div>
 
-          <div className="card-body">
-            <div className="settings-field-row">
-              <label className="field-meta">
-                <strong>Color Theme</strong>
-                <span>Controls surface luminosity and data contrast across all pages.</span>
-              </label>
-              <div className="segmented" style={{ margin: 0 }}>
-                <button
-                  type="button"
-                  className={prefs.themeMode === 'light' ? 'active' : ''}
-                  onClick={() => setPrefs(p => ({ ...p, themeMode: 'light' }))}
-                >
-                  <Sun size={14} /> Light
-                </button>
-                <button
-                  type="button"
-                  className={prefs.themeMode === 'dark' ? 'active' : ''}
-                  onClick={() => setPrefs(p => ({ ...p, themeMode: 'dark' }))}
-                >
-                  <Moon size={14} /> Dark
-                </button>
-                <button
-                  type="button"
-                  className={prefs.themeMode === 'high-contrast' ? 'active' : ''}
-                  onClick={() => setPrefs(p => ({ ...p, themeMode: 'high-contrast' }))}
-                >
-                  High Contrast
-                </button>
-              </div>
-            </div>
-
-            <div className="settings-field-row">
-              <label className="field-meta">
-                <strong>Information Density</strong>
-                <span>Compact mode compresses table row heights and increases data density for multi-monitor setups.</span>
-              </label>
-              <div className="segmented" style={{ margin: 0 }}>
-                <button
-                  type="button"
-                  className={prefs.density === 'comfortable' ? 'active' : ''}
-                  onClick={() => setPrefs(p => ({ ...p, density: 'comfortable' }))}
-                >
-                  Comfortable
-                </button>
-                <button
-                  type="button"
-                  className={prefs.density === 'compact' ? 'active' : ''}
-                  onClick={() => setPrefs(p => ({ ...p, density: 'compact' }))}
-                >
-                  Compact
-                </button>
-              </div>
-            </div>
-
-            <div className="settings-field-row">
-              <label className="field-meta" htmlFor="preferences-reduced-motion">
-                <strong>Reduced Motion</strong>
-                <span>Disables smooth 3D camera sweeps and fluid graph animations for legacy terminal hardware.</span>
-              </label>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  id="preferences-reduced-motion"
-                  checked={prefs.reducedMotion}
-                  onChange={(e) => setPrefs(p => ({ ...p, reducedMotion: e.target.checked }))}
-                />
-                <span className="toggle-slider" />
-              </label>
-            </div>
-          </div>
-        </section>
-
-        {/* Audio & Alarm Acoustics Card */}
-        <section className="settings-panel-card">
-          <div className="card-header">
-            <Volume2 size={18} className="card-icon" />
-            <div>
-              <h3>Acoustic Alarms & Chimes</h3>
-              <p>Audible alerts generated locally via the Web Audio API for unacknowledged critical emergencies.</p>
+          <div className="settings-field-row">
+            <label className="field-meta">
+              <strong>Information Density</strong>
+              <span>Compact mode tightens table row height for multi-monitor layouts.</span>
+            </label>
+            <div className="segmented" style={{ margin: 0 }}>
+              <button
+                type="button"
+                className={prefs.density === 'comfortable' ? 'active' : ''}
+                onClick={() => setPrefs(p => ({ ...p, density: 'comfortable' }))}
+              >
+                Comfortable
+              </button>
+              <button
+                type="button"
+                className={prefs.density === 'compact' ? 'active' : ''}
+                onClick={() => setPrefs(p => ({ ...p, density: 'compact' }))}
+              >
+                Compact
+              </button>
             </div>
           </div>
 
-          <div className="card-body">
-            <div className="settings-field-row">
-              <label className="field-meta" htmlFor="preferences-alert-chime">
-                <strong>Emergency Alert Chime</strong>
-                <span>Plays a high-priority synthetic safety buzzer when critical gas or SOS events occur.</span>
-              </label>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  id="preferences-alert-chime"
-                  checked={prefs.alertChimeEnabled}
-                  onChange={(e) => setPrefs(p => ({ ...p, alertChimeEnabled: e.target.checked }))}
-                />
-                <span className="toggle-slider" />
-              </label>
-            </div>
+          <div className="settings-field-row">
+            <label className="field-meta" htmlFor="preferences-reduced-motion">
+              <strong>Reduced Motion</strong>
+              <span>Disables smooth 3D camera sweeps and fluid graph transitions.</span>
+            </label>
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                id="preferences-reduced-motion"
+                checked={prefs.reducedMotion}
+                onChange={(e) => setPrefs(p => ({ ...p, reducedMotion: e.target.checked }))}
+              />
+              <span className="toggle-slider" />
+            </label>
+          </div>
+        </div>
+      </section>
 
-            <div className="settings-field-row">
-              <label className="field-meta" htmlFor="preferences-buzzer-volume">
-                <strong>Buzzer Volume ({Math.round(prefs.alertVolume * 100)}%)</strong>
-                <span>Terminal speaker output level for synthesized audio events.</span>
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: '220px' }}>
-                <VolumeX size={15} className="muted" />
+      {/* Audio & Polling */}
+      <section className="settings-divider-section" aria-labelledby="prefs-acoustics-heading">
+        <div className="settings-divider-section-header">
+          <h3 id="prefs-acoustics-heading">Acoustic Alarms &amp; Polling</h3>
+          <p>Web Audio emergency alerts and background telemetry refresh cadence.</p>
+        </div>
+
+        <div className="grid gap-4">
+          <div className="settings-field-row">
+            <label className="field-meta" htmlFor="preferences-alert-chime">
+              <strong>Emergency Alert Chime</strong>
+              <span>Plays a high-priority synthetic buzzer when critical events arrive.</span>
+            </label>
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                id="preferences-alert-chime"
+                checked={prefs.alertChimeEnabled}
+                onChange={(e) => setPrefs(p => ({ ...p, alertChimeEnabled: e.target.checked }))}
+              />
+              <span className="toggle-slider" />
+            </label>
+          </div>
+
+          <div className="settings-field-row">
+            <label className="field-meta" htmlFor="preferences-buzzer-volume">
+              <strong className="tabular-nums">Buzzer Volume ({Math.round(prefs.alertVolume * 100)}%)</strong>
+              <span>Speaker output level for synthesized emergency alerts.</span>
+            </label>
+            <div className="grid gap-2">
+              <div className="flex items-center gap-3 min-w-[220px]">
+                <VolumeX size={15} className="text-[var(--muted)]" aria-hidden="true" />
                 <input
                   type="range"
                   id="preferences-buzzer-volume"
@@ -234,74 +232,62 @@ export function OperatorPreferencesTab({
                   disabled={!prefs.alertChimeEnabled}
                   style={{ flex: 1 }}
                 />
-                <Volume2 size={15} className="muted" />
+                <Volume2 size={15} className="text-[var(--muted)]" aria-hidden="true" />
                 <button
                   type="button"
-                  className="button secondary"
+                  className="button secondary cp-btn-compact"
                   onClick={handleTestAudio}
                   disabled={!prefs.alertChimeEnabled}
-                  style={{ padding: '5px 9px', fontSize: '0.74rem' }}
                 >
                   Test Sound
                 </button>
               </div>
-            </div>
-
-            <div className="settings-field-row">
-              <label className="field-meta">
-                <strong>Alarm Repeat Cadence</strong>
-                <span>Repeats the acoustic chime until an on-duty operator acknowledges or assigns the incident.</span>
-              </label>
-              <FormField size="sm">
-                <Select
-                  value={prefs.alertRepeatInterval}
-                  onChange={(e) => setPrefs(p => ({ ...p, alertRepeatInterval: Number(e.target.value) }))}
-                  disabled={!prefs.alertChimeEnabled}
-                  options={[
-                    { value: 15, label: 'Every 15 seconds' },
-                    { value: 30, label: 'Every 30 seconds (Standard)' },
-                    { value: 60, label: 'Every 60 seconds' },
-                    { value: 120, label: 'Every 2 minutes' },
-                  ]}
+              <div className="capsule-meter" aria-hidden="true">
+                <div
+                  className="capsule-meter-fill"
+                  style={{ width: `${prefs.alertChimeEnabled ? Math.round(prefs.alertVolume * 100) : 0}%` }}
                 />
-              </FormField>
-            </div>
-          </div>
-        </section>
-
-        {/* Polling & Telemetry Cadence */}
-        <section className="settings-panel-card">
-          <div className="card-header">
-            <Gauge size={18} className="card-icon" />
-            <div>
-              <h3>Telemetry Polling Cadence</h3>
-              <p>Configure background synchronization frequency between control-room browsers and gateway nodes.</p>
+              </div>
             </div>
           </div>
 
-          <div className="card-body">
-            <div className="settings-field-row">
-              <label className="field-meta">
-                <strong>Live Refresh Interval</strong>
-                <span>Frequency of background React Query polling for dashboard metrics, twin locations, and readings.</span>
-              </label>
-              <FormField size="sm">
-                <Select
-                  value={prefs.telemetryRefreshRate}
-                  onChange={(e) => setPrefs(p => ({ ...p, telemetryRefreshRate: Number(e.target.value) }))}
-                  options={[
-                    { value: 5, label: '5 seconds (High Frequency / Incident Mode)' },
-                    { value: 10, label: '10 seconds (Active Shift Monitoring)' },
-                    { value: 15, label: '15 seconds (Standard Operational Default)' },
-                    { value: 30, label: '30 seconds (Network Conserving)' },
-                    { value: 0, label: 'Manual Refresh Only' },
-                  ]}
-                />
-              </FormField>
-            </div>
+          <div className="settings-grid-2">
+            <FormField
+              label="Alarm Repeat Cadence"
+              helperText="Repeats until acknowledged by an operator"
+            >
+              <Select
+                value={prefs.alertRepeatInterval}
+                onChange={(e) => setPrefs(p => ({ ...p, alertRepeatInterval: Number(e.target.value) }))}
+                disabled={!prefs.alertChimeEnabled}
+                options={[
+                  { value: 15, label: 'Every 15 seconds' },
+                  { value: 30, label: 'Every 30 seconds (Standard)' },
+                  { value: 60, label: 'Every 60 seconds' },
+                  { value: 120, label: 'Every 2 minutes' },
+                ]}
+              />
+            </FormField>
+
+            <FormField
+              label="Live Refresh Interval"
+              helperText="Background React Query telemetry cadence"
+            >
+              <Select
+                value={prefs.telemetryRefreshRate}
+                onChange={(e) => setPrefs(p => ({ ...p, telemetryRefreshRate: Number(e.target.value) }))}
+                options={[
+                  { value: 5, label: '5 seconds (Incident Mode)' },
+                  { value: 10, label: '10 seconds (Active Shift)' },
+                  { value: 15, label: '15 seconds (Standard Default)' },
+                  { value: 30, label: '30 seconds (Conserving)' },
+                  { value: 0, label: 'Manual Refresh Only' },
+                ]}
+              />
+            </FormField>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       {/* Save Action Footer */}
       <div className="settings-action-bar">

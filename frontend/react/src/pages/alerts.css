@@ -34,7 +34,14 @@
 }
 
 .alert-queue { align-self: start; }
-.alert-queue .alert-filters { margin-inline: 12px; }
+.alert-queue .alert-filters {
+  margin-inline: 12px;
+  flex-wrap: wrap;
+}
+.alert-queue .alert-filters button {
+  padding: 0.35rem 0.62rem;
+  font-size: 0.74rem;
+}
 
 .alert-queue-list {
   max-block-size: 34rem;
@@ -85,6 +92,41 @@
 
 .alert-observation { grid-column: 1 / -1; }
 .alert-detail-refresh { margin: 12px 16px 0; }
+
+.alert-active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px 10px;
+}
+
+.alert-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  color: var(--primary-strong);
+  font-size: .75rem;
+}
+
+.alert-filter-chip:hover {
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+}
+
+.alert-queue-list li {
+  border-inline-start: 3px solid transparent;
+}
+
+.alert-queue-list li[data-severity="CRITICAL"] {
+  border-inline-start-color: var(--danger);
+}
+
+.alert-queue-list li[data-severity="WARNING"] {
+  border-inline-start-color: var(--warning);
+}
 
 @media (max-width: 820px) {
   .alert-queue-list { max-block-size: 16rem; }

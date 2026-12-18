@@ -78,6 +78,51 @@
 .personnel-field textarea { min-height: 65px; resize: vertical; }
 .personnel-field [aria-invalid] { border-color: var(--danger); }
 .personnel-form-actions { justify-content: flex-end; padding-top: 9px; border-top: 1px solid var(--border); }
+.personnel-hero-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px 0;
+}
+.personnel-section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+.personnel-section-tabs a {
+  padding: 10px 2px;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.personnel-section-tabs a.is-active,
+.personnel-section-tabs a:hover {
+  color: var(--text);
+  border-bottom-color: var(--primary);
+}
+.personnel-device-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+}
+.personnel-mono-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: .78rem;
+  font-weight: 650;
+}
+.personnel-detail h1[tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
 .personnel-form-error, .personnel-confirm { padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px;
   background: var(--surface-muted); overflow-wrap: anywhere; font-size: .82rem; }
 .personnel-form-error a { text-decoration: underline; }

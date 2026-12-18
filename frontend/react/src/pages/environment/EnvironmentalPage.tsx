@@ -112,6 +112,7 @@ function ReceiptPlot({ readings, total, formatter, unit, fetchedAt }: {
   const times = points.map(point => point.received_at);
   const min = Math.min(...values);
   const max = Math.max(...values);
+  const avg = values.reduce((sum, val) => sum + val, 0) / values.length;
   const first = Math.min(...times);
   const last = Math.max(...times);
 
@@ -129,11 +130,15 @@ function ReceiptPlot({ readings, total, formatter, unit, fetchedAt }: {
         </div>
         <svg viewBox="0 0 600 140" preserveAspectRatio="none" role="img"
           aria-label={`${points.length} readings in ${unit}, from ${formatter.format(first)} to ${formatter.format(last)}. Minimum ${min}, maximum ${max}.`}>
-          {[12, 70, 128].map(y => <line key={y} x1="0" x2="600" y1={y} y2={y} />)}
+          {[12, 41, 70, 99, 128].map(y => (
+            <line key={y} x1="0" x2="600" y1={y} y2={y} strokeDasharray={y === 70 || y === 41 || y === 99 ? '3 3' : undefined} />
+          ))}
           {points.map(point => (
-            <circle key={point.id} r="3"
+            <circle key={point.id} r="3.4"
               cx={first === last ? 300 : 8 + 584 * (point.received_at - first) / (last - first)}
-              cy={min === max ? 70 : 128 - 116 * (point.value - min) / (max - min)} />
+              cy={min === max ? 70 : 128 - 116 * (point.value - min) / (max - min)}>
+              <title>{`${readingValue(point.value, unit)} · ${formatter.format(point.received_at)}`}</title>
+            </circle>
           ))}
         </svg>
         <div className="env-plot-times" aria-hidden="true">
@@ -141,6 +146,11 @@ function ReceiptPlot({ readings, total, formatter, unit, fetchedAt }: {
           {first !== last && <span>{formatter.format(last)}</span>}
         </div>
       </div>
+      <dl className="env-plot-stats tabular-nums" aria-label="Sample summary">
+        <div><dt>Min</dt><dd>{readingValue(Number(min.toFixed(2)), unit)}</dd></div>
+        <div><dt>Avg</dt><dd>{readingValue(Number(avg.toFixed(2)), unit)}</dd></div>
+        <div><dt>Max</dt><dd>{readingValue(Number(max.toFixed(2)), unit)}</dd></div>
+      </dl>
     </figure>
   );
 }
@@ -406,8 +416,13 @@ function EnvironmentalSitePage() {
                   <p>Latest stored node sensor flag · {channel.sensor_ok === true ? 'Reported OK' : 'Unconfirmed'}</p>
                 </details>
                 <section className="env-history" aria-labelledby="env-preview-heading">
-                  <h3 id="env-preview-heading">Recent readings preview</h3>
-                  <p className="muted">Latest {previewSize} records at most · {channel.unit} · {timeZone}</p>
+                  <div className="env-widget-header">
+                    <div>
+                      <h3 id="env-preview-heading">Recent readings preview</h3>
+                      <p className="muted">Latest {previewSize} records at most · {channel.unit} · {timeZone}</p>
+                    </div>
+                    <span className="env-unit-chip font-mono">{channel.unit}</span>
+                  </div>
                   {preview.isError && <div role="alert"><ErrorState
                     message={preview.data ? 'Preview refresh failed. Showing previously loaded points.' : 'Preview could not be loaded.'}
                     retry={() => void preview.refetch()} /></div>}

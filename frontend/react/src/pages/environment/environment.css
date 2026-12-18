@@ -259,6 +259,62 @@
   vector-effect: non-scaling-stroke;
 }
 
+.env-widget-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.env-unit-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.env-plot-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.env-plot-stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.env-plot-stats div + div {
+  border-inline-start: 1px solid var(--border-subtle);
+  padding-inline-start: 14px;
+}
+
+.env-plot-stats dt {
+  font-size: .7rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.env-plot-stats dd {
+  margin: 0;
+  font-size: .88rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
 .env-plot circle {
   fill: var(--primary);
 }

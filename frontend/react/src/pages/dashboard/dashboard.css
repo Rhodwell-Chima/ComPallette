@@ -9,7 +9,7 @@
   --dashboard-danger: color-mix(in srgb, var(--danger) 86%, var(--text));
   --dashboard-warning: color-mix(in srgb, var(--warning) 72%, var(--text));
   --dashboard-space: .875rem;
-  --dashboard-radius: 8px;
+  --dashboard-radius: 10px;
 }
 
 .dashboard-workspace {
@@ -24,10 +24,10 @@
 
 .dashboard-header {
   gap: .5rem 1rem;
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--primary) 22.5%, var(--border));
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
   border-radius: var(--dashboard-radius);
-  padding: .875rem 1.125rem;
+  padding: 1rem 1.25rem;
   align-items: center;
 }
 .dashboard-header h1 {
@@ -83,9 +83,9 @@
 }
 .dashboard-panel-heading {
   gap: .25rem .75rem;
-  padding: .75rem 1rem;
-  background: color-mix(in srgb, var(--surface-muted) 75%, var(--surface));
-  border-bottom: 1px solid var(--border);
+  padding: .85rem 1.1rem;
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .dashboard-panel-heading > div {
   flex: 1 1 13rem;
@@ -203,6 +203,13 @@
   letter-spacing: -.035em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+.dashboard-metric-eyebrow {
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .dashboard-metric-label {
   display: flex;

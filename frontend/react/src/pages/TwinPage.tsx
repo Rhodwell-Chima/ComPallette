@@ -291,6 +291,27 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
               </div>
             </div>
             <div className="dt-viewport">
+              {plan.levels.length > 0 && (
+                <div className="dt-level-pills" role="group" aria-label="Quick level switcher">
+                  <button
+                    type="button"
+                    aria-pressed={activeLevel == null}
+                    onClick={() => changeLevel(undefined)}
+                  >
+                    All
+                  </button>
+                  {plan.levels.map(([id, name]) => (
+                    <button
+                      type="button"
+                      key={id}
+                      aria-pressed={activeLevel === id}
+                      onClick={() => changeLevel(id)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
               {!visual ? <EmptyState title="No usable mine plan" detail="The tracker list still shows this site’s reported location evidence." /> :
                 mode === '2d' ? <PlanMap key={activeLevel ?? 'all'} visual={visual} command={command} /> :
                 schematicFailed ? fallback :

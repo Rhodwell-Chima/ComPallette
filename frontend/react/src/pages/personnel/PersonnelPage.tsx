@@ -193,10 +193,10 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
       </>;
       case 'role': return personRole(person);
       case 'team': return person.team || 'Unassigned';
-      case 'wearable': return person.node_id || <span className="personnel-muted">No wearable assigned</span>;
+      case 'wearable': return person.node_id ? <span className="personnel-mono-tag font-mono">{person.node_id}</span> : <span className="personnel-muted">No wearable assigned</span>;
       case 'location': return <PersonEvidence person={person} timezone={timezone} />;
       case 'state': return <WearableState person={person} />;
-      case 'employment': return readableStatus(person.employment_status);
+      case 'employment': return <StatusPill value={readableStatus(person.employment_status)} tone={person.employment_status === 'ACTIVE' ? 'success' : 'neutral'} />;
     }
   }
 

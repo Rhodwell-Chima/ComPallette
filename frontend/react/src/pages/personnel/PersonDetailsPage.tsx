@@ -171,24 +171,37 @@ function PersonRecord({ id, site }: { id: string; site?: number }) {
 
   return <div className="personnel-page personnel-detail">
     <DirectoryBreadcrumb link={roster} label="Personnel" current={identity?.display_name ?? 'Person record'} />
-    <header className="personnel-heading">
-      <div><h1 ref={title} tabIndex={-1}>{identity?.display_name ?? 'Person record'}</h1>
-        {identity && <p className="personnel-profile-meta"><strong>{identity.identifier}</strong>{selectedSite && <span>{selectedSite.name}</span>}
-          {person?.archived && <StatusPill value="Archived record" tone="neutral" />}</p>}
-      </div>
-      {mayManage && person && <div className="personnel-actions">
-        {mayAssign && <button type="button" className="button primary" onClick={() => open('assign', person)}><Radio size={16} /> Assign wearable</button>}
-        <button type="button" className="button secondary" onClick={() => open('edit', person)}>Edit person</button>
-        <details className="personnel-more"><summary className="button secondary" aria-label="More personnel actions"><MoreHorizontal size={19} /></summary>
-          <div className="personnel-columns panel">
-            {assignment && <button type="button" className="button ghost" onClick={() => open('release', person)}>Return wearable</button>}
-            {can('manage_users') && person.capabilities?.includes('manage_users') && <button type="button" className="button ghost" onClick={() => open('link_user', person)}>Link operator account</button>}
-            {sites.some(row => row.id !== site && row.organisation === person.organisation) && <button type="button" className="button ghost" onClick={() => open('transfer', person)}>Transfer site</button>}
-            <button type="button" className="button ghost" onClick={() => open('archive', person)}>Archive person</button>
+    <div className="personnel-hero-card">
+      <header className="personnel-heading">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 ref={title} tabIndex={-1}>{identity?.display_name ?? 'Person record'}</h1>
+            {person && <StatusPill value={readableStatus(person.employment_status)} tone={person.employment_status === 'ACTIVE' ? 'success' : 'neutral'} />}
+            {person?.archived && <StatusPill value="Archived record" tone="neutral" />}
           </div>
-        </details>
-      </div>}
-    </header>
+          {identity && <p className="personnel-profile-meta"><strong className="font-mono">{identity.identifier}</strong>{selectedSite && <span>{selectedSite.name}</span>}</p>}
+        </div>
+        {mayManage && person && <div className="personnel-actions">
+          {mayAssign && <button type="button" className="button primary" onClick={() => open('assign', person)}><Radio size={16} /> Assign wearable</button>}
+          <button type="button" className="button secondary" onClick={() => open('edit', person)}>Edit person</button>
+          <details className="personnel-more"><summary className="button secondary" aria-label="More personnel actions"><MoreHorizontal size={19} /></summary>
+            <div className="personnel-columns panel">
+              {assignment && <button type="button" className="button ghost" onClick={() => open('release', person)}>Return wearable</button>}
+              {can('manage_users') && person.capabilities?.includes('manage_users') && <button type="button" className="button ghost" onClick={() => open('link_user', person)}>Link operator account</button>}
+              {sites.some(row => row.id !== site && row.organisation === person.organisation) && <button type="button" className="button ghost" onClick={() => open('transfer', person)}>Transfer site</button>}
+              <button type="button" className="button ghost" onClick={() => open('archive', person)}>Archive person</button>
+            </div>
+          </details>
+        </div>}
+      </header>
+      {person && (
+        <nav className="personnel-section-tabs" aria-label="Person sections">
+          <a href="#personnel-work-heading" className="is-active">Details &amp; Assignment</a>
+          <a href="#wearable-heading">Wearable Pairing</a>
+          <a href="#personnel-location-heading">Location Evidence</a>
+        </nav>
+      )}
+    </div>
     {status && <div className="panel personnel-notice" role="status">{status}</div>}
     {!person ? nextSite ? <div className="panel personnel-notice">This record belongs to another permitted site.
       <button type="button" className="button secondary" onClick={() => setSelectedSiteId(nextSite.id)}>Switch to {nextSite.name}</button></div>
@@ -210,11 +223,22 @@ function PersonRecord({ id, site }: { id: string; site?: number }) {
         </section>
         <section className="panel personnel-section" aria-labelledby="wearable-heading">
           <h2 id="wearable-heading" ref={wearableTitle} tabIndex={-1}>Wearable</h2>
-          {node ? <><p className="personnel-device"><strong>{node}</strong> <WearableState person={{ ...person, node_id: node }} /></p>
-            {assignment && <p className="personnel-muted">Assigned <EvidenceTime value={assignment.started_at} zone={timezone} /></p>}
-            <Link className="personnel-name" to={`/devices/${encodeURIComponent(node)}`}>Open wearable diagnostics <ArrowRight size={14} aria-hidden="true" /></Link>
-          </> : <><p><strong>No wearable assigned</strong></p>{mayAssign ? <button type="button" className="button secondary"
-            onClick={() => open('assign', person)}>Choose eligible wearable</button> : <p className="personnel-muted">A permitted supervisor can issue a wearable.</p>}</>}
+          {node ? (
+            <div className="personnel-device-card">
+              <p className="personnel-device">
+                <strong className="font-mono">{node}</strong>
+                <WearableState person={{ ...person, node_id: node }} />
+              </p>
+              {assignment && <p className="personnel-muted">Assigned <EvidenceTime value={assignment.started_at} zone={timezone} /></p>}
+              <Link className="personnel-name" to={`/devices/${encodeURIComponent(node)}`}>Open wearable diagnostics <ArrowRight size={14} aria-hidden="true" /></Link>
+            </div>
+          ) : (
+            <div className="personnel-device-card">
+              <p><strong>No wearable assigned</strong></p>
+              {mayAssign ? <button type="button" className="button secondary"
+                onClick={() => open('assign', person)}>Choose eligible wearable</button> : <p className="personnel-muted">A permitted supervisor can issue a wearable.</p>}
+            </div>
+          )}
         </section>
         <section className="panel personnel-section" aria-labelledby="personnel-location-heading">
           <h2 id="personnel-location-heading">Latest location</h2><p><PersonEvidence person={person} timezone={timezone} /></p>

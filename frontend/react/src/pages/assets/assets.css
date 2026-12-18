@@ -13,6 +13,9 @@
 .asset-page h2 { font-size: 1rem; }
 .asset-page h3 { font-size: .86rem; }
 .asset-overview p, .asset-history p, .asset-impact p { margin: 0; }
+.asset-page :is(h1, h2)[tabindex]:focus:not(:focus-visible), .asset-page [role="status"][tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
 .asset-page :is(h1, h2)[tabindex]:focus-visible, .asset-page [role="status"][tabindex]:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
@@ -45,6 +48,47 @@
 }
 .asset-history li strong, .asset-history-list li strong { color: var(--text); }
 .asset-modal { max-height: calc(100dvh - 3rem) !important; }
+.asset-hero-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px 0;
+}
+.asset-section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+.asset-section-tabs a {
+  padding: 10px 2px;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.asset-section-tabs a.is-active,
+.asset-section-tabs a:hover {
+  color: var(--text);
+  border-bottom-color: var(--primary);
+}
+.asset-toolbar-strip {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+.asset-mono-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: .78rem;
+  font-weight: 650;
+}
 @media (max-width: 639px) {
   .asset-page .button, .asset-modal .button { min-height: 42px; }
   .asset-modal { max-height: calc(100dvh - 1.25rem) !important; }

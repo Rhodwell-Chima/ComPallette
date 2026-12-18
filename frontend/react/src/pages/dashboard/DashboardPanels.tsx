@@ -154,18 +154,28 @@ export function IncidentPanel({ alerts, metrics, formatTime, current, severityBr
 
 export function OperationalMetrics({ metrics }: { metrics?: EnhancedDashboardData['metrics'] }) {
   const unresponsive = countValue(metrics?.stale_or_offline_devices);
+  const onlineCount = countValue(metrics?.online_devices);
+  const totalDevices = (onlineCount ?? 0) + (unresponsive ?? 0);
+  const onlineShare = totalDevices > 0 && onlineCount !== undefined ? Math.round((onlineCount / totalDevices) * 100) : undefined;
   const entries = [
-    { label: 'Online devices', value: metrics?.online_devices, icon: Cpu, to: '/devices',
-      note: unresponsive === undefined ? 'Degraded device count unavailable' : `${integer.format(unresponsive)} stale or offline`, warning: Boolean(unresponsive) },
-    { label: 'Personnel with online nodes', value: metrics?.online_personnel, icon: UsersRound, to: '/personnel', note: 'Based on assigned node status' },
-    { label: 'Registered assets', value: metrics?.tracked_assets, icon: Box, to: '/assets', note: 'Assets registered to this site' },
+    { eyebrow: 'Fleet connectivity', label: 'Online devices', value: metrics?.online_devices, icon: Cpu, to: '/devices',
+      note: unresponsive === undefined ? 'Degraded device count unavailable' : `${integer.format(unresponsive)} stale or offline`, warning: Boolean(unresponsive), share: onlineShare },
+    { eyebrow: 'Active wearables', label: 'Personnel with online nodes', value: metrics?.online_personnel, icon: UsersRound, to: '/personnel', note: 'Based on assigned node status' },
+    { eyebrow: 'Asset inventory', label: 'Registered assets', value: metrics?.tracked_assets, icon: Box, to: '/assets', note: 'Assets registered to this site' },
   ];
   return <section aria-labelledby="dashboard-overview">
     <h2 id="dashboard-overview" className="dashboard-section-title">Operational metrics</h2>
     <div className="dashboard-metrics dashboard-panel grid">
-      {entries.map(({ label, icon: Icon, to, value, note, warning }) => <Link className="dashboard-metric" key={label} to={to} tabIndex={0}>
-        <span className="dashboard-metric-label"><Icon size={18} aria-hidden="true" />{label}<ArrowUpRight size={15} aria-hidden="true" /></span>
-        <strong>{count(value)}</strong><span className="dashboard-row-note" data-warning={warning || undefined}>{note}</span>
+      {entries.map(({ eyebrow, label, icon: Icon, to, value, note, warning, share }) => <Link className="dashboard-metric" key={label} to={to} tabIndex={0}>
+        <span className="dashboard-metric-eyebrow">{eyebrow}</span>
+        <span className="dashboard-metric-label"><Icon size={17} aria-hidden="true" />{label}<ArrowUpRight size={15} aria-hidden="true" /></span>
+        <strong>{count(value)}</strong>
+        {share !== undefined && (
+          <div className="capsule-meter my-1" aria-hidden="true">
+            <div className="capsule-meter-fill" style={{ width: `${share}%` }} />
+          </div>
+        )}
+        <span className="dashboard-row-note" data-warning={warning || undefined}>{note}</span>
       </Link>)}
     </div>
   </section>;

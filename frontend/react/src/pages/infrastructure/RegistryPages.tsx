@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Cpu, Eye, Plus, RefreshCw, Search } from 'lucide-react';
+import { Activity, ArrowRight, Cpu, Eye, Plus, Radio, RefreshCw, Search, ShieldAlert, WifiOff } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CommissioningModal } from '../../components/CommissioningModal';
 import { usePlatform } from '../../platform/PlatformContext';
@@ -79,16 +79,28 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
   const denied = deniedDeviceAccess(query.error);
   const nodes = denied ? undefined : query.data?.nodes;
 
-  const { counts, matching } = useMemo(() => {
+  const { counts, matching, roleCounts, activeTotal } = useMemo(() => {
     const nextCounts = { online: 0, stale: 0, offline: 0, never: 0, unknown: 0 };
+    const nextRoles = new Map<string, number>();
+    let nextActiveTotal = 0;
     const nextMatching = (nodes ?? []).filter(node => {
       const nodeScope = recordScope(node, query.dataUpdatedAt);
       const nodeStatus = reportingStatus(node, query.dataUpdatedAt);
-      if (nodeScope === 'active') nextCounts[nodeStatus] += 1;
+      if (nodeScope === 'active') {
+        nextCounts[nodeStatus] += 1;
+        nextActiveTotal += 1;
+        const roleKey = node.role || 'UNKNOWN';
+        nextRoles.set(roleKey, (nextRoles.get(roleKey) ?? 0) + 1);
+      }
       return !overview && nodeScope === scope && (!status || nodeStatus === status)
         && (!role || node.role === role) && node.node_id.toLowerCase().includes(searchTerm);
     }).sort((a, b) => a.node_id.localeCompare(b.node_id));
-    return { counts: nextCounts, matching: nextMatching };
+    return {
+      counts: nextCounts,
+      matching: nextMatching,
+      roleCounts: [...nextRoles.entries()].sort((a, b) => b[1] - a[1]),
+      activeTotal: nextActiveTotal,
+    };
   }, [nodes, overview, query.dataUpdatedAt, role, scope, searchTerm, status]);
 
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize));
@@ -215,24 +227,107 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
           <LoadingState label={online ? 'Loading device registry…' : 'Waiting for a connection…'} />
         )
       ) : overview ? (
-        <ControlPanel aria-labelledby="reporting-heading" className="infra-reporting">
-          <PanelHeader
-            title="Device reporting"
-            titleId="reporting-heading"
-            subtitle="Active registry · Excludes archived records and simulated reports"
-          />
-          <ul className="infra-counts">
-            {statuses.map(key => (
-              <li key={key}>
-                <Link to={`/devices?site=${selectedSiteId}&status=${key}`}>
-                  <span>{reportingLabels[key]}</span>
-                  <strong>{counts[key]}</strong>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </ControlPanel>
+        <div className="infra-overview-stack">
+          <ControlPanel aria-labelledby="reporting-heading" className="infra-reporting">
+            <PanelHeader
+              title="Device reporting"
+              titleId="reporting-heading"
+              subtitle={`Active registry (${activeTotal} nodes) · Excludes archived records and simulated reports`}
+            />
+            <ul className="infra-counts">
+              {statuses.map(key => {
+                const share = activeTotal > 0 ? Math.round((counts[key] / activeTotal) * 100) : 0;
+                const StatusIcon = key === 'online' ? Activity : key === 'offline' ? WifiOff : key === 'stale' ? ShieldAlert : Cpu;
+                return (
+                  <li key={key} data-status={key}>
+                    <Link to={`/devices?site=${selectedSiteId}&status=${key}`}>
+                      <span className="infra-kpi-label">{reportingLabels[key]}</span>
+                      <strong className="tabular-nums">{counts[key]}</strong>
+                      <StatusIcon size={18} className="infra-kpi-icon" aria-hidden="true" />
+                      <div className="infra-kpi-meter" aria-hidden="true">
+                        <div className="capsule-meter">
+                          <div className="capsule-meter-fill" style={{ width: `${share}%` }} />
+                        </div>
+                        <span className="tabular-nums">{share}%</span>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </ControlPanel>
+
+          <div className="infra-overview-grid">
+            <ControlPanel aria-labelledby="role-breakdown-heading">
+              <PanelHeader
+                title="Hardware by role"
+                titleId="role-breakdown-heading"
+                subtitle="Distribution across active nodes at this site"
+              />
+              {roleCounts.length > 0 ? (
+                <ul className="infra-role-bars">
+                  {roleCounts.map(([roleKey, count]) => {
+                    const pct = activeTotal > 0 ? Math.round((count / activeTotal) * 100) : 0;
+                    const label = (roleLabels as Record<string, string>)[roleKey] ?? roleKey;
+                    return (
+                      <li key={roleKey}>
+                        <Link to={`/devices?site=${selectedSiteId}&role=${encodeURIComponent(roleKey)}`}>
+                          <div className="infra-role-meta">
+                            <span>{label}</span>
+                            <strong className="tabular-nums">{count} ({pct}%)</strong>
+                          </div>
+                          <div className="capsule-meter" aria-hidden="true">
+                            <div className="capsule-meter-fill" style={{ width: `${pct}%` }} />
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="p-4 text-sm text-[var(--muted)]">No active nodes registered for this site.</p>
+              )}
+            </ControlPanel>
+
+            <ControlPanel aria-labelledby="infra-workspaces-heading" className="infra-destinations">
+              <PanelHeader
+                title="Infrastructure workspaces"
+                titleId="infra-workspaces-heading"
+                subtitle="Direct management routes"
+              />
+              <ul>
+                <li>
+                  <Link to={`/devices?site=${selectedSiteId}`}>
+                    <Cpu size={16} aria-hidden="true" />
+                    <span>All Registered Devices</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+                <li>
+                  <Link to={`/devices?site=${selectedSiteId}&status=online`}>
+                    <Activity size={16} aria-hidden="true" />
+                    <span>Healthy Online Nodes</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+                <li>
+                  <Link to={`/devices?site=${selectedSiteId}&status=offline`}>
+                    <WifiOff size={16} aria-hidden="true" />
+                    <span>Offline Nodes Requiring Review</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+                <li>
+                  <Link to={`/devices?site=${selectedSiteId}&scope=archived`}>
+                    <Eye size={16} aria-hidden="true" />
+                    <span>Archived Hardware Records</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+              </ul>
+            </ControlPanel>
+          </div>
+        </div>
       ) : (
         <>
           <MetricStrip aria-label="Active fleet reporting summary" className="cp-devices-summary-strip">

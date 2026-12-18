@@ -4,8 +4,12 @@
 
 :root {
   --surface: #ffffff;
+  --surface-elevated: #ffffff;
   --surface-muted: #f4f6fa;
   --border: #d4dde8;
+  --border-subtle: color-mix(in srgb, #d4dde8 68%, transparent);
+  --radius-panel: 10px;
+  --radius-control: 7px;
   --text: #0f172a;
   --muted: #475569;
   --sidebar: #0b121f;
@@ -22,8 +26,10 @@
 }
 :root[data-theme='dark'] {
   --surface: #111a2e;
+  --surface-elevated: #172033;
   --surface-muted: #0a1120;
   --border: #24344d;
+  --border-subtle: color-mix(in srgb, #24344d 72%, transparent);
   --text: #f1f5f9;
   --muted: #94a3b8;
   --sidebar: #070d18;
@@ -91,8 +97,55 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .auth-card button:hover:not(:disabled) { background: var(--primary-strong, #0c4fac); }
 .auth-card button:focus-visible { outline: 2px solid var(--primary, #155dfc); outline-offset: 2px; }
 .form-error { color: #b42318 !important; font-size: .87rem; }
-.app-shell { --surface: #fff; --surface-muted: #f7f9fc; --border: #dce3ee; --text: #172033; --muted: #64748b; --sidebar: #111827; --sidebar-text: #ccd6e8; --primary: #1666d9; --primary-strong: #0c4fac; --success: #17835d; --warning: #b96700; --danger: #c42a2a; background: #f4f6fa; color: var(--text); }
-:root[data-theme='dark'] .app-shell { --surface: #172033; --surface-muted: #111a2a; --border: #2b3850; --text: #e7edf8; --muted: #9aa9c0; --sidebar: #0d1422; --sidebar-text: #d3dced; --primary: #4b91f7; --primary-strong: #72a8fa; --success: #46c792; --warning: #f3aa43; --danger: #f17878; background: #111827; }
+.app-shell { --surface: #fff; --surface-elevated: #fff; --surface-muted: #f7f9fc; --border: #dce3ee; --border-subtle: color-mix(in srgb, #dce3ee 72%, transparent); --text: #172033; --muted: #64748b; --sidebar: #111827; --sidebar-text: #ccd6e8; --primary: #1666d9; --primary-strong: #0c4fac; --success: #17835d; --warning: #b96700; --danger: #c42a2a; background: #f4f6fa; color: var(--text); }
+:root[data-theme='dark'] .app-shell { --surface: #172033; --surface-elevated: #1b263c; --surface-muted: #111a2a; --border: #2b3850; --border-subtle: color-mix(in srgb, #2b3850 75%, transparent); --text: #e7edf8; --muted: #9aa9c0; --sidebar: #0d1422; --sidebar-text: #d3dced; --primary: #4b91f7; --primary-strong: #72a8fa; --success: #46c792; --warning: #f3aa43; --danger: #f17878; background: #111827; }
+/* Shared reference primitives */
+.hairline-divider {
+  border-top: 1px solid var(--border-subtle);
+}
+.callout-muted {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.callout-muted strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.capsule-meter {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-muted));
+  overflow: hidden;
+}
+.capsule-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+.breadcrumb-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.breadcrumb-trail strong {
+  color: var(--text);
+  font-weight: 600;
+}
 .icon-button { display: inline-grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 6px; color: var(--muted); background: transparent; }.icon-button:hover { color: var(--text); background: var(--surface-muted); }.page-content { max-width: 1660px; margin: 0 auto; padding: 1.25rem 1.5rem; }.page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin: 0 0 24px; }.eyebrow { margin: 0 0 6px; color: var(--primary); font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }.eyebrow.critical { color: var(--danger); }.page-header h1 { margin: 0; font-size: clamp(1.45rem, 2.2vw, 2rem); letter-spacing: -.035em; }.page-description { max-width: 680px; margin: 8px 0 0; color: var(--muted); font-size: .91rem; line-height: 1.55; }.page-actions { display: flex; flex-wrap: wrap; gap: 9px; }.button {
   display: inline-flex;
   align-items: center;

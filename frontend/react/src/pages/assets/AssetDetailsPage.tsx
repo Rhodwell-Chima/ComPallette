@@ -145,32 +145,43 @@ function AssetRecord({ id }: { id: string }) {
       message={!selectedSite ? 'Select a site to inspect assets.' : denied || !/^\d+$/.test(id) ? 'Asset could not be found at a site you can access.' : 'Asset details could not be loaded.'}
       retry={selectedSite && /^\d+$/.test(id) ? () => void record.refetch() : undefined} />}
     {!moved && (identity || record.isPending && selectedSite && /^\d+$/.test(id)) && <>
-      <header className="page-header">
-        <div className="min-w-0">
-          <h1 ref={title} tabIndex={-1} className="asset-title">{identity?.name ?? 'Asset details'}</h1>
-          {identity && <dl className="asset-record-meta">
-            <div><dt>Asset ID</dt><dd>{identity.identifier}</dd></div>
-            <div><dt>Classification</dt><dd>{identity.asset_type || 'Unclassified'}</dd></div>
-            <div><dt>Registered site</dt><dd>{selectedSite?.name}</dd></div>
-            <div><dt>Operational status</dt><dd>
-              <StatusPill value={statusLabel(identity.operational_status)} tone={identity.operational_status === 'MAINTENANCE' ? 'warning' : 'info'} />
-              {identity.archived && <StatusPill value="Archived" tone="info" />}
-            </dd></div>
-          </dl>}
-        </div>
-        {mayManage && <div className="page-actions shrink-0">
-          <button type="button" className="button secondary" onClick={() => open('edit')}>Edit asset</button>
-          <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger ref={moreTrigger} className="button secondary" aria-label="More asset actions"><MoreHorizontal size={19} /></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content className="nav-floating nav-account-menu" align="end" sideOffset={6}>
-                <DropdownMenu.Item className="nav-menu-item" onSelect={() => open('transfer')}>Transfer site</DropdownMenu.Item>
-                <DropdownMenu.Item className="nav-menu-item" onSelect={() => open('archive')}>Archive asset</DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>}
-      </header>
+      <div className="asset-hero-card">
+        <header className="page-header">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 ref={title} tabIndex={-1} className="asset-title">{identity?.name ?? 'Asset details'}</h1>
+              {identity && <>
+                <StatusPill value={statusLabel(identity.operational_status)} tone={identity.operational_status === 'MAINTENANCE' ? 'warning' : 'info'} />
+                {identity.archived && <StatusPill value="Archived" tone="info" />}
+              </>}
+            </div>
+            {identity && <dl className="asset-record-meta">
+              <div><dt>Asset ID</dt><dd className="font-mono">{identity.identifier}</dd></div>
+              <div><dt>Classification</dt><dd>{identity.asset_type || 'Unclassified'}</dd></div>
+              <div><dt>Registered site</dt><dd>{selectedSite?.name}</dd></div>
+            </dl>}
+          </div>
+          {mayManage && <div className="page-actions shrink-0">
+            <button type="button" className="button primary" onClick={() => open('edit')}>Edit asset</button>
+            <DropdownMenu.Root modal={false}>
+              <DropdownMenu.Trigger ref={moreTrigger} className="button secondary" aria-label="More asset actions"><MoreHorizontal size={19} /></DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="nav-floating nav-account-menu" align="end" sideOffset={6}>
+                  <DropdownMenu.Item className="nav-menu-item" onSelect={() => open('transfer')}>Transfer site</DropdownMenu.Item>
+                  <DropdownMenu.Item className="nav-menu-item" onSelect={() => open('archive')}>Archive asset</DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>}
+        </header>
+        {asset && (
+          <nav className="asset-section-tabs" aria-label="Asset sections">
+            <a href="#asset-custody" className="is-active">Overview &amp; Custody</a>
+            <a href="#asset-tracker">Tracking &amp; Location</a>
+            <a href="#asset-history">History &amp; Audit</a>
+          </nav>
+        )}
+      </div>
       {feedback && <div ref={noticeRef} tabIndex={-1} role="status" className="panel p-3 text-sm">{feedback}</div>}
       {record.isError && !denied && identity && <ErrorState message={asset ? 'Showing the previous asset details. Refresh failed.' : 'Could not load asset details.'}
         retry={() => void record.refetch()} />}
@@ -216,7 +227,7 @@ function AssetRecord({ id }: { id: string }) {
 function AssetHistory({ asset, timezone, audit }: { asset: AssetDetail; timezone?: string; audit: boolean }) {
   const observations = asset.location_observations ?? [];
   const transfers = asset.transfer_history ?? [];
-  return <section className="panel min-w-0 p-4 lg:col-span-3">
+  return <section id="asset-history" className="panel min-w-0 p-4 lg:col-span-3">
     <h2 className="font-semibold">Recent history</h2>
     <div className="mt-3 grid gap-4 md:grid-cols-2">
       <RelationshipHistory label="Custody history" rows={asset.custody_history ?? []} timezone={timezone}

@@ -65,10 +65,10 @@
 .dt-stage {
   position: relative;
   flex: 1;
-  --stage: #e9eff4; --stage-text: #1b3246; --stage-muted: #4c6175; --stage-control: #f7fafd;
-  --stage-border: #a9b8c8; --stage-grid: #c9d6e24f; --plan-edge: #677b8d; --plan-fill: #cbd6de;
-  --zone-fill: #dce6ee; --zone-edge: #657f96; --map-accent: #1e5e94; --map-accent-fill: #a5c8e3;
-  --map-alert: #815422; --map-alert-fill: #e5c89d;
+  --stage: #f2f1ec; --stage-text: #1b2838; --stage-muted: #526171; --stage-control: #ffffff;
+  --stage-border: #c5ced9; --stage-grid: #dde2e97a; --plan-edge: #7b8a9b; --plan-fill: #e3e7ec;
+  --zone-fill: #ffffff; --zone-edge: #8395a7; --map-accent: #1666d9; --map-accent-fill: #dceaff;
+  --map-alert: #9a5b13; --map-alert-fill: #f8e5c8;
   display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 480px;
   color: var(--stage-text); background-color: var(--stage); border-block: 1px solid var(--stage-border);
   background-image: linear-gradient(to right, var(--stage-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--stage-grid) 1px, transparent 1px);
@@ -214,7 +214,44 @@
 .dt-topology > div { display: grid; gap: 4px; }
 .dt-topology strong { display: block; color: var(--text); font-size: .8125rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; line-height: 1.3; }
 .dt-topology p { max-width: 62ch; margin: 0; font-size: 1rem; line-height: 1.5; color: var(--dt-subtle); text-wrap: pretty; overflow-wrap: anywhere; }
-.dt-inspector { scroll-margin-top: 78px; }
+.dt-inspector {
+  scroll-margin-top: 78px;
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+}
+.dt-level-pills {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--stage-border);
+  border-radius: 8px;
+  background: var(--stage-control);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.dt-level-pills button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--stage-muted);
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.dt-level-pills button:hover {
+  color: var(--stage-text);
+  background: color-mix(in srgb, var(--stage-text) 6%, transparent);
+}
+.dt-level-pills button[aria-pressed='true'] {
+  color: var(--map-accent);
+  background: color-mix(in srgb, var(--map-accent) 12%, var(--stage-control));
+}
 .dt-inspector-title, .dt-detail-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; padding: 13px 14px 10px; border-bottom: 1px solid var(--border); }
 .dt-inspector-title h2, .dt-detail h2 { margin: 0; font-size: 1.04rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .dt-inspector-title > span { color: var(--muted); font-size: .76rem; }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ClipboardCheck, Clock3, ShieldAlert, UserRoundCheck } from 'lucide-react';
+import { Check, ClipboardCheck, Clock3, ShieldAlert, UserRoundCheck, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, platformApi } from '../services/api';
 import { AlertSeverity, AlertStatus } from '../types';
@@ -168,17 +168,35 @@ export function AlertsPage() {
             </button>
           ))}
         </div>
+        {(filter !== 'ALL' || severityFilter !== 'ALL') && (
+          <div className="alert-active-chips" aria-label="Active filters">
+            {filter !== 'ALL' && (
+              <button type="button" className="alert-filter-chip" onClick={() => updateFilter('status', 'ALL')}>
+                <span>status: <strong>{filter}</strong></span>
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
+            {severityFilter !== 'ALL' && (
+              <button type="button" className="alert-filter-chip" onClick={() => updateFilter('severity', 'ALL')}>
+                <span>severity: <strong>{severityFilter}</strong></span>
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
         {(alerts.data?.alerts.length ?? 0) >= 100 && (
           <p role="status" className="mx-[18px] mb-3 mt-0 rounded border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
             Showing the 100 most recent matching incidents. Narrow by status or severity to inspect older records.
           </p>
         )}
-        {alerts.data?.alerts.length ? <ul className="alert-queue-list">{alerts.data.alerts.map(alert => <li key={alert.id}>
+        {alerts.data?.alerts.length ? <ul className="alert-queue-list">{alerts.data.alerts.map(alert => <li key={alert.id} data-severity={alert.severity}>
           <button type="button" className="alert-queue-item" aria-pressed={selected?.id === alert.id} onClick={() => { const next = new URLSearchParams(params); next.set('alert', String(alert.id)); setParams(next); }}>
-            <strong>{alert.alert_code}</strong>
+            <div className="flex items-baseline justify-between gap-2">
+              <strong>{alert.alert_code}</strong>
+              <span className="muted tabular-nums text-[0.72rem] shrink-0">{formatTimestamp(alert.created_at)}</span>
+            </div>
             <span className="alert-badges"><StatusPill value={alert.severity} tone={severityClass(alert.severity)} /><StatusPill value={alert.status} tone="neutral" /></span>
-            <span className="muted">{alert.zone || 'Zone not reported'} · {alert.node_id}</span>
-            <span className="muted">Recorded {formatTimestamp(alert.created_at)}</span>
+            <span className="muted text-[0.78rem]">{alert.zone || 'Zone not reported'} · <span className="font-mono">{alert.node_id}</span></span>
           </button>
         </li>)}</ul> : <EmptyState
           title="No matching alerts"
