@@ -98,6 +98,12 @@ For setting up real hardware devices, follow the **Production / Full Device Stac
    - `SECURE_HSTS_SECONDS=0` (keep `0` until HTTPS certificate distribution is verified).
    - `MQTT_SECRETS_DIR=./mqtt-secrets` for the MQTT overlay. Keep `mosquitto_passwd` available on the host for Step 4.3.
 
+> **NixOS / Linux quick setup:** Enable `virtualisation.docker.enable = true`, add your user to `extraGroups = [ "docker" "dialout" ]`, and open TCP ports `80`, `443`, and `8883` in `networking.firewall.allowedTCPPorts` (see [nixos.nix](tools/setup_wizard/linux/nixos.nix) for the desktop module). You can either copy [`.env.nixos.example`](.env.nixos.example) and provision `/var/lib/compallette/{device-keys,https-certs,mqtt-secrets}` manually with UIDs `10001`, `101`, and `1883`, or run the automated helper from the repository root:
+> ```bash
+> nix-shell -p openssl mosquitto --run "bash tools/setup_nixos.sh --start"
+> ```
+> Use `--reset-docker --start` to tear down and rebuild this project's Docker stack from scratch, or `--dry-run` to preview without changing anything.
+
 ### 2.4 Start Services, Run Migrations & Create Admin Account
 
 Containers do not automatically migrate the database on startup. Run these commands from the repository root:
