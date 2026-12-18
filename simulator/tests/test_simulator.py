@@ -571,8 +571,11 @@ class DockerEnvTests(unittest.TestCase):
         )
 
     def test_embedded_django_scripts_are_valid_python(self) -> None:
+        setting_stmt = 'os.environ.setdefault("DJANGO_SETTINGS_MODULE", "compallette.settings")'
         for script in (_BOOTSTRAP_SCRIPT, _ENROLL_PENDING_SCRIPT, _TEARDOWN_SCRIPT):
             ast.parse(script)
+            self.assertIn(setting_stmt, script)
+            self.assertLess(script.index(setting_stmt), script.index("django.setup()"))
 
     def test_http_transport_routed_loopback_headers(self) -> None:
         seen: list[dict] = []

@@ -21,6 +21,7 @@ _BOOTSTRAP_SCRIPT = r"""
 import json, os, secrets, sys
 from pathlib import Path
 import django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "compallette.settings")
 django.setup()
 
 from django.conf import settings
@@ -298,9 +299,10 @@ print(json.dumps({
 """
 
 _ENROLL_PENDING_SCRIPT = r"""
-import json, re, sys
+import json, os, re, sys
 from pathlib import Path
 import django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "compallette.settings")
 django.setup()
 
 from django.conf import settings
@@ -331,9 +333,10 @@ print(json.dumps({"status": "ok", "hardware_id": hw_id, "site_id": site_id}))
 """
 
 _TEARDOWN_SCRIPT = r"""
-import json, re, sys
+import json, os, re, sys
 from pathlib import Path
 import django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "compallette.settings")
 django.setup()
 
 from django.conf import settings
