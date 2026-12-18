@@ -29,3 +29,6 @@ dist/
 device-trust.json
 gateway-credentials.json
 device-keys/
+
+# Local simulator runtime state and generated virtual device credentials
+simulator/.state/

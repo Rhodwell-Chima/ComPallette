@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ComPallette ESP32 Simulator Console (Protocol v3)</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="sim-banner">
+    <div class="sim-banner-left">
+      <span class="sim-pill">VIRTUAL ESP32 FLEET · SIMULATOR CONSOLE</span>
+      <div>
+        <h1 id="site-title">ComPallette Hardware &amp; Mesh Simulator</h1>
+        <p id="site-meta" class="muted">Loading simulator profile...</p>
+      </div>
+    </div>
+    <div class="sim-banner-right">
+      <a id="cockpit-link" class="btn btn-secondary" href="#" target="_blank" rel="noopener">Open Production Cockpit ↗</a>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Simulation Engine Controls">
+    <div class="toolbar-group">
+      <span id="engine-badge" class="status-badge is-paused">PAUSED</span>
+      <button id="btn-start-pause" class="btn btn-primary" type="button">Start Simulation</button>
+      <label class="inline-field">
+        <span>Cadence</span>
+        <select id="select-tick">
+          <option value="1.5">1.5 s</option>
+          <option value="3" selected>3.0 s</option>
+          <option value="5">5.0 s</option>
+          <option value="10">10.0 s</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="toolbar-group">
+      <label class="inline-field">
+        <span>Transport</span>
+        <select id="select-transport">
+          <option value="https">HTTPS v3</option>
+          <option value="mqtt">MQTT TLS</option>
+        </select>
+      </label>
+      <label class="inline-check" title="Disable certificate verification for self-signed demo certs if needed">
+        <input id="chk-insecure-tls" type="checkbox">
+        <span>Skip TLS verify</span>
+      </label>
+      <button id="btn-test-conn" class="btn btn-secondary" type="button">Test Connection</button>
+      <span id="conn-pill" class="conn-pill">Not checked</span>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="btn-uplink-toggle" class="btn btn-danger-outline" type="button">Cut Gateway Uplink</button>
+      <button id="btn-gw-hb" class="btn btn-secondary" type="button">GW Heartbeat</button>
+      <button id="btn-gw-flush" class="btn btn-secondary" type="button">Flush Queue</button>
+      <div class="queue-meter" title="Gateway priority store-and-forward buffer">
+        <span id="queue-summary">Priority Q: 0/120 · Routine: 0</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="storyboard" aria-label="Presentation Scenarios">
+    <div class="storyboard-head">
+      <div>
+        <h2>Presentation Storyboard</h2>
+        <span class="muted">One-click end-to-end demonstrations against the live production Docker stack</span>
+      </div>
+      <label class="inline-field">
+        <span>Target Wearable</span>
+        <select id="select-scenario-target"></select>
+      </label>
+    </div>
+    <div class="scenario-grid">
+      <button class="scenario-btn" data-scenario="nominal_shift" type="button">
+        <strong>1. Normal Shift</strong>
+        <span>All anchors online, wearables CURRENT @ hop=1</span>
+      </button>
+      <button class="scenario-btn" data-scenario="zone_transition" type="button">
+        <strong>2. Zone Transition</strong>
+        <span>Emit TRANSITIONING then direct handoff</span>
+      </button>
+      <button class="scenario-btn is-alert" data-scenario="underground_emergency" type="button">
+        <strong>3. Underground Emergency</strong>
+        <span>Gas spike + Man Down CRITICAL alert</span>
+      </button>
+      <button class="scenario-btn" data-scenario="local_ack_clear" type="button">
+        <strong>4. Physical 2s Local Ack</strong>
+        <span>Clear wearable latch &amp; send LOCAL_ACK</span>
+      </button>
+      <button class="scenario-btn is-warn" data-scenario="outage_priority_replay" type="button">
+        <strong>5. Outage + Priority Buffer</strong>
+        <span>Cut uplink, queue telemetry &amp; SOS alert</span>
+      </button>
+      <button class="scenario-btn" data-scenario="spawn_commissioning" type="button">
+        <strong>6. Spawn New Node</strong>
+        <span>Broadcast PROV_REQ for live Cockpit setup</span>
+      </button>
+    </div>
+  </section>
+
+  <div id="toast-bar" class="toast-bar" hidden></div>
+
+  <main class="workspace">
+    <section class="fleet-column">
+      <article class="card">
+        <div class="card-head">
+          <h3>Infrastructure: Virtual Gateway, Anchors &amp; Physical Hardware</h3>
+          <span id="gw-status-pill" class="status-badge">GW READY</span>
+        </div>
+        <div id="infra-body" class="infra-body"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Virtual Wearable Tags</h3>
+          <span class="muted">Live Protocol v3 signed frames (`sim=false` by default for real Cockpit updates)</span>
+        </div>
+        <div id="wearables-grid" class="wearables-grid"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Uncommissioned Node Commissioning (`PROV_REQ` / `TIME_REQUEST`)</h3>
+          <button id="btn-spawn-pending" class="btn btn-primary btn-sm" type="button">+ Spawn Virtual ESP32</button>
+        </div>
+        <div id="pending-body" class="pending-body"></div>
+      </article>
+    </section>
+
+    <aside class="inspector-column">
+      <article class="card inspector-card">
+        <div class="card-head">
+          <h3>Protocol v3 Wire &amp; Receipt Inspector</h3>
+          <div class="stats-row" id="stats-row"></div>
+        </div>
+        <div class="inspector-controls">
+          <select id="log-filter">
+            <option value="all">All Events</option>
+            <option value="priority">Alerts &amp; Local Ack</option>
+            <option value="errors">Errors &amp; Buffered</option>
+            <option value="commissioning">Provisioning &amp; Commands</option>
+          </select>
+          <button id="btn-clear-logs" class="btn btn-secondary btn-sm" type="button">Clear View</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+        <div class="payload-viewer">
+          <div class="payload-head">
+            <span>Selected Frame / Receipt JSON</span>
+          </div>
+          <pre id="payload-json" class="payload-pre">Click any wire entry above to inspect the signed Protocol v3 frame and backend persistence receipt.</pre>
+        </div>
+      </article>
+    </aside>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
