@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Plus } from 'lucide-react';
 import { usePlatform } from '../../platform/PlatformContext';
 import { Modal } from '../../platform/Modal';
-import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../platform/ui';
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatusPill } from '../../platform/ui';
 import { SearchInput } from '../../platform/form';
 import { Pagination } from '../../platform/pagination';
 import { platformApi } from '../../services/api';
@@ -94,11 +94,23 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
 
   const role = params.get('role') ?? '';
   const wearable = params.get('wearable') ?? '';
+  const rawVisibility = params.get('visibility');
+  const visibility: 'current' | 'archived' | 'all' =
+    rawVisibility === 'archived' || rawVisibility === 'all' ? rawVisibility : 'current';
   const requestedSort = params.get('sort') as Column;
   const sort = sortable.has(requestedSort) ? requestedSort : 'person';
   const direction = params.get('dir') === 'desc' ? 'desc' : 'asc';
   const query = normalized(search);
-  const total = useMemo(() => data?.personnel.filter(person => !person.archived) ?? [], [data?.personnel]);
+  const archivedCount = useMemo(
+    () => data?.personnel.filter(person => Boolean(person.archived)).length ?? 0,
+    [data?.personnel],
+  );
+  const total = useMemo(() => {
+    const all = data?.personnel ?? [];
+    if (visibility === 'archived') return all.filter(person => Boolean(person.archived));
+    if (visibility === 'all') return all;
+    return all.filter(person => !person.archived);
+  }, [data?.personnel, visibility]);
   const filtered = useMemo(() => total.filter(person =>
     (!query || [person.display_name, person.identifier, person.team, personRole(person)].some(value => normalized(value).includes(query)))
     && (!role || (role === 'unassigned' ? !person.operational_role : person.operational_role === role))
@@ -111,7 +123,7 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
   const page = Math.min(totalPages, Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1);
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const activeColumns = columns.filter(([key]) => preferences.columns.includes(key));
-  const isFiltered = Boolean(search || role || wearable);
+  const isFiltered = Boolean(search || role || wearable || visibility !== 'current');
   const rowsReady = Boolean(data && !records.isFetching);
 
   useEffect(() => {
@@ -147,7 +159,7 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
 
   function clearFilters() {
     setSearch('');
-    setFilters({ role: '', wearable: '', page: '' });
+    setFilters({ role: '', wearable: '', visibility: '', page: '' });
     searchInput.current?.focus();
   }
 
@@ -170,7 +182,10 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
   function renderCell(column: Column, person: PersonnelItem) {
     switch (column) {
       case 'person': return <>
-        <Link id={`person-link-${person.id}`} className="personnel-name" {...personLink(person)}>{person.display_name}</Link>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Link id={`person-link-${person.id}`} className="personnel-name" {...personLink(person)}>{person.display_name}</Link>
+          {person.archived && <StatusPill value="Archived" tone="neutral" />}
+        </span>
         <small>{person.identifier}</small>
         <div className="personnel-mobile-summary"><span>{personRole(person)}</span>
           <span>{person.node_id || 'No wearable assigned'}</span>{person.node_id && <WearableState person={person} />}
@@ -216,6 +231,11 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
         <label className="personnel-filter">Wearable<select value={wearable} onChange={e => setFilters({ wearable: e.target.value, page: '' })}>
           <option value="">All assignments</option><option value="assigned">Assigned</option><option value="unassigned">Unassigned</option>
         </select></label>
+        <label className="personnel-filter">Visibility<select value={visibility} onChange={e => setFilters({ visibility: e.target.value === 'current' ? '' : e.target.value, page: '' })}>
+          <option value="current">Current roster</option>
+          <option value="archived">Archived ({archivedCount})</option>
+          <option value="all">All records</option>
+        </select></label>
         <div className="personnel-table-settings">
           <button type="button" className="button secondary" aria-label="Toggle roster density" onClick={() => updatePreferences({
             ...preferences, density: preferences.density === 'compact' ? 'comfortable' : 'compact',
@@ -232,7 +252,14 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
       <div className="personnel-results">
         <h2 id="personnel-results" tabIndex={-1} ref={resultHeading}>Roster</h2>
         <div className="personnel-result-actions">
-          {data && <span className="personnel-muted">{isFiltered && <>{filtered.length} matching · </>}{total.length} on this site’s roster</span>}
+          {data && <span className="personnel-muted">
+            {isFiltered && <>{filtered.length} matching · </>}
+            {visibility === 'archived'
+              ? `${total.length} archived`
+              : visibility === 'all'
+                ? `${total.length} total records`
+                : `${total.length} on this site’s roster`}
+          </span>}
           {isFiltered && <button type="button" className="button ghost" onClick={clearFilters}>Clear filters</button>}
         </div>
       </div>
@@ -261,8 +288,22 @@ function PersonnelRoster({ site, siteName, timezone, canRegister }: { site: numb
           </nav>}
         </> : total.length ? <EmptyState title="No matching personnel" detail="Try another search or clear the filters."
           action={<button type="button" className="button secondary" onClick={clearFilters}>Clear roster filters</button>} /> :
-          <EmptyState title={data.personnel.length ? 'No people on the current roster' : 'No personnel registered at this site'}
-            detail={data.personnel.length ? 'This site has archived records.' : 'Registered people will appear here.'} />}
+          visibility === 'archived' ? (
+            <EmptyState
+              title="No archived personnel"
+              detail="Archived personnel records for this site will appear here."
+            />
+          ) : (
+            <EmptyState
+              title={data.personnel.length ? 'No people on the current roster' : 'No personnel registered at this site'}
+              detail={data.personnel.length ? 'This site has archived records.' : 'Registered people will appear here.'}
+              action={data.personnel.length > 0 && visibility === 'current' ? (
+                <button type="button" className="button secondary" onClick={() => setFilters({ visibility: 'archived', page: '' })}>
+                  View archived records
+                </button>
+              ) : undefined}
+            />
+          )}
     </section>
   </div>;
 }

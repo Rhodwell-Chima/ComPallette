@@ -307,7 +307,7 @@ function PersonHistory({ person, timezone, showAudit }: { person: PersonDetail; 
         {item.asset_name ? <Link to={`/assets/${item.asset_id}`}>{item.asset_name}{item.asset_identifier ? ` · ${item.asset_identifier}` : ''}</Link>
           : 'Equipment custody'} · {item.ended_at ? 'Returned' : 'Current custody'}
       </p>)}
-      {person.device_alerts?.slice(0, 10).map(item => <p key={`alert-${item.id}`}><Link to={`/alerts?alert=${item.id}`}>{item.alert_code}</Link> · {item.status}</p>)}
+      {person.device_alerts?.slice(0, 10).map(item => <p key={`alert-${item.id}`}><Link to={`/alerts?alert=${item.id}&review=1`}>{item.alert_code}</Link> · {item.status}</p>)}
       {person.measurements?.slice(0, 10).map(item => <p key={`reading-${item.id}`}>{item.measurement_key}: {item.value} {item.unit} · <ObservationText observation={item} /> · Received <EvidenceTime value={item.received_at} zone={timezone} /></p>)}
     </details> : null}
     {showAudit && <details><summary>Administrative audit</summary>{person.audit?.length ? <ul>{person.audit.slice(0, 10).map((item, index) =>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { onlineManager, useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { usePlatform } from '../../platform/PlatformContext';
@@ -9,6 +9,7 @@ import { ApiError, platformApi } from '../../services/api';
 import type { EnvironmentChannel, MeasurementReading, ObservationMetadata } from '../../types';
 import { ageLabel, isCurrentObservation, trustedObservation } from '../../utils/observation';
 import { monitoringTimeZone, numberValue, validTimestamp } from '../dashboard/dashboardModel';
+import { SiteWideReadingsLedger } from './SiteWideReadingsLedger';
 import './environment.css';
 
 const pageSizes = [10, 25, 50, 100];
@@ -164,9 +165,14 @@ function EnvironmentalSitePage() {
   const availableLinkedSite = siteMismatch ? sites?.find(site => String(site.id) === linkedSite) : undefined;
   const requestedZone = siteMismatch ? null : params.get('zone');
   const requestedStream = siteMismatch ? null : params.get('stream');
+  const viewMode = params.get('view') === 'ledger' ? 'ledger' : 'stream';
   const rawSize = Number(siteMismatch ? null : params.get('size'));
-  const pageSize = pageSizes.includes(rawSize) ? rawSize : 25;
+  const ledgerPageSizes = [20, 50, 100];
+  const pageSize = viewMode === 'ledger'
+    ? (ledgerPageSizes.includes(rawSize) ? rawSize : 20)
+    : (pageSizes.includes(rawSize) ? rawSize : 25);
   const rawPage = Number(siteMismatch ? null : params.get('page'));
+  const queryClient = useQueryClient();
 
   function updateParams(values: Record<string, string | number | null>, replace = false) {
     setParams(current => {
@@ -210,7 +216,7 @@ function EnvironmentalSitePage() {
   const invalidFilter = Boolean(overview.data && ((requestedZone && !zone) || (requestedStream && !requestedChannel)));
   const channel = requestedChannel ?? channels[0];
   const stream = channel?.key;
-  const eligible = Boolean(selectedSiteId && stream && !accessDenied(overview.error));
+  const eligible = Boolean(selectedSiteId && stream && viewMode === 'stream' && !accessDenied(overview.error));
   const scopedPage = !invalidFilter && Number.isSafeInteger(rawPage) && rawPage > 1 ? rawPage : 1;
   const streamPages = Math.max(1, Math.ceil(channels.length / streamPageSize));
   const selectedStreamPage = channel ? Math.floor(channels.indexOf(channel) / streamPageSize) + 1 : 1;
@@ -252,6 +258,10 @@ function EnvironmentalSitePage() {
   const refreshing = overview.isFetching || readings.isFetching || preview.isFetching;
   const refresh = () => {
     void overview.refetch();
+    if (viewMode === 'ledger') {
+      void queryClient.invalidateQueries({ queryKey: ['environment-readings', selectedSite?.organisation, selectedSiteId, '__ALL__'] });
+      return;
+    }
     if (!eligible) return;
     void readings.refetch();
     if (scopedPage !== 1 || pageSize !== previewSize) void preview.refetch();
@@ -271,13 +281,55 @@ function EnvironmentalSitePage() {
           <h1>Environmental monitoring</h1>
           <p className="page-description">{selectedSite?.name ?? (selectedSiteId ? 'Selected site' : 'No site selected')} · {timeZone}</p>
         </div>
-        <button type="button" className="button secondary" onClick={refresh} disabled={!selectedSiteId || refreshing || !online}>
-          <RefreshCw size={15} aria-hidden="true" /> {refreshing ? 'Refreshing…' : 'Refresh readings'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-0.5" role="group" aria-label="View mode">
+            <button
+              type="button"
+              aria-pressed={viewMode === 'stream'}
+              onClick={() => updateParams({ view: null, page: null, size: null })}
+              className={`rounded px-2.5 py-1 text-xs font-medium ${
+                viewMode === 'stream'
+                  ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                  : 'text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              Stream analysis
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'ledger'}
+              onClick={() => updateParams({ view: 'ledger', page: null, size: null })}
+              className={`rounded px-2.5 py-1 text-xs font-medium ${
+                viewMode === 'ledger'
+                  ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                  : 'text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              All site readings
+            </button>
+          </div>
+          <button type="button" className="button secondary" onClick={refresh} disabled={!selectedSiteId || refreshing || !online}>
+            <RefreshCw size={15} aria-hidden="true" /> {refreshing ? 'Refreshing…' : 'Refresh readings'}
+          </button>
+        </div>
       </header>
       {!online && <p className="env-notice" role="status">Browser offline. Previously loaded readings may still be available.</p>}
       {scopeUnverified && <p className="env-notice" role="status">Site access could not be refreshed.</p>}
       {!selectedSiteId ? <EmptyState title="No site selected" detail="Select a site to inspect its environmental readings." />
+        : viewMode === 'ledger' ? (
+          <SiteWideReadingsLedger
+            siteId={selectedSiteId}
+            organisationId={selectedSite?.organisation}
+            channels={catalog.channels}
+            formatter={formatter}
+            timeZone={timeZone}
+            page={Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1}
+            pageSize={pageSize}
+            onPageChange={(nextPage) => updateParams({ page: nextPage })}
+            onPageSizeChange={(nextSize) => updateParams({ size: nextSize, page: 1 })}
+            onOpenStream={(streamKey) => updateParams({ view: null, stream: streamKey, page: null, size: null })}
+          />
+        )
         : denied ? <ErrorState message="Environmental data is outside your access or the site is no longer available." retry={refresh} />
         : overview.isPending ? <LoadingState label={online ? 'Loading environmental streams…' : 'Waiting for a connection…'} />
         : !overview.data ? <ErrorState message="Latest environmental readings could not be loaded." retry={() => void overview.refetch()} />

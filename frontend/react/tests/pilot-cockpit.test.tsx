@@ -253,3 +253,25 @@ describe('worker progress evidence', () => {
     expect(screen.getAllByText('Unknown')).toHaveLength(2);
   });
 });
+
+describe('incident queue severity filtering and truncation notice', () => {
+  it('passes severity as the 5th argument, syncs filters to URL, and shows 100-row truncation notice', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.spyOn(platformApi, 'alerts').mockResolvedValue({
+      alerts: Array.from({ length: 100 }, (_, i) => incident(i + 1)),
+      count: 100,
+    });
+
+    mount(<AlertsPage />, '/alerts?status=NEW&severity=CRITICAL');
+    await flush();
+
+    expect(fetch).toHaveBeenCalledWith(1, 'NEW', 100, expect.any(AbortSignal), 'CRITICAL');
+    expect(
+      screen.getByText(/Showing the 100 most recent matching incidents/i),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'WARNING' }));
+    await flush();
+    expect(fetch).toHaveBeenLastCalledWith(1, 'NEW', 100, expect.any(AbortSignal), 'WARNING');
+  });
+});

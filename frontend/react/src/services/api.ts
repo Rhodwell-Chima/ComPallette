@@ -2,7 +2,10 @@ import type { GatewaysResponse, GatewayMutationResult, CommandMutationResult, Ga
 import type { DeviceDetail } from '../types';
 import {
   AlertItem,
+  AlertSeverity,
   AuditItem,
+  DeviceCapability,
+  Level,
   NodeItem,
   SystemSummary,
   TelemetryItem,
@@ -21,6 +24,7 @@ import {
   PersonnelFields,
   PersonnelRoster,
   PersonDetail,
+  PlatformPreset,
   SearchResult,
   Site,
   Structure,
@@ -326,13 +330,35 @@ export const platformApi = {
   dashboard: (siteId?: number, signal?: AbortSignal) =>
     json<EnhancedDashboardData>(`/api/v1/dashboard${siteQuery(siteId)}`, { signal }, { revokeSiteOnForbidden: true }),
   sites: () => json<{ sites: Site[] }>('/api/v1/sites'),
-  createSite: (input: Pick<Site, 'organisation' | 'name' | 'code' | 'industry' | 'timezone'>) => json<Site>('/api/v1/sites', jsonRequest('POST', input)),
-  updateSite: (siteId: number, input: Partial<Site>) => json<Site>(`/api/v1/sites/${siteId}`, jsonRequest('PATCH', input)),
-  structures: (siteId: number) => json<{ structures: Structure[] }>(`/api/v1/sites/${siteId}/structures`),
+  createSite: (input: Pick<Site, 'organisation' | 'name' | 'code' | 'industry' | 'timezone'>, siteId?: number) =>
+    json<Site>(`/api/v1/sites${siteQuery(siteId)}`, jsonRequest('POST', input), { siteId }),
+  siteDetail: (siteId: number, signal?: AbortSignal) => json<Site>(`/api/v1/sites/${siteId}`, { signal }, { siteId }),
+  presets: (signal?: AbortSignal) => json<{ presets: PlatformPreset[] }>('/api/v1/platform/presets', { signal }),
+  updateSite: (siteId: number, input: Partial<Site>) => json<Site>(`/api/v1/sites/${siteId}`, jsonRequest('PATCH', input), { siteId }),
+  structures: (siteId: number, signal?: AbortSignal) => json<{ structures: Structure[] }>(`/api/v1/sites/${siteId}/structures`, { signal }, { siteId }),
+  createStructure: (siteId: number, input: Pick<Structure, 'name' | 'structure_type' | 'description'>) =>
+    json<Structure>(`/api/v1/sites/${siteId}/structures`, jsonRequest('POST', input), { siteId }),
+  structureLevels: (structureId: number, siteId: number, signal?: AbortSignal) =>
+    json<{ levels: Level[] }>(`/api/v1/structures/${structureId}/levels`, { signal }, { siteId }),
+  createLevel: (structureId: number, siteId: number, input: Pick<Level, 'name' | 'sort_order' | 'description'>) =>
+    json<Level>(`/api/v1/structures/${structureId}/levels`, jsonRequest('POST', input), { siteId }),
   zones: (siteId: number, signal?: AbortSignal) => json<{ zones: Zone[] }>(`/api/v1/sites/${siteId}/zones`, { signal }, { siteId }),
-  createZone: (siteId: number, input: Pick<Zone, 'code' | 'name' | 'zone_type' | 'description' | 'is_restricted' | 'is_hazardous'>) => json<Zone>(`/api/v1/sites/${siteId}/zones`, jsonRequest('POST', input)),
-  layout: (siteId: number) => json<FacilityLayout>(`/api/v1/sites/${siteId}/layout`),
-  updateLayout: (siteId: number, geometry: Record<string, unknown>, expectedVersion: number) => json<FacilityLayout>(`/api/v1/sites/${siteId}/layout`, jsonRequest('PUT', { geometry, expected_version: expectedVersion })),
+  createZone: (
+    siteId: number,
+    input: Pick<Zone, 'code' | 'name' | 'zone_type' | 'description' | 'is_restricted' | 'is_hazardous'> & {
+      level?: number | null;
+      active?: boolean;
+      geometry?: Record<string, unknown>;
+    },
+  ) => json<Zone>(`/api/v1/sites/${siteId}/zones`, jsonRequest('POST', input), { siteId }),
+  updateZone: (
+    zoneId: number,
+    input: Partial<Pick<Zone, 'code' | 'name' | 'zone_type' | 'description' | 'is_restricted' | 'is_hazardous' | 'level' | 'active' | 'geometry'>>,
+    siteId: number,
+  ) => json<Zone>(`/api/v1/zones/${zoneId}`, jsonRequest('PATCH', input), { siteId }),
+  layout: (siteId: number) => json<FacilityLayout>(`/api/v1/sites/${siteId}/layout`, {}, { siteId }),
+  updateLayout: (siteId: number, geometry: Record<string, unknown>, expectedVersion: number) =>
+    json<FacilityLayout>(`/api/v1/sites/${siteId}/layout`, jsonRequest('PUT', { geometry, expected_version: expectedVersion }), { siteId }),
   personnel: (siteId?: number, q?: string, signal?: AbortSignal) => json<PersonnelRoster>(`/api/v1/personnel${siteQuery(siteId, { q })}`, { signal }),
   personnelDetail: (id: string, signal?: AbortSignal) => json<PersonDetail>(`/api/v1/entities/personnel/${encodeURIComponent(id)}`, { signal }),
   createPersonnel: (input: PersonnelFields & { site?: number }) => json<PersonnelItem>('/api/v1/personnel', jsonRequest('POST', input)),
@@ -349,6 +375,30 @@ export const platformApi = {
       `/api/v1/assets/eligible-custodians${siteQuery(site, { q })}`, { signal }),
   createAsset: (input: AssetFields & { site: number }) => json<AssetItem>('/api/v1/assets', jsonRequest('POST', input)),
   devices: (siteId?: number, status?: string, signal?: AbortSignal) => json<{ nodes: NodeItem[]; count: number }>(`/api/v1/nodes${siteQuery(siteId, { status })}`, { signal }),
+  nodeHistory: (nodeId: string, limit: 50 | 100, siteId: number, signal?: AbortSignal) =>
+    json<{ node_id: string; history: TelemetryItem[]; count: number }>(
+      `/api/v1/nodes/${encodeURIComponent(nodeId)}/history?limit=${limit === 100 ? 100 : 50}`,
+      { signal },
+      { siteId },
+    ),
+  nodeCapabilities: async (
+    nodeId: string,
+    siteId: number,
+    signal?: AbortSignal,
+  ): Promise<{ site: number | null; capabilities: DeviceCapability[] }> => {
+    const data = await json<{ node?: NodeItem; capabilities?: DeviceCapability[] }>(
+      `/api/v1/nodes/${encodeURIComponent(nodeId)}`,
+      { signal },
+      { siteId },
+    );
+    // Intentionally discard `recent_measurements` because NodeDetailView spans all permitted sites.
+    return {
+      site: data.node?.site ?? null,
+      capabilities: data.capabilities ?? [],
+    };
+  },
+  systemSummary: (siteId: number, signal?: AbortSignal) =>
+    json<SystemSummary>(`/api/v1/system/summary${siteQuery(siteId)}`, { signal }),
   environment: (siteId?: number, signal?: AbortSignal) => json<{ channels: EnvironmentChannel[]; readings: MeasurementReading[] }>(`/api/v1/environment/overview${siteQuery(siteId)}`, { signal }),
   readings: (
     siteId?: number,
@@ -371,20 +421,22 @@ export const platformApi = {
       { signal },
     ),
   twin: (siteId?: number) => json<TwinData>(`/api/v1/digital-twin${siteQuery(siteId)}`),
-  alerts: (siteId?: number, status?: string, limit = 100, signal?: AbortSignal) => json<{ alerts: AlertItem[]; count: number }>(`/api/v1/alerts${siteQuery(siteId, { status, limit })}`, { signal }, { revokeSiteOnForbidden: true }),
+  alerts: (siteId?: number, status?: string, limit = 100, signal?: AbortSignal, severity?: AlertSeverity) =>
+    json<{ alerts: AlertItem[]; count: number }>(`/api/v1/alerts${siteQuery(siteId, { status, severity, limit })}`, { signal }, { revokeSiteOnForbidden: true }),
   alertDetail: (siteId: number, alertId: number, signal?: AbortSignal) =>
     json<AlertItem>(`/api/v1/alerts/${alertId}${siteQuery(siteId)}`, { signal }),
   acknowledgeAlert: (id: number) => json<void>(`/api/v1/alerts/${id}/ack`, jsonRequest('POST')),
   assignAlert: (id: number, notes: string) => json<void>(`/api/v1/alerts/${id}/assign`, jsonRequest('POST', { notes })),
   resolveAlert: (id: number, notes: string) => json<void>(`/api/v1/alerts/${id}/resolve`, jsonRequest('POST', { notes })),
-  audit: (siteId?: number, params: { limit?: number; offset?: number } = {}) =>
+  audit: (siteId?: number, params: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
     json<{ audit_log: AuditItem[]; count: number; total?: number; offset?: number; limit?: number }>(
       `/api/v1/audit${siteQuery(siteId, { limit: params.limit ?? 20, offset: params.offset ?? 0 })}`,
+      { signal },
     ),
   search: (siteId: number | undefined, q: string) => json<{ results: SearchResult[] }>(`/api/v1/search${siteQuery(siteId, { q })}`),
   reports: (siteId?: number) => json<{ site: Site | null; summary: Record<string, number> }>(`/api/v1/reports/summary${siteQuery(siteId)}`),
   integrations: () => json<{ integrations: unknown[]; message: string }>('/api/v1/integrations'),
-  memberships: (siteId?: number) => json<{ memberships: SiteMembership[] }>(`/api/v1/access/memberships${siteQuery(siteId)}`),
+  memberships: (siteId?: number, signal?: AbortSignal) => json<{ memberships: SiteMembership[] }>(`/api/v1/access/memberships${siteQuery(siteId)}`, { signal }),
   assignMembership: (siteId: number | undefined, username: string, role: string) => json<SiteMembership>(`/api/v1/access/memberships${siteQuery(siteId)}`, jsonRequest('POST', { username, role })),
 
   // User Administration APIs
@@ -397,7 +449,7 @@ export const platformApi = {
       status: params.status,
     })}`),
   userDetail: (userId: number, siteId?: number) => json<AdminUserItem>(`/api/v1/users/${userId}${siteQuery(siteId)}`),
-  createUser: (siteId: number, input: { username: string; email: string; role: string }) =>
+  createUser: (siteId: number, input: { username: string; email?: string; first_name?: string; last_name?: string; role: string }) =>
     json<{ id: number; message: string }>(`/api/v1/users${siteQuery(siteId)}`, jsonRequest('POST', input)),
   updateUser: (userId: number, input: Partial<AdminUserItem>, siteId?: number) =>
     json<AdminUserItem>(`/api/v1/users/${userId}${siteQuery(siteId)}`, jsonRequest('PATCH', input)),

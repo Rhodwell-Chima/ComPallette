@@ -244,7 +244,7 @@ function AssetHistory({ asset, timezone, audit }: { asset: AssetDetail; timezone
       {asset.measurements?.slice(0, 10).map(item => <p key={item.id} className="mt-2 text-sm">
         {item.node_id} · {item.measurement_key} {item.value} {item.unit} · <ObservationText observation={item} /> · Received <EvidenceTime value={item.received_at} zone={timezone} /></p>)}
       {asset.device_alerts?.slice(0, 10).map(item => <p key={item.id} className="mt-2 text-sm">
-        <Link className="asset-link" to={`/alerts?alert=${item.id}`}>{item.alert_code}</Link> · {item.status}</p>)}
+        <Link className="asset-link" to={`/alerts?alert=${item.id}&review=1`}>{item.alert_code}</Link> · {item.status}</p>)}
     </details>
     {audit && <details className="asset-history">
       <summary>Administrative audit</summary>

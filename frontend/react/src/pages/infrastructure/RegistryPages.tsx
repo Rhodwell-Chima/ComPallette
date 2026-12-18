@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Cpu, Eye, Plus, RefreshCw, Search } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CommissioningModal } from '../../components/CommissioningModal';
 import { usePlatform } from '../../platform/PlatformContext';
 import { navigation } from '../../platform/navigation/config';
+import { POLL_OPERATIONAL_MS } from '../../platform/queryKeys';
 import { Pagination } from '../../platform/pagination';
 import { ActionEmptyState, ControlPanel, MetricStrip, PanelHeader } from '../../platform/ControlPanel';
 import { SlideOverDrawer } from '../../platform/SlideOverDrawer';
 import { StatusBadge, type StatusBadgeVariant } from '../../platform/StatusBadge';
-import { ErrorState, LoadingState, LocationLabel, PageHeader } from '../../platform/ui';
+import { ErrorState, LoadingState, LocationLabel, PageHeader, formatTimestamp } from '../../platform/ui';
+import { platformApi } from '../../services/api';
 import { ageLabel, currentLocation } from '../../utils/observation';
 import { dashboardTimeFormatter } from '../dashboard/DashboardPanels';
 import { monitoringTimeZone, numberValue, validTimestamp } from '../dashboard/dashboardModel';
@@ -42,6 +45,13 @@ function reportingTone(state: ReportingStatus): StatusBadgeVariant {
 function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
   const { selectedSiteId, selectedSite, sites, setSelectedSiteId, can, scopeUnverified } = usePlatform();
   const { query, online } = useDeviceRegistry();
+  const summaryQuery = useQuery({
+    queryKey: ['system-summary', selectedSiteId],
+    queryFn: ({ signal }) => platformApi.systemSummary(selectedSiteId!, signal),
+    enabled: Boolean(overview && selectedSiteId),
+    refetchInterval: POLL_OPERATIONAL_MS,
+    retry: 1,
+  });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const list = useRef<HTMLElement>(null);
@@ -143,6 +153,17 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
         actions={
           selectedSiteId ? (
             <div className="cp-header-actions">
+              {overview && selectedSiteId && (
+                <span className="cp-refresh-pill muted tabular-nums">
+                  {summaryQuery.isError
+                    ? 'Site packet receipt unavailable'
+                    : summaryQuery.data?.last_packet_received_ms
+                    ? `Last site packet (server receipt): ${formatTimestamp(summaryQuery.data.last_packet_received_ms)}`
+                    : summaryQuery.data
+                    ? 'No packets recorded for this site'
+                    : 'Checking site ingress…'}
+                </span>
+              )}
               {nodes && (
                 <span className="cp-refresh-pill muted tabular-nums">
                   Registry fetched {formatTime(query.dataUpdatedAt)}
@@ -535,6 +556,18 @@ function RegistryWorkspace({ overview = false }: { overview?: boolean }) {
                     {hasReport && numberValue(inspectedNode.latest_hum) ? `${inspectedNode.latest_hum.toFixed(1)} %` : 'Unavailable'}
                   </dd>
                 </div>
+                {hasReport && numberValue(inspectedNode.latest_pressure) && (
+                  <div>
+                    <dt>Pressure</dt>
+                    <dd className="tabular-nums">{`${Math.round(inspectedNode.latest_pressure).toLocaleString()} Pa`}</dd>
+                  </div>
+                )}
+                {hasReport && numberValue(inspectedNode.latest_gas_resistance) && (
+                  <div>
+                    <dt>Gas resistance</dt>
+                    <dd className="tabular-nums">{`${Math.round(inspectedNode.latest_gas_resistance).toLocaleString()} Ω`}</dd>
+                  </div>
+                )}
               </dl>
 
               <div className="cp-drawer-json-block">

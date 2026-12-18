@@ -37,7 +37,7 @@ const SETTINGS_TABS: SettingsTabDef[] = [
   {
     id: 'site',
     label: 'Site Profile',
-    shortDesc: 'Taxonomy, timezone & shifts',
+    shortDesc: 'Identity, preset & timezone',
     icon: Building2,
   },
   {

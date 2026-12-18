@@ -74,13 +74,31 @@ export function IncidentLink() {
 
 function ConnectionControl() {
   const { pathname } = useLocation();
+  const { selectedSiteId, selectedSite } = usePlatform();
   const health = useQuery({
     queryKey: ['backend-health'],
     queryFn: fetchBackendHealth,
     refetchInterval: POLL_OPERATIONAL_MS,
     retry: 1,
   });
-  return <BackendConnection data={health.data} isError={health.isError} dataUpdatedAt={health.dataUpdatedAt} routeKey={pathname} />;
+  const summary = useQuery({
+    queryKey: ['system-summary', selectedSiteId],
+    queryFn: ({ signal }) => platformApi.systemSummary(selectedSiteId!, signal),
+    enabled: Boolean(selectedSiteId),
+    refetchInterval: POLL_OPERATIONAL_MS,
+    retry: 1,
+  });
+  return (
+    <BackendConnection
+      data={health.data}
+      isError={health.isError}
+      dataUpdatedAt={health.dataUpdatedAt}
+      routeKey={pathname}
+      siteName={selectedSite?.name}
+      lastPacketReceivedMs={selectedSiteId ? summary.data?.last_packet_received_ms : undefined}
+      summaryError={selectedSiteId ? summary.isError : undefined}
+    />
+  );
 }
 
 function AccountMenu() {

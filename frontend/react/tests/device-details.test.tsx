@@ -104,6 +104,8 @@ beforeEach(() => {
   mockPermissions = ['manage_devices', 'view_audit'];
   mockSelectedSiteId = 1;
   mockSetSelectedSiteId.mockReset();
+  vi.spyOn(platformApi, 'nodeHistory').mockResolvedValue({ node_id: 'WEARABLE-402', history: [], count: 0 });
+  vi.spyOn(platformApi, 'nodeCapabilities').mockResolvedValue({ site: 1, capabilities: [] });
 });
 
 describe('DeviceDetailsPage', () => {
@@ -175,5 +177,104 @@ describe('DeviceDetailsPage', () => {
       reason: 'Decommissioned unit',
       confirmed_relationships: { assignment_ids: [11], custody_ids: [] },
     });
+  });
+
+  it('renders telemetry history with reboot detection, BME688 snapshot fields, and capability deep links while discarding cross-site measurements', async () => {
+    vi.spyOn(platformApi, 'deviceDetail').mockResolvedValue(
+      makeDevice({
+        latest_pressure: 101325,
+        latest_gas_resistance: 48200,
+      }),
+    );
+    vi.spyOn(platformApi, 'nodeHistory').mockResolvedValue({
+      node_id: 'WEARABLE-402',
+      count: 2,
+      history: [
+        {
+          id: 2,
+          node_id: 'WEARABLE-402',
+          seq: 42,
+          zone: 'DRIFT_B',
+          co_ppm: 4.5,
+          temp_c: 23.4,
+          humidity_pct: 58,
+          fall_detected: false,
+          battery_v: 3.92,
+          is_simulated: false,
+          sensor_ok: true,
+          uptime_ms: 4000,
+          received_at: now - 2000,
+        },
+        {
+          id: 1,
+          node_id: 'WEARABLE-402',
+          seq: 41,
+          zone: 'DRIFT_B',
+          co_ppm: 3.2,
+          temp_c: 23.1,
+          humidity_pct: 57,
+          fall_detected: false,
+          battery_v: 3.95,
+          is_simulated: false,
+          sensor_ok: true,
+          uptime_ms: 95000,
+          received_at: now - 12000,
+        },
+      ],
+    });
+    vi.spyOn(platformApi, 'nodeCapabilities').mockResolvedValue({
+      site: 1,
+      capabilities: [
+        {
+          id: 7,
+          node: 'WEARABLE-402',
+          measurement_key: 'pressure_pa',
+          display_name: 'Barometric Pressure',
+          unit: 'Pa',
+          warning_threshold: null,
+          critical_threshold: null,
+          active: true,
+        },
+      ],
+    });
+
+    renderDevicePage();
+
+    expect(await screen.findByText('101,325 Pa')).toBeVisible();
+    expect(screen.getByText('48,200 Ω')).toBeVisible();
+    const rebootMatches = await screen.findAllByText(/Reboot detected between seq #41 and #42/);
+    expect(rebootMatches.length).toBeGreaterThanOrEqual(1);
+    expect(rebootMatches[0]).toBeVisible();
+    expect(await screen.findByText('Barometric Pressure')).toBeVisible();
+    expect(screen.getByText('Thresholds: Not configured')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Open stream/ })).toHaveAttribute(
+      'href',
+      '/environment?site=1&stream=WEARABLE-402%3Apressure_pa',
+    );
+  });
+
+  it('shows HEARTBEAT empty state when history is empty and drops capabilities if node belongs to another site', async () => {
+    vi.spyOn(platformApi, 'deviceDetail').mockResolvedValue(makeDevice());
+    vi.spyOn(platformApi, 'nodeHistory').mockResolvedValue({ node_id: 'WEARABLE-402', history: [], count: 0 });
+    vi.spyOn(platformApi, 'nodeCapabilities').mockResolvedValue({
+      site: 2,
+      capabilities: [
+        {
+          id: 9,
+          node: 'WEARABLE-402',
+          measurement_key: 'co_ppm',
+          display_name: 'Cross-Site Channel',
+          unit: 'ppm',
+          warning_threshold: null,
+          critical_threshold: null,
+          active: true,
+        },
+      ],
+    });
+
+    renderDevicePage();
+
+    expect(await screen.findByText('No telemetry packets recorded')).toBeVisible();
+    expect(screen.queryByText('Cross-Site Channel')).not.toBeInTheDocument();
   });
 });

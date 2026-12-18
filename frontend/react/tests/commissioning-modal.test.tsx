@@ -55,7 +55,10 @@ describe('CommissioningModal', () => {
     expect(deviceIdInput).toHaveValue('tag-miner-01');
 
     const submitBtn = screen.getByRole('button', { name: 'Commission Device' });
-    expect(submitBtn).toBeDisabled();
+    expect(submitBtn).toBeEnabled();
+    await userEvent.click(submitBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/select the discovered hardware/);
+    expect(commission).not.toHaveBeenCalled();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /Discovered Hardware/ }), '10');
     expect(submitBtn).toBeEnabled();
     await userEvent.click(submitBtn);
@@ -156,7 +159,20 @@ describe('CommissioningModal', () => {
     await userEvent.click(submit);
     await screen.findByRole('alert');
     expect(discovery).toHaveValue('');
-    expect(submit).toBeDisabled();
     expect(deviceId).toHaveValue('TRACK-NEW');
+    await userEvent.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/select the discovered hardware/);
+  });
+
+  it('explains an invalid device secret key instead of silently blocking submission', async () => {
+    const commission = vi.spyOn(platformApi, 'commissionDevice');
+    setupModal({ isOpen: true, onClose: vi.fn() });
+    await screen.findByRole('option', { name: /CHIP-A1/ });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Discovered Hardware/ }), '10');
+    await userEvent.type(screen.getByPlaceholderText('e.g. WEARABLE-105'), 'TAG-KEY');
+    await userEvent.type(screen.getByLabelText('Device Secret Key (Optional)'), 'my-saved-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Commission Device' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/64 hexadecimal characters/);
+    expect(commission).not.toHaveBeenCalled();
   });
 });

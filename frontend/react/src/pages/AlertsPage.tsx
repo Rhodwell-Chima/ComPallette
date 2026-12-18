@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, ClipboardCheck, Clock3, ShieldAlert, UserRoundCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, platformApi } from '../services/api';
-import { AlertStatus } from '../types';
+import { AlertSeverity, AlertStatus } from '../types';
 import { usePlatform } from '../platform/PlatformContext';
 import { useAlertSession } from '../platform/AlertSessionContext';
 import { Modal } from '../platform/Modal';
@@ -13,12 +13,17 @@ import { ObservationText } from '../utils/observation';
 import './alerts.css';
 
 const filters: Array<'ALL' | AlertStatus> = ['ALL', 'NEW', 'ACKNOWLEDGED', 'INVESTIGATING', 'RESOLVED'];
+const severityFilters: Array<'ALL' | AlertSeverity> = ['ALL', 'CRITICAL', 'WARNING', 'INFO'];
 
 export function AlertsPage() {
   const { selectedSiteId, can } = usePlatform();
   const session = useAlertSession();
   const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState<'ALL' | AlertStatus>('ALL');
+  const statusParam = params.get('status') as 'ALL' | AlertStatus | null;
+  const severityParam = params.get('severity') as 'ALL' | AlertSeverity | null;
+  const filter: 'ALL' | AlertStatus = statusParam && filters.includes(statusParam) ? statusParam : 'ALL';
+  const severityFilter: 'ALL' | AlertSeverity =
+    severityParam && severityFilters.includes(severityParam) ? severityParam : 'ALL';
   const [confirmationKey, setConfirmationKey] = useState<string>();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const requestedParam = params.get('alert');
@@ -27,9 +32,30 @@ export function AlertsPage() {
   const initialRequestedIdRef = useRef<number | null>(review ? null : requestedId);
   const autoOpenedRef = useRef(false);
 
+  const updateFilter = (key: 'status' | 'severity', value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === 'ALL') next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+
+  const clearFilters = () => {
+    const next = new URLSearchParams(params);
+    next.delete('status');
+    next.delete('severity');
+    setParams(next, { replace: true });
+  };
+
   const alerts = useQuery({
-    queryKey: queryKeys.alerts(selectedSiteId, filter),
-    queryFn: ({ signal }) => platformApi.alerts(selectedSiteId, filter === 'ALL' ? undefined : filter, 100, signal),
+    queryKey: queryKeys.alerts(selectedSiteId, filter, severityFilter),
+    queryFn: ({ signal }) =>
+      platformApi.alerts(
+        selectedSiteId,
+        filter === 'ALL' ? undefined : filter,
+        100,
+        signal,
+        severityFilter === 'ALL' ? undefined : severityFilter,
+      ),
     enabled: Boolean(selectedSiteId),
     refetchInterval: query => query.state.error instanceof ApiError && query.state.error.status === 403 ? false : POLL_TRACKING_MS,
     refetchIntervalInBackground: false,
@@ -108,8 +134,45 @@ export function AlertsPage() {
     </div>
     <div className="incident-layout">
       <section className="panel alert-queue" aria-labelledby="alert-queue-title">
-        <div className="panel-heading"><h2 id="alert-queue-title">Incident queue</h2></div>
-        <div className="segmented alert-filters" role="group" aria-label="Alert status filter">{filters.map(item => <button type="button" aria-pressed={filter === item} className={filter === item ? 'active' : ''} key={item} onClick={() => setFilter(item)}>{item.replace(/_/g, ' ')}</button>)}</div>
+        <div className="panel-heading">
+          <h2 id="alert-queue-title">Incident queue</h2>
+          {(filter !== 'ALL' || severityFilter !== 'ALL') && (
+            <button type="button" className="button ghost cp-btn-compact" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div className="segmented alert-filters" role="group" aria-label="Alert status filter">
+          {filters.map(item => (
+            <button
+              type="button"
+              aria-pressed={filter === item}
+              className={filter === item ? 'active' : ''}
+              key={item}
+              onClick={() => updateFilter('status', item)}
+            >
+              {item.replace(/_/g, ' ')}
+            </button>
+          ))}
+        </div>
+        <div className="segmented alert-filters" role="group" aria-label="Alert severity filter">
+          {severityFilters.map(item => (
+            <button
+              type="button"
+              aria-pressed={severityFilter === item}
+              className={severityFilter === item ? 'active' : ''}
+              key={item}
+              onClick={() => updateFilter('severity', item)}
+            >
+              {item === 'ALL' ? 'All severities' : item}
+            </button>
+          ))}
+        </div>
+        {(alerts.data?.alerts.length ?? 0) >= 100 && (
+          <p role="status" className="mx-[18px] mb-3 mt-0 rounded border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
+            Showing the 100 most recent matching incidents. Narrow by status or severity to inspect older records.
+          </p>
+        )}
         {alerts.data?.alerts.length ? <ul className="alert-queue-list">{alerts.data.alerts.map(alert => <li key={alert.id}>
           <button type="button" className="alert-queue-item" aria-pressed={selected?.id === alert.id} onClick={() => { const next = new URLSearchParams(params); next.set('alert', String(alert.id)); setParams(next); }}>
             <strong>{alert.alert_code}</strong>
@@ -117,7 +180,17 @@ export function AlertsPage() {
             <span className="muted">{alert.zone || 'Zone not reported'} · {alert.node_id}</span>
             <span className="muted">Recorded {formatTimestamp(alert.created_at)}</span>
           </button>
-        </li>)}</ul> : <EmptyState title="No matching alerts" detail="There are no alerts in this status for the active site." />}
+        </li>)}</ul> : <EmptyState
+          title="No matching alerts"
+          detail={
+            filter !== 'ALL' || severityFilter !== 'ALL'
+              ? 'No alerts match the active status and severity filters for this site.'
+              : 'There are no alerts recorded for the active site.'
+          }
+          action={(filter !== 'ALL' || severityFilter !== 'ALL')
+            ? <button type="button" className="button secondary" onClick={clearFilters}>Clear filters</button>
+            : undefined}
+        />}
       </section>
       <section className="panel incident-detail" aria-label="Selected incident">{selected ? <>
         <div className="panel-heading alert-detail-heading">

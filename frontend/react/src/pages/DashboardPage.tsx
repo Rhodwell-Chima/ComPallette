@@ -7,7 +7,7 @@ import { usePlatform } from '../platform/PlatformContext';
 import { POLL_OPERATIONAL_MS, POLL_TRACKING_MS, queryKeys } from '../platform/queryKeys';
 import { ApiError, platformApi } from '../services/api';
 import {
-  ActivityPanel, IncidentPanel, OperationalMetrics, PanelHeading, ReadingPanel, SpatialPanel, dashboardTimeFormatter,
+  ActivityPanel, AdvisoryStrip, IncidentPanel, OperationalMetrics, PanelHeading, ReadingPanel, SpatialPanel, dashboardTimeFormatter,
 } from './dashboard/DashboardPanels';
 import { latestStreams, monitoringTimeZone, prioritizeIncidents, snapshotState, validTimestamp } from './dashboard/dashboardModel';
 
@@ -99,7 +99,8 @@ export function DashboardPage() {
         {scopeUnverified && <p className="dashboard-scope-note" role="status">Site access could not be refreshed.{canViewAudit && ' Recent operator activity is hidden until access is verified.'}</p>}
 
         {snapshot ? <>
-          <IncidentPanel key={selectedSiteId} alerts={alerts} metrics={snapshot.metrics} formatTime={formatTime} current={state === 'current' || state === 'refreshing'} />
+          <AdvisoryStrip notifications={snapshot.system_notifications} />
+          <IncidentPanel key={selectedSiteId} alerts={alerts} metrics={snapshot.metrics} formatTime={formatTime} current={state === 'current' || state === 'refreshing'} severityBreakdown={snapshot.charts?.severity_breakdown} />
           <OperationalMetrics metrics={snapshot.metrics} />
           <div className="dashboard-detail-grid grid">
             <SpatialPanel zones={snapshot.charts?.zone_occupancy} />
@@ -109,7 +110,7 @@ export function DashboardPage() {
             <section className="dashboard-panel dashboard-history" aria-labelledby="dashboard-history">
               <PanelHeading id="dashboard-history" title="Monitoring history"
                 subtitle={windowRange ? `${formatTime(windowRange.start_at)} to ${formatTime(windowRange.end_at)} · ${timeZone}` : `Previous 12 hours · ${timeZone}`} />
-              <p className="dashboard-history-note">Hourly mean of recorded environmental samples. Unresolved incidents are counted at bucket end.</p>
+              <p className="dashboard-history-note">{snapshot.aggregation || 'Hourly mean of recorded environmental samples. Unresolved incidents are counted at bucket end.'}</p>
               {Array.isArray(snapshot.charts?.primary_timeline)
                 ? <PrimaryTimelineChart points={snapshot.charts.primary_timeline} initialMetric="gas_ppm" timeZone={timeZone} window={windowRange} />
                 : <p className="dashboard-empty">Historical data is unavailable.</p>}

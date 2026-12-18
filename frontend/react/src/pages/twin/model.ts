@@ -1,4 +1,5 @@
 import type { LocationEvidence, TwinEntity, Zone } from '../../types';
+import type { LevelOrderEntry } from '../sites/useSpatialHierarchy';
 import { currentLocation, qualifiedEvidence } from '../../utils/observation';
 
 export function qualifiedTwinEntity(entity: TwinEntity): TwinEntity {
@@ -93,7 +94,7 @@ export function mapBounds(features: { rings: Point[][] }[], padding = 0.075): Fr
   return frame.width > 0 && frame.height > 0 && Object.values(frame).every(Number.isFinite) ? frame : undefined;
 }
 
-export function indexPlan(features: MapFeature[]) {
+export function indexPlan(features: MapFeature[], levelOrder?: Map<number, LevelOrderEntry>) {
   const zoneLabels = new Map<number, MapFeature>();
   for (const feature of features) {
     if (!feature.zone) continue;
@@ -104,8 +105,20 @@ export function indexPlan(features: MapFeature[]) {
   for (const { zone } of zoneLabels.values()) {
     if (zone?.level != null) levels.set(zone.level, zone.level_name?.trim() || `Level ${zone.level}`);
   }
-  // Twin exposes level identity and name. Level sort_order belongs to a separate API.
-  const orderedLevels = [...levels].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }) || a[0] - b[0]);
+  const orderedLevels = [...levels].sort((a, b) => {
+    const aOrder = levelOrder?.get(a[0]);
+    const bOrder = levelOrder?.get(b[0]);
+    if (aOrder && bOrder) {
+      return (
+        aOrder.structureName.localeCompare(bOrder.structureName, undefined, { numeric: true }) ||
+        aOrder.sortOrder - bOrder.sortOrder ||
+        aOrder.name.localeCompare(bOrder.name, undefined, { numeric: true }) ||
+        a[0] - b[0]
+      );
+    }
+    if (aOrder || bOrder) return aOrder ? -1 : 1;
+    return a[1].localeCompare(b[1], undefined, { numeric: true }) || a[0] - b[0];
+  });
   return { zoneLabels, levels: orderedLevels, frame: mapBounds(features) };
 }
 

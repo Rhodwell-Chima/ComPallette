@@ -86,7 +86,9 @@ describe('site authorization cache and drafts', () => {
     act(() => currentSession.setDraft(2, 22, 'Keep second-site draft'));
     const keys = [
       ['alerts', 1, 'ALL'], ['entity', 'devices', 'N1', 1], ['environment-readings', 2, 1, 'co'], ['user-detail', 2, 1],
+      ['structure-levels', 1, 10], ['site-detail', 1], ['node-history', 1, 'N1', 50], ['node-capabilities', 1, 'N1'], ['system-summary', 1],
       ['alerts', 2, 'ALL'], ['environment-readings', 1, 2, 'co'], ['entity', 'devices', 'N2', 2], ['backend-health'],
+      ['structure-levels', 2, 10], ['node-history', 2, 'N1', 50], ['node-capabilities', 2, 'N1'], ['system-summary', 2], ['platform-presets'],
     ];
     for (const key of keys) view.client.setQueryData(key, { marker: key });
     let signal!: AbortSignal;

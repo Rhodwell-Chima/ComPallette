@@ -2,11 +2,13 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useSt
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOperatorSession } from '../components/AuthGate';
 import { ApiError, platformApi, restoreOperatorSite, revokeOperatorSite, subscribeSiteAccessLoss } from '../services/api';
-import { Site } from '../types';
+import { Organisation, Site } from '../types';
 import { ErrorState, LoadingState } from './ui';
 import { API_CONTRACT_VERSION } from '../services/api';
 
 interface PlatformContextValue {
+  organisations: Organisation[];
+  buildRevision: string;
   sites: Site[];
   selectedSite?: Site;
   selectedSiteId?: number;
@@ -28,7 +30,7 @@ const THEME_STORAGE_KEY = 'compallette.theme';
 export function queryBelongsToSite(key: readonly unknown[], site: number): boolean {
   if (key[0] === 'entity') return key[3] === site;
   if (key[0] === 'user-detail' || key[0] === 'environment-overview' || key[0] === 'environment-readings') return key[2] === site;
-  return ['alerts', 'dashboard', 'devices', 'personnel', 'assets', 'gateways', 'zones', 'structures', 'layout',
+  return ['alerts', 'dashboard', 'devices', 'node-history', 'node-capabilities', 'system-summary', 'personnel', 'assets', 'gateways', 'zones', 'structures', 'structure-levels', 'site-detail', 'layout',
     'twin', 'digital-twin', 'audit', 'reports', 'memberships', 'admin-users', 'eligible-devices',
     'eligible-custodians', 'link-accounts', 'navbar-search', 'asset-impact', 'assets-return', 'personnel-return']
     .includes(String(key[0])) && key[1] === site;
@@ -74,6 +76,8 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const value = useMemo<PlatformContextValue>(() => ({
+    organisations: bootstrap.data?.organisations ?? [],
+    buildRevision: bootstrap.data?.build_revision ?? '',
     sites,
     selectedSiteId,
     selectedSite: sites.find((site: Site) => site.id === selectedSiteId),

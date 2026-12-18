@@ -429,7 +429,7 @@ export function DeviceHistory({
         id: item.id,
         content: (
           <>
-            <Link to={`/alerts?alert=${item.id}`}>{item.alert_code}</Link>
+            <Link to={`/alerts?alert=${item.id}&review=1`}>{item.alert_code}</Link>
             {' · '}
             <StatusBadge variant={alertTone(item.severity)} size="sm">
               {item.status.replace(/_/g, ' ')}

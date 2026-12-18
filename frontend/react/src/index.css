@@ -1370,23 +1370,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .cp-panel-header-main {
   min-width: 0;
   flex: 1 1 12rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 .cp-panel-title-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 .cp-panel-title-row h2 {
   margin: 0;
-  font-size: 0.94rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: 1.25rem;
+  font-weight: 760;
+  letter-spacing: -0.025em;
   color: var(--text);
 }
 .cp-panel-subtitle {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
   line-height: 1.45;
   color: var(--muted);
 }

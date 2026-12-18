@@ -24,6 +24,8 @@ import { Modal } from '../../platform/Modal';
 import { StatusBadge } from '../../platform/StatusBadge';
 import { ErrorState, LoadingState } from '../../platform/ui';
 import { DeviceHistory, DeviceSummary } from './DeviceEvidence';
+import { SensorCapabilitiesPanel } from './SensorCapabilitiesPanel';
+import { TelemetryHistoryPanel } from './TelemetryHistoryPanel';
 import { rememberDeviceFocus } from './RegistryPages';
 import { deniedDeviceAccess, reportingStatus, roleLabels } from './registry';
 import { dashboardTimeFormatter } from '../dashboard/DashboardPanels';
@@ -370,6 +372,18 @@ function DeviceDetailsContent({ id }: { id: string }) {
               <span>RH</span>
               <strong>{hasReport && numberValue(device.latest_hum) ? `${device.latest_hum.toFixed(0)} %` : '—'}</strong>
             </div>
+            {hasReport && numberValue(device.latest_pressure) && (
+              <div className="cp-dd-env-slot">
+                <span>Pressure</span>
+                <strong className="tabular-nums">{`${Math.round(device.latest_pressure).toLocaleString()} Pa`}</strong>
+              </div>
+            )}
+            {hasReport && numberValue(device.latest_gas_resistance) && (
+              <div className="cp-dd-env-slot">
+                <span>Gas res.</span>
+                <strong className="tabular-nums">{`${Math.round(device.latest_gas_resistance).toLocaleString()} Ω`}</strong>
+              </div>
+            )}
           </div>
           <p className="cp-dd-kpi-sub">Latest stored sensor readings</p>
         </article>
@@ -417,10 +431,12 @@ function DeviceDetailsContent({ id }: { id: string }) {
       <div className="cp-dd-layout">
         <div className="cp-dd-main-col">
           <DeviceSummary device={device} fetchedAt={record.dataUpdatedAt} timeZone={timeZone} />
+          <TelemetryHistoryPanel nodeId={device.node_id} siteId={selectedSiteId!} timeZone={timeZone} />
           <DeviceHistory device={device} timeZone={timeZone} showAudit={can('view_audit')} />
         </div>
 
         <aside className="cp-dd-side-col" aria-label="Device relationships and controls">
+          <SensorCapabilitiesPanel device={device} siteId={selectedSiteId!} hasReport={hasReport} />
           <section className="panel cp-panel" aria-labelledby="device-assignments-heading">
             <div className="cp-dd-panel-head">
               <div className="cp-dd-panel-head-title">

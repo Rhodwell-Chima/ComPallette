@@ -100,7 +100,7 @@ export function Combobox({
     field?.setHasValue(Boolean(option.value));
     field?.setTouched(true);
     setOpen(false);
-    requestAnimationFrame(() => triggerRef.current?.focus());
+    triggerRef.current?.focus();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {

@@ -10,6 +10,7 @@ import { Pagination } from '../platform/pagination';
 import { EmptyState, ErrorState, LoadingState, LocationLabel, NodeStatusPill, formatTimestamp } from '../platform/ui';
 import { ApiError, platformApi } from '../services/api';
 import type { TwinData, TwinEntity, Zone } from '../types';
+import { useSiteSpatialHierarchy } from './sites/useSpatialHierarchy';
 import { PlanMap } from './twin/PlanMap';
 import {
   entityName, hasZoneEvidence, indexPlan, isCurrentEvidence, mapFeatures, matchesCategory, normalizeQuery, qualifiedTwinEntity,
@@ -84,14 +85,15 @@ function TwinWorkspace({ siteId, theme, data, fetchedAt, delayed, fetching, refr
   const restoreFocus = useRef<string>();
   const stageTheme = stageOverride ?? theme;
 
+  const hierarchy = useSiteSpatialHierarchy(siteId);
   const zones = useMemo(() => new Map(data.zones.filter(zone => zone.site === siteId).map(zone => [zone.id, zone])), [data.zones, siteId]);
   const zoneCodes = useMemo(() => new Map([...zones.values()].map(zone => [zone.code, zone])), [zones]);
   const geometry = data.layout?.site === siteId ? data.layout.geometry : undefined;
   const features = useMemo(() => mapFeatures(geometry, zones), [geometry, zones]);
-  const plan = useMemo(() => indexPlan(features), [features]);
+  const plan = useMemo(() => indexPlan(features, hierarchy.levelOrderMap), [features, hierarchy.levelOrderMap]);
   const activeLevel = plan.levels.some(([id]) => id === level) ? level : undefined;
   const displayed = useMemo(() => activeLevel == null ? features : features.filter(feature => feature.zone?.level === activeLevel), [features, activeLevel]);
-  const activePlan = useMemo(() => displayed === features ? plan : indexPlan(displayed), [displayed, features, plan]);
+  const activePlan = useMemo(() => displayed === features ? plan : indexPlan(displayed, hierarchy.levelOrderMap), [displayed, features, plan, hierarchy.levelOrderMap]);
   const mappedZones = useMemo(() => [...activePlan.zoneLabels.values()]
     .flatMap(({ zone }) => zone ? [zone] : [])
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [activePlan.zoneLabels]);

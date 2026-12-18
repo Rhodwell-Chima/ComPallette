@@ -1,40 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Building2,
-  Calendar,
   Check,
-  Clock,
-  Compass,
   Globe,
   Layers,
   Lock,
-  ShieldCheck,
+  PowerOff,
 } from 'lucide-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePlatform } from '../../platform/PlatformContext';
 import { platformApi } from '../../services/api';
+import { Modal } from '../../platform/Modal';
+import { StatusBadge } from '../../platform/StatusBadge';
 import { FormField, Input, Select } from '../../platform/form';
 import { LoadingButton } from '../../platform/loading';
-import { StatusPill } from '../../platform/ui';
-
-const INDUSTRY_PRESETS: Record<string, { label: string; terms: string[] }> = {
-  'Deep Underground Hard-Rock Mine': {
-    label: 'Deep Underground Hard-Rock Mine',
-    terms: ['Extraction Stopes', 'Decline Ramps', 'Headframe Hoists', 'Ventilation Shafts', 'Horizons'],
-  },
-  'Open-Pit Extraction & Processing': {
-    label: 'Open-Pit Extraction & Processing',
-    terms: ['Pit Benches', 'Haul Roads', 'Crusher Station', 'Tailings Facility', 'Stockpiles'],
-  },
-  'Confined Space Tunnels & Subterranean Rail': {
-    label: 'Confined Space Tunnels & Subterranean Rail',
-    terms: ['Bore Portals', 'Cross-Passages', 'Vent Plenums', 'Track Sections', 'Evacuation Chambers'],
-  },
-  'Industrial Smelter & Chemical Refining': {
-    label: 'Industrial Smelter & Chemical Refining',
-    terms: ['Furnace Hall', 'Electrolysis Bay', 'Converter Floor', 'Acid Plant', 'Gas Scrubbers'],
-  },
-};
 
 const COMMON_TIMEZONES = [
   { value: 'Africa/Lusaka', label: 'Africa/Lusaka (CAT, UTC+2 - Zambia Central)' },
@@ -55,58 +35,92 @@ export function SiteProfileTab({
   const { selectedSite, can } = usePlatform();
   const queryClient = useQueryClient();
   const hasSitePermission = can('manage_sites');
+  const siteId = selectedSite?.id;
 
-  // Form State
-  const [siteName, setSiteName] = useState(selectedSite?.name ?? '');
-  const [industry, setIndustry] = useState(selectedSite?.industry ?? 'Deep Underground Hard-Rock Mine');
-  const [timezone, setTimezone] = useState(selectedSite?.timezone ?? 'Africa/Lusaka');
-  const [operationalStatus, setOperationalStatus] = useState<'ACTIVE' | 'STANDBY' | 'MAINTENANCE'>(
-    selectedSite?.active ? 'ACTIVE' : 'STANDBY'
-  );
-  const [units, setUnits] = useState<'METRIC' | 'IMPERIAL'>('METRIC');
+  const siteDetailQuery = useQuery({
+    queryKey: ['site-detail', siteId],
+    queryFn: ({ signal }) => platformApi.siteDetail(siteId!, signal),
+    enabled: Boolean(siteId),
+    staleTime: 30_000,
+  });
 
-  // Shift Schedule state
-  const [shiftDay, setShiftDay] = useState('06:00 - 14:00');
-  const [shiftAfternoon, setShiftAfternoon] = useState('14:00 - 22:00');
-  const [shiftNight, setShiftNight] = useState('22:00 - 06:00');
+  const presetsQuery = useQuery({
+    queryKey: ['platform-presets'],
+    queryFn: ({ signal }) => platformApi.presets(signal),
+    staleTime: 5 * 60_000,
+  });
 
+  const authoritativeSite = siteDetailQuery.data ?? selectedSite;
+
+  const [siteName, setSiteName] = useState(authoritativeSite?.name ?? '');
+  const [industry, setIndustry] = useState(authoritativeSite?.industry ?? 'generic');
+  const [timezone, setTimezone] = useState(authoritativeSite?.timezone ?? 'Africa/Lusaka');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+  const [nameError, setNameError] = useState('');
 
-  // Sync with selected site changes
   useEffect(() => {
-    if (selectedSite) {
-      setSiteName(selectedSite.name);
-      setIndustry(selectedSite.industry || 'Deep Underground Hard-Rock Mine');
-      setTimezone(selectedSite.timezone || 'Africa/Lusaka');
-      setOperationalStatus(selectedSite.active ? 'ACTIVE' : 'STANDBY');
+    if (authoritativeSite) {
+      setSiteName(authoritativeSite.name);
+      setIndustry(authoritativeSite.industry || 'generic');
+      setTimezone(authoritativeSite.timezone || 'Africa/Lusaka');
     }
-  }, [selectedSite]);
+  }, [authoritativeSite]);
 
-  // Check dirty state against selectedSite
   const isDirty = Boolean(
-    selectedSite &&
-      (siteName !== selectedSite.name ||
-        industry !== selectedSite.industry ||
-        timezone !== selectedSite.timezone ||
-        (operationalStatus === 'ACTIVE') !== selectedSite.active)
+    authoritativeSite &&
+      (siteName.trim() !== authoritativeSite.name ||
+        industry !== authoritativeSite.industry ||
+        timezone !== authoritativeSite.timezone),
   );
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const updateMutation = useMutation({
-    mutationFn: () => {
-      if (!selectedSite) throw new Error('No site selected');
-      return platformApi.updateSite(selectedSite.id, {
-        name: siteName,
-        industry,
-        timezone,
-        active: operationalStatus === 'ACTIVE',
+  const presets = useMemo(() => presetsQuery.data?.presets ?? [], [presetsQuery.data?.presets]);
+
+  const presetOptions = useMemo(() => {
+    const base = presets.map((p) => ({ value: p.id, label: p.label }));
+    const savedIndustry = authoritativeSite?.industry;
+    if (savedIndustry && !base.some((opt) => opt.value === savedIndustry)) {
+      base.unshift({
+        value: savedIndustry,
+        label: `Current value: ${savedIndustry}`,
       });
+    }
+    if (base.length === 0) {
+      base.push({ value: industry || 'generic', label: industry || 'generic' });
+    }
+    return base;
+  }, [presets, authoritativeSite?.industry, industry]);
+
+  const timezoneOptions = useMemo(() => {
+    const opts = [...COMMON_TIMEZONES];
+    if (timezone && !opts.some((opt) => opt.value === timezone)) {
+      opts.unshift({ value: timezone, label: timezone });
+    }
+    return opts;
+  }, [timezone]);
+
+  const selectedPreset = presets.find((p) => p.id === industry);
+
+  const updateMutation = useMutation({
+    mutationFn: (override?: { active: boolean }) => {
+      if (!authoritativeSite) throw new Error('No site selected');
+      const payload = override
+        ? { active: override.active }
+        : {
+            name: siteName.trim(),
+            industry: industry.slice(0, 40),
+            timezone,
+          };
+      return platformApi.updateSite(authoritativeSite.id, payload);
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      setConfirmDeactivate(false);
       void queryClient.invalidateQueries({ queryKey: ['platform-bootstrap'] });
+      void queryClient.invalidateQueries({ queryKey: ['site-detail', updated.id] });
       void queryClient.invalidateQueries({ queryKey: ['sites'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setSaveSuccess(true);
@@ -114,7 +128,21 @@ export function SiteProfileTab({
     },
   });
 
-  const selectedPreset = INDUSTRY_PRESETS[industry] || INDUSTRY_PRESETS['Deep Underground Hard-Rock Mine'];
+  const handleSave = () => {
+    if (!siteName.trim()) {
+      setNameError('Display name is required.');
+      return;
+    }
+    if (siteName.trim().length > 120) {
+      setNameError('Display name cannot exceed 120 characters.');
+      return;
+    }
+    if (industry.length > 40) {
+      return;
+    }
+    setNameError('');
+    updateMutation.mutate(undefined);
+  };
 
   return (
     <div className="settings-tab-content">
@@ -122,13 +150,13 @@ export function SiteProfileTab({
         <div>
           <h2 className="settings-section-title">Site Profile &amp; Localization</h2>
           <p className="settings-section-desc">
-            Primary site identity, industry geometry presets, operating shifts, and localization parameters.
+            Persistent site identity, operating preset, and site timezone stored in the Django backend.
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="flex items-center gap-2">
           {!hasSitePermission && (
-            <span className="status-pill warning" style={{ display: 'inline-flex', gap: '4px' }}>
-              <Lock size={12} /> Read-Only Mode
+            <span className="status-pill warning inline-flex gap-1">
+              <Lock size={12} aria-hidden="true" /> Read-Only Mode
             </span>
           )}
           {isDirty && <span className="status-pill warning">Unsaved Changes</span>}
@@ -136,167 +164,214 @@ export function SiteProfileTab({
       </div>
 
       <div className="settings-cards-grid">
-        {/* Site Identity Card */}
         <section className="settings-panel-card">
           <div className="card-header">
-            <Building2 size={18} className="card-icon" />
+            <Building2 size={18} className="card-icon" aria-hidden="true" />
             <div>
-              <h3>Site Identity &amp; State</h3>
-              <p>Top-level enterprise ownership and persistent facility identification.</p>
+              <h3>Site Identity &amp; Active Scope</h3>
+              <p>Enterprise ownership, persistent display identity, and active operational status.</p>
             </div>
           </div>
 
-          <div className="card-body">
+          <div className="card-body grid gap-4">
             <div className="settings-grid-2">
               <FormField label="Parent Organization" helperText="Governed by parent enterprise tenancy">
-                <Input value={selectedSite?.organisation_name ?? 'Mining Enterprise Tenancy'} disabled readOnly />
+                <Input value={authoritativeSite?.organisation_name ?? 'Unavailable'} disabled readOnly />
               </FormField>
 
               <FormField label="Site Code (Immutable Identifier)" helperText="Unique hardware telemetry routing prefix">
-                <Input value={selectedSite?.code ?? 'SITE-01'} disabled readOnly style={{ fontFamily: 'monospace' }} />
+                <Input
+                  value={authoritativeSite?.code ?? ''}
+                  disabled
+                  readOnly
+                  className="font-mono"
+                />
               </FormField>
 
-              <FormField label="Display Name" required helperText="Human-readable site title displayed on consoles">
+              <FormField
+                label="Display Name"
+                required
+                error={nameError || undefined}
+                helperText="Human-readable site title displayed on consoles (max 120 characters)"
+              >
                 <Input
+                  maxLength={120}
                   value={siteName}
-                  onChange={(e) => setSiteName(e.target.value)}
+                  onChange={(e) => {
+                    setSiteName(e.target.value);
+                    if (nameError) setNameError('');
+                  }}
                   disabled={!hasSitePermission}
                   placeholder="e.g. Copperbelt Horizon Alpha"
                 />
               </FormField>
 
-              <FormField label="Operational State" helperText="Determines whether alerts actively dispatch to telemetry queues">
-                <Select
-                  value={operationalStatus}
-                  onChange={(e) => setOperationalStatus(e.target.value as any)}
-                  disabled={!hasSitePermission}
-                  options={[
-                    { value: 'ACTIVE', label: 'Active (Full Real-Time Telemetry & Dispatch)' },
-                    { value: 'STANDBY', label: 'Standby (Passive Logging / Non-Production)' },
-                    { value: 'MAINTENANCE', label: 'Maintenance (Alarms Suppressed for Testing)' },
-                  ]}
-                />
-              </FormField>
+              <div className="grid gap-1.5">
+                <span className="text-[0.82rem] font-semibold text-[var(--text)]">
+                  Operational Scope Status
+                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">
+                  <StatusBadge variant={authoritativeSite?.active ? 'online' : 'offline'} size="sm" dot>
+                    {authoritativeSite?.active ? 'Active in Cockpit' : 'Inactive'}
+                  </StatusBadge>
+                  {hasSitePermission && authoritativeSite?.active && (
+                    <button
+                      type="button"
+                      className="button danger cp-btn-compact"
+                      onClick={() => setConfirmDeactivate(true)}
+                    >
+                      <PowerOff size={13} aria-hidden="true" /> Deactivate site…
+                    </button>
+                  )}
+                </div>
+                <span className="text-xs text-[var(--muted)]">
+                  Deactivating a site removes it from cockpit scope and halts gateway ingestion.
+                </span>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Industry Taxonomy & Spatial Presets */}
         <section className="settings-panel-card">
           <div className="card-header">
-            <Layers size={18} className="card-icon" />
+            <Layers size={18} className="card-icon" aria-hidden="true" />
             <div>
-              <h3>Industry Preset &amp; Spatial Taxonomy</h3>
-              <p>Maps spatial terminology, coordinate geometries, and entity models to your industry sector.</p>
+              <h3>Operating Environment Preset</h3>
+              <p>Backend-supported site classification presets (max 40 characters).</p>
             </div>
           </div>
 
-          <div className="card-body">
-            <FormField label="Operating Environment Preset">
+          <div className="card-body grid gap-3">
+            <FormField label="Environment Preset">
               <Select
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value)}
-                disabled={!hasSitePermission}
-                options={Object.keys(INDUSTRY_PRESETS).map((key) => ({
-                  value: key,
-                  label: INDUSTRY_PRESETS[key].label,
-                }))}
+                disabled={!hasSitePermission || presetsQuery.isLoading}
+                options={presetOptions}
               />
             </FormField>
 
-            <div className="settings-field-row" style={{ marginTop: '12px', alignItems: 'flex-start' }}>
-              <label className="field-meta">
-                <strong>Active Taxonomy Vocabulary</strong>
-                <span>Spatial labels automatically assigned to Digital Twin chambers and registry tags.</span>
-              </label>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', maxWidth: '340px' }}>
-                {selectedPreset.terms.map((term) => (
-                  <span key={term} className="status-pill info">
-                    {term}
-                  </span>
-                ))}
+            {presetsQuery.isError && (
+              <p role="alert" className="m-0 text-xs text-[var(--danger)]">
+                Could not load backend presets. Showing saved site value.
+              </p>
+            )}
+
+            {selectedPreset && (
+              <div className="grid gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs">
+                <div>
+                  <strong className="text-[var(--text)]">Suggested measurement keys</strong>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {selectedPreset.suggested_measurements.length > 0 ? (
+                      selectedPreset.suggested_measurements.map((key) => (
+                        <StatusBadge key={key} variant="neutral" size="sm">
+                          <span className="font-mono">{key}</span>
+                        </StatusBadge>
+                      ))
+                    ) : (
+                      <span className="text-[var(--muted)]">None predefined for this preset</span>
+                    )}
+                  </div>
+                </div>
+                {selectedPreset.notice && (
+                  <p role="note" className="m-0 text-[var(--muted)]">
+                    {selectedPreset.notice}
+                  </p>
+                )}
               </div>
-            </div>
+            )}
           </div>
         </section>
 
-        {/* Localization & Shift Roster Card */}
         <section className="settings-panel-card">
           <div className="card-header">
-            <Globe size={18} className="card-icon" />
+            <Globe size={18} className="card-icon" aria-hidden="true" />
             <div>
-              <h3>Localization &amp; Shift Schedule</h3>
-              <p>Timezone alignment and automated shift window segmentation for safety reports.</p>
+              <h3>Localization</h3>
+              <p>Site clock alignment for dashboard charts, timestamps, and reporting views.</p>
             </div>
           </div>
 
           <div className="card-body">
-            <div className="settings-grid-2">
-              <FormField label="Site Timezone (IANA)" helperText="All timestamps, logs, and audit entries are anchored to this clock">
-                <Select
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  disabled={!hasSitePermission}
-                  options={COMMON_TIMEZONES}
-                />
-              </FormField>
-
-              <FormField label="Units of Measurement" helperText="Gas concentrations, temperature, distance, and pressure">
-                <div className="segmented" style={{ margin: 0, height: '40px' }}>
-                  <button
-                    type="button"
-                    className={units === 'METRIC' ? 'active' : ''}
-                    onClick={() => setUnits('METRIC')}
-                  >
-                    Metric (°C, m, ppm, μg/m³)
-                  </button>
-                  <button
-                    type="button"
-                    className={units === 'IMPERIAL' ? 'active' : ''}
-                    onClick={() => setUnits('IMPERIAL')}
-                  >
-                    Imperial (°F, ft, ppm, μg/m³)
-                  </button>
-                </div>
-              </FormField>
-            </div>
-
-            <div style={{ marginTop: '16px', borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
-              <label className="field-meta" style={{ marginBottom: '10px' }}>
-                <strong>Operational Shift Windows</strong>
-                <span>Used to segment incident statistics, personnel accountability, and change-of-shift reports.</span>
-              </label>
-              <div className="settings-grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-                <FormField label="Shift 1 (Day Shift)" size="sm">
-                  <Input value={shiftDay} onChange={(e) => setShiftDay(e.target.value)} disabled={!hasSitePermission} />
-                </FormField>
-                <FormField label="Shift 2 (Afternoon Shift)" size="sm">
-                  <Input value={shiftAfternoon} onChange={(e) => setShiftAfternoon(e.target.value)} disabled={!hasSitePermission} />
-                </FormField>
-                <FormField label="Shift 3 (Night Shift)" size="sm">
-                  <Input value={shiftNight} onChange={(e) => setShiftNight(e.target.value)} disabled={!hasSitePermission} />
-                </FormField>
-              </div>
-            </div>
+            <FormField
+              label="Site Timezone (IANA)"
+              helperText="All monitoring timelines and audit timestamps render in this timezone"
+            >
+              <Select
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                disabled={!hasSitePermission}
+                options={timezoneOptions}
+              />
+            </FormField>
           </div>
         </section>
       </div>
 
-      {/* Save Action Footer */}
+      <Modal
+        isOpen={confirmDeactivate}
+        onClose={() => !updateMutation.isPending && setConfirmDeactivate(false)}
+        title={`Deactivate ${authoritativeSite?.name ?? 'site'}?`}
+        subtitle="Confirm irreversible cockpit removal"
+        maxWidth="460px"
+      >
+        <div className="grid gap-3">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] p-3 text-xs text-[var(--text)]"
+          >
+            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[var(--danger)]" aria-hidden="true" />
+            <div>
+              <strong>This action immediately removes the site from active cockpit access.</strong>
+              <p className="mb-0 mt-1 text-[var(--muted)]">
+                Deactivating <strong>{authoritativeSite?.code}</strong> sets <code className="font-mono">active = false</code>, removes it from all operator permitted-site lists, and rejects incoming gateway uplinks until reactivated in Django Admin.
+              </p>
+            </div>
+          </div>
+          {updateMutation.isError && (
+            <p
+              role="alert"
+              className="m-0 rounded-md border border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] px-3 py-2 text-xs text-[var(--danger)]"
+            >
+              {updateMutation.error.message}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-3">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={updateMutation.isPending}
+              onClick={() => setConfirmDeactivate(false)}
+            >
+              Cancel
+            </button>
+            <LoadingButton
+              type="button"
+              className="danger"
+              isLoading={updateMutation.isPending}
+              loadingText="Deactivating..."
+              onClick={() => updateMutation.mutate({ active: false })}
+            >
+              Confirm Deactivation
+            </LoadingButton>
+          </div>
+        </div>
+      </Modal>
+
       <div className="settings-action-bar">
         {saveSuccess && (
-          <span className="save-feedback-message">
-            <Check size={14} /> Site configuration persisted to backend database.
+          <span role="status" className="save-feedback-message">
+            <Check size={14} aria-hidden="true" /> Site configuration persisted to backend database.
           </span>
         )}
-        {updateMutation.isError && (
-          <span className="save-error-message">
-            Failed to save site settings. Verify network connection and administrator permissions.
+        {updateMutation.isError && !confirmDeactivate && (
+          <span role="alert" className="save-error-message">
+            {updateMutation.error.message}
           </span>
         )}
         <LoadingButton
           className="button primary"
-          onClick={() => updateMutation.mutate()}
+          onClick={handleSave}
           isLoading={updateMutation.isPending}
           disabled={!isDirty || !hasSitePermission}
         >

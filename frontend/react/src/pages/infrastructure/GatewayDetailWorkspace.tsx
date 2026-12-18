@@ -498,6 +498,10 @@ export function GatewayDetailWorkspace({
                 const eligible = item.provisionable !== false
                   && readyGateways.some((gw) => gw.id === item.gateway_id);
                 const gatewayName = readyGateways.find((gw) => gw.id === item.gateway_id)?.node_id ?? `Gateway #${item.gateway_id}`;
+                const payloadEntries =
+                  item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+                    ? Object.entries(item.payload)
+                    : [];
                 return (
                   <li key={item.id} className="cp-discovery-row">
                     <div className="cp-discovery-main">
@@ -508,6 +512,21 @@ export function GatewayDetailWorkspace({
                           ? ` · Seen ${new Date(item.last_seen).toLocaleTimeString()}`
                           : ''}
                       </span>
+                      {payloadEntries.length > 0 && (
+                        <details className="mt-1 text-xs">
+                          <summary className="cursor-pointer text-[var(--muted)]">Beacon metadata</summary>
+                          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums">
+                            {payloadEntries.map(([key, value]) => (
+                              <div key={key} className="contents">
+                                <dt className="text-[var(--muted)]">{key}</dt>
+                                <dd className="m-0 text-[var(--text)]">
+                                  {typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
                     </div>
                     <div className="cp-discovery-actions">
                       <StatusBadge variant={eligible ? 'online' : 'warning'} size="sm" dot>

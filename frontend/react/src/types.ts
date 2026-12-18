@@ -490,6 +490,14 @@ export interface SiteMembership {
   active: boolean;
 }
 
+export interface PlatformPreset {
+  id: string;
+  label: string;
+  terminology: Record<string, string>;
+  suggested_measurements: string[];
+  notice?: string;
+}
+
 
 // =========================================================================
 // OPERATIONAL ADMIN DASHBOARD & USER MANAGEMENT EXTENSIONS

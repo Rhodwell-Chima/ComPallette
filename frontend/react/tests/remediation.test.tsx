@@ -80,6 +80,36 @@ it('reports backend failure even when cached health is healthy', () => {
   rerender(<BackendConnection data={data} isError={false} dataUpdatedAt={1700000000000} />); expect(screen.getByRole('status')).toHaveTextContent('Connected');
 });
 
+it('displays optional site telemetry ingress freshness inside BackendConnection popover without altering status label', async () => {
+  const data = { status: 'healthy' as const, service: 'api', version: '2.0', build_revision: 'abc', database: 'ok' };
+  const { rerender } = render(
+    <BackendConnection
+      data={data}
+      isError={false}
+      dataUpdatedAt={1700000000000}
+      siteName="North Shaft"
+      lastPacketReceivedMs={0}
+      summaryError={false}
+    />,
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('Connected');
+  await userEvent.click(screen.getByRole('button', { name: /Backend telemetry link: Connected/ }));
+  expect(await screen.findByText('No packets recorded for this site')).toBeVisible();
+  expect(screen.getByText('API connected · No site packets recorded')).toBeVisible();
+
+  rerender(
+    <BackendConnection
+      data={data}
+      isError={false}
+      dataUpdatedAt={1700000000000}
+      siteName="North Shaft"
+      lastPacketReceivedMs={null}
+      summaryError
+    />,
+  );
+  expect(screen.getByText('Unavailable')).toBeVisible();
+});
+
 describe('alert workflow', () => {
   beforeEach(() => { vi.spyOn(platformApi, 'alerts').mockImplementation(async (_site, status) => ({ alerts: [alert(1), alert(2, 'ACKNOWLEDGED')].filter(a => !status || a.status === status), count: 2 }) as never); });
   it('isolates drafts across selection, filtering, site changes and polling', async () => {

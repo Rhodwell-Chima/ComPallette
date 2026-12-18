@@ -1,7 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Box, Cpu, MapPin, Radio, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { AlertItem, AuditItem, ChartZoneOccupancy, EnhancedDashboardData, MeasurementReading } from '../../types';
+import type {
+  AlertItem,
+  AuditItem,
+  ChartSeverityBreakdown,
+  ChartZoneOccupancy,
+  EnhancedDashboardData,
+  MeasurementReading,
+  SystemNotification,
+} from '../../types';
 import { StatusPill, severityClass } from '../../platform/ui';
 import { ObservationText } from '../../utils/observation';
 import { countValue, measurementLabel, numberValue, recentActivity, validTimestamp, type ActivityFilter } from './dashboardModel';
@@ -36,51 +44,112 @@ export function PanelHeading({ id, title, subtitle, action }: {
   </div>;
 }
 
-export function IncidentPanel({ alerts, metrics, formatTime, current }: {
+export function AdvisoryStrip({ notifications }: { notifications?: SystemNotification[] }) {
+  if (!notifications?.length) return null;
+  return (
+    <section
+      className="dashboard-panel mb-3 grid gap-2 border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+      aria-label="System advisories"
+    >
+      <ul className="m-0 grid list-none gap-2 p-0">
+        {notifications.map((item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill value={item.severity} tone={severityClass(item.severity)} />
+              <strong className="text-[var(--text)]">{item.title}</strong>
+              <span className="text-[var(--muted)]">{item.message}</span>
+            </div>
+            {item.action_route && (
+              <Link to={item.action_route} className="button ghost cp-btn-compact">
+                {item.action_label || 'Review'}
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function IncidentPanel({ alerts, metrics, formatTime, current, severityBreakdown }: {
   alerts: AlertItem[];
   metrics?: EnhancedDashboardData['metrics'];
   formatTime: FormatTime;
   current: boolean;
+  severityBreakdown?: ChartSeverityBreakdown[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const critical = countValue(metrics?.critical_alerts);
   const unresolved = countValue(metrics?.active_alerts);
   const severe = (critical ?? 0) > 0 || alerts.some(alert => alert.severity === 'CRITICAL');
   const visible = expanded ? alerts : alerts.slice(0, 3);
+  const breakdownItems = severityBreakdown?.filter((item) => typeof item.count === 'number' && Number.isFinite(item.count)) ?? [];
 
-  return <section className="dashboard-panel dashboard-incidents" data-critical={severe || undefined} aria-labelledby="dashboard-incidents">
-    <PanelHeading id="dashboard-incidents" title="Unresolved incidents"
-      subtitle={unresolved === undefined ? 'Total unavailable' : `${integer.format(unresolved)} unresolved · ${count(critical)} critical`}
-      action={<DashboardLink to="/alerts" prominent>Open incident queue</DashboardLink>} />
-    {visible.length ? <ul className="dashboard-list">
-      {visible.map(alert => <li key={alert.id}>
-        <Link className="dashboard-incident-row" to={`/alerts?alert=${alert.id}&review=1`} tabIndex={0}>
-          <span className="dashboard-row-content">
-            <strong>{alert.alert_code}</strong>
-            <span className="dashboard-row-note">{alert.zone || 'Zone not reported'} · {alert.node_id || 'Device not reported'}</span>
-            <span className="dashboard-row-note">Recorded {formatTime(alert.created_at)}</span>
-            <span className="dashboard-row-note"><ObservationText observation={alert} formatTime={formatTime} /></span>
-            {alert.details && <span className="dashboard-row-note">{alert.details}</span>}
-          </span>
-          <span className="dashboard-row-badges">
-            <StatusPill value={alert.severity} tone={severityClass(alert.severity)} />
-            <StatusPill value={alert.status} tone="neutral" />
-          </span>
-          <ArrowUpRight className="dashboard-row-arrow" size={16} aria-hidden="true" />
-        </Link>
-      </li>)}
-    </ul> : <p className="dashboard-empty">
-      {unresolved === 0 && critical !== undefined && critical === 0
-        ? current ? 'No unresolved incidents reported in this snapshot.' : 'The previous snapshot reported no unresolved incidents. Current conditions are unverified.'
-        : 'Incident details are unavailable. Open the queue to check the site.'}
-    </p>}
-    {(alerts.length > 3 || (unresolved !== undefined && unresolved > alerts.length)) && <div className="dashboard-panel-footer">
-      {unresolved !== undefined && unresolved > alerts.length && <p>{integer.format(alerts.length)} of {integer.format(unresolved)} incidents are in this preview.</p>}
-      {alerts.length > 3 && <button className="dashboard-control" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {expanded ? 'Show fewer incidents' : `Show ${integer.format(alerts.length - 3)} more in preview`}
-      </button>}
-    </div>}
-  </section>;
+  const incidentBody = (
+    <>
+      <PanelHeading id="dashboard-incidents" title="Unresolved incidents"
+        subtitle={unresolved === undefined ? 'Total unavailable' : `${integer.format(unresolved)} unresolved · ${count(critical)} critical`}
+        action={<DashboardLink to="/alerts" prominent>Open incident queue</DashboardLink>} />
+      {breakdownItems.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2" aria-label="Incident severity breakdown">
+          {breakdownItems.map((entry) => {
+            const sev = entry.label.toUpperCase();
+            return (
+              <Link
+                key={entry.label}
+                to={`/alerts?severity=${encodeURIComponent(sev)}`}
+                aria-label={`${sev}: ${integer.format(entry.count)}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-xs no-underline hover:border-[var(--primary)]"
+              >
+                <StatusPill value={sev} tone={severityClass(sev)} />
+                <span className="font-mono font-semibold tabular-nums text-[var(--text)]">
+                  {integer.format(entry.count)}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {visible.length ? <ul className="dashboard-list">
+        {visible.map(alert => <li key={alert.id}>
+          <Link className="dashboard-incident-row" to={`/alerts?alert=${alert.id}&review=1`} tabIndex={0}>
+            <span className="dashboard-row-content">
+              <strong>{alert.alert_code}</strong>
+              <span className="dashboard-row-note">{alert.zone || 'Zone not reported'} · {alert.node_id || 'Device not reported'}</span>
+              <span className="dashboard-row-note">Recorded {formatTime(alert.created_at)}</span>
+              <span className="dashboard-row-note"><ObservationText observation={alert} formatTime={formatTime} /></span>
+              {alert.details && <span className="dashboard-row-note">{alert.details}</span>}
+            </span>
+            <span className="dashboard-row-badges">
+              <StatusPill value={alert.severity} tone={severityClass(alert.severity)} />
+              <StatusPill value={alert.status} tone="neutral" />
+            </span>
+            <ArrowUpRight className="dashboard-row-arrow" size={16} aria-hidden="true" />
+          </Link>
+        </li>)}
+      </ul> : <p className="dashboard-empty">
+        {unresolved === 0 && critical !== undefined && critical === 0
+          ? current ? 'No unresolved incidents reported in this snapshot.' : 'The previous snapshot reported no unresolved incidents. Current conditions are unverified.'
+          : 'Incident details are unavailable. Open the queue to check the site.'}
+      </p>}
+      {(alerts.length > 3 || (unresolved !== undefined && unresolved > alerts.length)) && <div className="dashboard-panel-footer">
+        {unresolved !== undefined && unresolved > alerts.length && <p>{integer.format(alerts.length)} of {integer.format(unresolved)} incidents are in this preview.</p>}
+        {alerts.length > 3 && <button className="dashboard-control" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show fewer incidents' : `Show ${integer.format(alerts.length - 3)} more in preview`}
+        </button>}
+      </div>}
+    </>
+  );
+
+  return (
+    <section className="dashboard-panel dashboard-incidents" data-critical={severe || undefined} aria-labelledby="dashboard-incidents">
+      {incidentBody}
+    </section>
+  );
 }
 
 export function OperationalMetrics({ metrics }: { metrics?: EnhancedDashboardData['metrics'] }) {
@@ -149,29 +218,26 @@ export function ActivityPanel({ entries, formatTime }: { entries?: AuditItem[]; 
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [limit, setLimit] = useState(6);
   const filtered = useMemo(() => recentActivity(Array.isArray(entries) ? entries : [], filter), [entries, filter]);
-  return <section className="dashboard-panel" aria-labelledby="dashboard-activity">
-    <PanelHeading id="dashboard-activity" title="Recent operator activity"
-      subtitle="Up to 12 recorded audit events for this site" action={<DashboardLink to="/audit">Open audit trail</DashboardLink>} />
-    <div className="dashboard-activity-controls">
-      <label htmlFor="dashboard-event-filter">Event type</label>
-      <select id="dashboard-event-filter" value={filter} onChange={event => {
-        setFilter(event.target.value as ActivityFilter);
-        setLimit(6);
-      }}>
-        <option value="all">All events</option><option value="alerts">Alerts</option>
-        <option value="users">Users and access</option><option value="devices">Devices</option>
-      </select>
-    </div>
-    {filtered.length ? <ul className="dashboard-list">{filtered.slice(0, limit).map(entry =>
-      <li key={entry.id} className="dashboard-activity-row">
-        <div className="dashboard-row-content"><strong>{entry.action.replace(/_/g, ' ')}</strong><span className="dashboard-row-note">{entry.details}</span></div>
-        <span className="dashboard-row-note">{entry.actor || 'Actor not reported'} · {formatTime(entry.timestamp)}</span>
-      </li>,
-    )}</ul> : <p className="dashboard-empty">{Array.isArray(entries) ? 'No recent events match this filter.' : 'Activity data is unavailable.'}</p>}
-    {filtered.length > limit && <div className="dashboard-panel-footer">
-      <button className="dashboard-control" type="button" onClick={() => setLimit(limit + 6)}>Show more events</button>
-    </div>}
-  </section>;
+  return (
+    <section className="dashboard-panel dashboard-activity" aria-labelledby="dashboard-activity">
+      <PanelHeading id="dashboard-activity" title="Recent operator activity"
+        subtitle="Up to 12 recorded audit events for this site" action={<DashboardLink to="/audit">Open audit trail</DashboardLink>} />
+      <div className="dashboard-activity-pills" role="group" aria-label="Event type">
+        {([['all', 'All events'], ['alerts', 'Alerts'], ['users', 'Users and access'], ['devices', 'Devices']] as const).map(([val, label]) => (
+          <button key={val} type="button" className="dashboard-activity-pill" aria-pressed={filter === val} onClick={() => { setFilter(val); setLimit(6); }}>{label}</button>
+        ))}
+      </div>
+      {filtered.length ? <ul className="dashboard-list">{filtered.slice(0, limit).map(entry =>
+        <li key={entry.id} className="dashboard-activity-row">
+          <div className="dashboard-row-content"><strong>{entry.action.replace(/_/g, ' ')}</strong><span className="dashboard-row-note">{entry.details}</span></div>
+          <span className="dashboard-row-note">{entry.actor || 'Actor not reported'} · {formatTime(entry.timestamp)}</span>
+        </li>,
+      )}</ul> : <p className="dashboard-empty">{Array.isArray(entries) ? 'No recent events match this filter.' : 'Activity data is unavailable.'}</p>}
+      {filtered.length > limit && <div className="dashboard-panel-footer">
+        <button className="dashboard-control" type="button" onClick={() => setLimit(limit + 6)}>Show more events</button>
+      </div>}
+    </section>
+  );
 }
 
 export function dashboardTimeFormatter(timeZone: string): FormatTime {
