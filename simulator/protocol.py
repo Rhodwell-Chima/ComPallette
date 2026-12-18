@@ -160,7 +160,7 @@ def verify_persistence_receipt(
         return False
     try:
         body = verify_control_frame(proof, key_bytes)
-    except ValueError:
+    except (ValueError, TypeError):
         return False
 
     return body == {

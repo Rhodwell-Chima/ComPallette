@@ -8,6 +8,7 @@ from typing import Any
 
 from .docker_env import (
     compose_exec_backend_python,
+    compose_running_services,
     parse_dotenv,
     pick_primary_host,
     resolve_https_ca_cert,
@@ -18,7 +19,7 @@ from .docker_env import (
 DEFAULT_PROFILE_REL = Path("simulator") / ".state" / "profile.json"
 
 _BOOTSTRAP_SCRIPT = r"""
-import json, os, secrets, sys
+import hashlib, json, os, re, secrets, sys
 from pathlib import Path
 import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "compallette.settings")
@@ -30,10 +31,10 @@ from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
-from mining_api.device_trust import device_key, ensure_device_key
+from mining_api.device_trust import ensure_device_key
 from mining_api.installation import installation_id
 from mining_api.models import (
-    DeviceAssignment, GatewayRegistration, IngestedEvent, Node, Personnel, Site, Zone
+    Asset, DeviceAssignment, GatewayRegistration, IngestedEvent, Node, Personnel, Site, Zone
 )
 
 opts = json.loads(sys.stdin.read())
@@ -42,8 +43,8 @@ wearables_count = max(1, min(10, int(opts.get("wearables", 3))))
 ensure_zones = bool(opts.get("ensure_zones", False))
 gateway_id = str(opts.get("gateway_id", "GW-SIM-01")).strip()
 
-if not gateway_id.startswith(("GW-SIM-", "SIM-")):
-    print(json.dumps({"error": "Simulated gateway ID must start with GW-SIM- or SIM-."}))
+if not re.fullmatch(r"(?:GW-SIM-|SIM-)[A-Za-z0-9_-]{1,18}", gateway_id) or len(gateway_id) > 23:
+    print(json.dumps({"error": "Simulated gateway ID must match (GW-SIM-|SIM-)[A-Za-z0-9_-]{1,18} and <= 23 chars."}))
     sys.exit(0)
 
 install_uuid = installation_id()
@@ -125,8 +126,13 @@ with transaction.atomic():
         .order_by("role", "node_id")
     )
 
-    gw_hw = "SIMGW01"
-    gw_zone = zones[0]
+    active_zones = zones[:32]
+    gw_hw = (
+        "SIMGW01"
+        if gateway_id == "GW-SIM-01"
+        else f"SIMGW{hashlib.sha256(gateway_id.encode('utf-8')).hexdigest()[:8].upper()}"
+    )
+    gw_zone = active_zones[0]
     gw_node, _ = Node.objects.update_or_create(
         node_id=gateway_id,
         defaults={
@@ -173,7 +179,7 @@ with transaction.atomic():
     }
 
     anchors = []
-    for idx, zone in enumerate(zones[:8], start=1):
+    for idx, zone in enumerate(active_zones, start=1):
         anc_id = f"SIM-ANC-{idx:02d}"
         anc_hw = f"SIMANC{idx:02d}"
         anc_node, _ = Node.objects.update_or_create(
@@ -247,15 +253,17 @@ with transaction.atomic():
             )
             active_node_assign = DeviceAssignment.objects.filter(node=w_node, ended_at__isnull=True).first()
             active_person_assign = DeviceAssignment.objects.filter(personnel=person, ended_at__isnull=True).first()
-            if active_node_assign and active_node_assign.personnel_id != person.pk:
+            if active_node_assign and (active_node_assign.personnel_id != person.pk or active_node_assign.site_id != site.pk):
                 active_node_assign.ended_at = timezone.now()
                 active_node_assign.ended_by = actor
                 active_node_assign.end_reason = "Simulator rebootstrap"
                 active_node_assign.save(update_fields=["ended_at", "ended_by", "end_reason"])
                 if active_node_assign.personnel_id:
                     Personnel.objects.filter(pk=active_node_assign.personnel_id).update(assigned_node=None)
+                if active_node_assign.asset_id:
+                    Asset.objects.filter(pk=active_node_assign.asset_id).update(assigned_node=None)
                 active_node_assign = None
-            if active_person_assign and active_person_assign.node_id != w_node.pk:
+            if active_person_assign and (active_person_assign.node_id != w_node.pk or active_person_assign.site_id != site.pk):
                 active_person_assign.ended_at = timezone.now()
                 active_person_assign.ended_by = actor
                 active_person_assign.end_reason = "Simulator rebootstrap"
@@ -269,6 +277,8 @@ with transaction.atomic():
                     started_by=actor,
                     reason="Simulator demo wearable binding",
                 )
+            Personnel.objects.filter(assigned_node=w_node).exclude(pk=person.pk).update(assigned_node=None)
+            Asset.objects.filter(assigned_node=w_node).update(assigned_node=None)
             if person.assigned_node_id != w_node.pk:
                 person.assigned_node = w_node
                 person.save(update_fields=["assigned_node"])
@@ -289,7 +299,7 @@ with transaction.atomic():
 print(json.dumps({
     "installation_id": install_uuid,
     "site": {"id": site.pk, "code": site.code, "name": site.name},
-    "zones": [{"id": z.pk, "code": z.code, "name": z.name, "is_hazardous": z.is_hazardous} for z in zones],
+    "zones": [{"id": z.pk, "code": z.code, "name": z.name, "is_hazardous": z.is_hazardous} for z in active_zones],
     "gateway": gw_info,
     "anchors": anchors,
     "wearables": wearables,
@@ -345,17 +355,19 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from mining_api.models import (
-    AuditEntry, DeviceAssignment, DeviceCapability, DeviceCommand, DeviceDiscovery,
-    GatewayRegistration, IngestedEvent, LocationObservation, MeasurementReading,
-    Node, Personnel, QuarantinedEvent, SafetyAlert, TelemetryRecord
+    Asset, AssetCustody, AuditEntry, DeviceAssignment, DeviceCapability, DeviceCommand,
+    DeviceDiscovery, GatewayRegistration, IngestedEvent, LocationObservation,
+    MeasurementReading, Node, Personnel, QuarantinedEvent, SafetyAlert, TelemetryRecord
 )
 
 opts = json.loads(sys.stdin.read())
 purge = bool(opts.get("purge", False))
-extra_hw = [h for h in opts.get("extra_hardware_ids", []) if isinstance(h, str) and h.startswith("SIM")]
 
-sim_node_q = Q(node_id__startswith="SIM-") | Q(node_id__startswith="GW-SIM-")
-sim_fk_q = Q(node_id__startswith="SIM-") | Q(node_id__startswith="GW-SIM-")
+sim_node_q = (
+    Q(node_id__startswith="SIM-")
+    | Q(node_id__startswith="GW-SIM-")
+    | Q(hardware_id__startswith="SIM")
+)
 sim_gw_q = Q(gateway__node_id__startswith="GW-SIM-") | Q(gateway__node_id__startswith="SIM-")
 
 key_dir = Path(settings.COMPALLETTE_DEVICE_KEY_DIR) if settings.COMPALLETTE_DEVICE_KEY_DIR else None
@@ -379,10 +391,15 @@ with transaction.atomic():
         )
         now = timezone.now()
         if actor is not None:
-            DeviceAssignment.objects.filter(node_id__in=sim_node_ids, ended_at__isnull=True).update(
-                ended_at=now, ended_by=actor, end_reason="Simulator teardown"
-            )
-        Personnel.objects.filter(identifier__startswith="SIM-").update(assigned_node=None, archived=True)
+            DeviceAssignment.objects.filter(
+                Q(node_id__in=sim_node_ids) | Q(personnel__identifier__startswith="SIM-"),
+                ended_at__isnull=True,
+            ).update(ended_at=now, ended_by=actor, end_reason="Simulator teardown")
+        Personnel.objects.filter(
+            Q(identifier__startswith="SIM-") | Q(assigned_node_id__in=sim_node_ids)
+        ).update(assigned_node=None)
+        Personnel.objects.filter(identifier__startswith="SIM-").update(archived=True)
+        Asset.objects.filter(assigned_node_id__in=sim_node_ids).update(assigned_node=None)
         archived_nodes = Node.objects.filter(pk__in=sim_node_ids).update(
             archived=True, commissioned=False, status="OFFLINE"
         )
@@ -394,13 +411,17 @@ with transaction.atomic():
             "removed_keys": sorted(removed_keys),
         }
     else:
-        Personnel.objects.filter(identifier__startswith="SIM-").update(assigned_node=None)
-        DeviceAssignment.objects.filter(Q(node_id__in=sim_node_ids) | Q(personnel__identifier__startswith="SIM-")).delete()
+        Personnel.objects.filter(
+            Q(identifier__startswith="SIM-") | Q(assigned_node_id__in=sim_node_ids)
+        ).update(assigned_node=None)
+        Asset.objects.filter(assigned_node_id__in=sim_node_ids).update(assigned_node=None)
         LocationObservation.objects.filter(Q(node_id__in=sim_node_ids) | Q(event__gateway__node_id__in=sim_node_ids)).delete()
         MeasurementReading.objects.filter(Q(node_id__in=sim_node_ids) | Q(source_event__gateway__node_id__in=sim_node_ids)).delete()
         TelemetryRecord.objects.filter(Q(node_id__in=sim_node_ids) | Q(source_event__gateway__node_id__in=sim_node_ids)).delete()
         SafetyAlert.objects.filter(Q(node_id__in=sim_node_ids) | Q(source_event__gateway__node_id__in=sim_node_ids)).delete()
         IngestedEvent.objects.filter(Q(node_id__in=sim_node_ids) | sim_gw_q).delete()
+        DeviceAssignment.objects.filter(Q(node_id__in=sim_node_ids) | Q(personnel__identifier__startswith="SIM-")).delete()
+        AssetCustody.objects.filter(personnel__identifier__startswith="SIM-").delete()
         DeviceCommand.objects.filter(Q(node_id__in=sim_node_ids) | sim_gw_q).delete()
         QuarantinedEvent.objects.filter(
             Q(sender_id__startswith="SIM-") | Q(sender_id__startswith="PROV-SIM") | sim_gw_q
@@ -469,6 +490,20 @@ def bootstrap_production_docker(
     ca_cert = resolve_https_ca_cert(project_root, env)
     mqtt_ca_cert = resolve_mqtt_ca_cert(project_root, env)
 
+    warnings = list(result["warnings"])
+    running_services: set[str] = set()
+    for candidate_compose in dict.fromkeys([compose_file, "docker-compose.mqtt.yml"]):
+        if (project_root / candidate_compose).is_file():
+            try:
+                running_services |= compose_running_services(project_root, compose_file=candidate_compose)
+            except RuntimeError:
+                pass
+    if "mqtt-worker" in running_services:
+        warnings.append(
+            "Service 'mqtt-worker' is running: it consumes QUEUED Cockpit PROVISION/DIAGNOSTIC commands onto MQTT, "
+            "so switch the simulator to MQTT TLS mode or stop 'mqtt-worker' when testing live Cockpit commissioning over HTTPS."
+        )
+
     profile: dict[str, Any] = {
         "schema_version": 1,
         "installation_id": result["installation_id"],
@@ -481,7 +516,7 @@ def bootstrap_production_docker(
             "connect_port": int(connect_port),
             "ca_cert": ca_cert,
             "insecure_tls": False,
-            "mqtt_host": "127.0.0.1",
+            "mqtt_host": primary_host,
             "mqtt_port": 8883,
             "mqtt_ca_cert": mqtt_ca_cert,
         },
@@ -489,7 +524,7 @@ def bootstrap_production_docker(
         "anchors": result["anchors"],
         "wearables": result["wearables"],
         "physical_nodes": result["physical_nodes"],
-        "warnings": result["warnings"],
+        "warnings": warnings,
         "compose_file": compose_file,
     }
 
@@ -524,22 +559,11 @@ def teardown_production_docker(
 ) -> dict[str, Any]:
     """Revoke/archive or purge strictly SIM-* / GW-SIM-* entities and keys."""
     target = profile_path or default_profile_path(project_root)
-    extra_hw: list[str] = []
-    if target.is_file():
-        try:
-            loaded = json.loads(target.read_text(encoding="utf-8"))
-            extra_hw = [
-                item.get("hardware_id", "")
-                for item in loaded.get("pending_nodes", [])
-                if isinstance(item, dict)
-            ]
-        except (OSError, ValueError):
-            extra_hw = []
 
     result = compose_exec_backend_python(
         project_root,
         _TEARDOWN_SCRIPT,
-        {"purge": purge, "extra_hardware_ids": extra_hw},
+        {"purge": purge},
         compose_file=compose_file,
     )
     if target.is_file():

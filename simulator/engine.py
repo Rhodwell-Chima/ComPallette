@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import random
+import re
 import threading
 import time
 from collections import deque
@@ -591,7 +592,7 @@ class SimulatorEngine:
 
         try:
             body = verify_control_frame(control, decode_key_hex(key_hex))
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self._append_log({
                 "event_type": "CONTROL",
                 "sender_id": hw_id,
@@ -609,7 +610,11 @@ class SimulatorEngine:
 
         kind = body.get("kind")
         if kind == "TIME_RESPONSE" and pending is not None:
-            if body.get("sync_nonce") == pending.sync_nonce and int(body.get("server_time_ms", 0)) >= 1_700_000_000_000:
+            try:
+                server_time_ms = int(body.get("server_time_ms", 0))
+            except (TypeError, ValueError):
+                return
+            if body.get("sync_nonce") == pending.sync_nonce and server_time_ms >= 1_700_000_000_000:
                 with self._lock:
                     pending.clock_synced = True
                 self._append_log({
@@ -799,7 +804,7 @@ class SimulatorEngine:
                     w.gas_resistance_ohm = round(max(15000.0, min(120000.0, w.gas_resistance_ohm + random.uniform(-450.0, 450.0))), 0)
                 if w.profile == "mq7_legacy" and not w.fall_detected and w.co_ppm < 24.0:
                     w.co_ppm = round(max(2.0, min(23.0, w.co_ppm + random.uniform(-0.4, 0.4))), 1)
-                w.battery_v = round(max(3.25, w.battery_v - 0.001), 2)
+                w.battery_v = round(max(3.25, w.battery_v - 0.002), 3)
                 w.battery_pct = round(max(5.0, ((w.battery_v - 3.0) / 1.2) * 100.0), 1)
 
             w.next_seq += 1
@@ -1002,12 +1007,25 @@ class SimulatorEngine:
                         w.anchor_id = matched.node_id
             if "anchor_id" in patch:
                 w.anchor_id = str(patch["anchor_id"])
-            for str_field in ("link_state", "profile"):
-                if str_field in patch:
-                    setattr(w, str_field, str(patch[str_field]))
-            for int_field in ("hop", "rssi"):
-                if int_field in patch:
-                    setattr(w, int_field, int(patch[int_field]))
+                if "zone_code" not in patch and w.anchor_id in self.anchors:
+                    w.zone_code = self.anchors[w.anchor_id].zone_code
+            if "link_state" in patch:
+                link_state = str(patch["link_state"])
+                if link_state not in {"CURRENT", "TRANSITIONING", "AMBIGUOUS", "LAST_KNOWN", "UNKNOWN"}:
+                    raise ValueError(f"Invalid link_state: {link_state}")
+                w.link_state = link_state
+            if "profile" in patch:
+                profile = str(patch["profile"])
+                if profile not in {"bme688", "mq7_legacy"}:
+                    raise ValueError(f"Invalid profile: {profile}")
+                w.profile = profile
+            if "hop" in patch:
+                hop = int(patch["hop"])
+                if hop < 1:
+                    raise ValueError("hop must be >= 1.")
+                w.hop = hop
+            if "rssi" in patch:
+                w.rssi = int(patch["rssi"])
             for float_field in (
                 "temp_c",
                 "humidity_pct",
@@ -1019,6 +1037,8 @@ class SimulatorEngine:
             ):
                 if float_field in patch:
                     setattr(w, float_field, float(patch[float_field]))
+            if "battery_v" in patch and "battery_pct" not in patch:
+                w.battery_pct = round(max(0.0, min(100.0, ((w.battery_v - 3.0) / 1.2) * 100.0)), 1)
             for bool_field in (
                 "online",
                 "sim_flag",
@@ -1124,13 +1144,23 @@ class SimulatorEngine:
 
     def spawn_pending_node(self, hardware_id: str | None = None) -> dict[str, Any]:
         with self._lock:
+            used_hw = (
+                set(self.pending_nodes)
+                | {w.hardware_id for w in self.wearables.values()}
+                | {a.hardware_id for a in self.anchors.values()}
+                | {self.gateway.hardware_id}
+            )
             if not hardware_id:
                 idx = len(self.pending_nodes) + 1
-                while f"SIMNEW{idx:02d}" in self.pending_nodes or any(
-                    w.hardware_id == f"SIMNEW{idx:02d}" for w in self.wearables.values()
-                ):
+                while f"SIMNEW{idx:02d}" in used_hw:
                     idx += 1
                 hardware_id = f"SIMNEW{idx:02d}"
+            else:
+                hardware_id = hardware_id.strip()
+                if not re.fullmatch(r"SIM[A-Za-z0-9_-]{1,13}", hardware_id):
+                    raise ValueError("Custom hardware_id must start with SIM and be 4-16 [A-Za-z0-9_-] characters.")
+                if hardware_id in used_hw:
+                    raise ValueError(f"Hardware ID {hardware_id} is already in use.")
             suffix = abs(hash(hardware_id)) % 256
             mac = f"24:6F:28:53:{suffix:02X}:{(len(self.pending_nodes) + 17) % 256:02X}"
             node = PendingVirtualNode(
@@ -1235,10 +1265,12 @@ class SimulatorEngine:
                         anc = anchor_list[idx % len(anchor_list)]
                         w.anchor_id = anc.node_id
                         w.zone_code = anc.zone_code
-            for anc_id in list(self.anchors):
+                anchor_ids = list(self.anchors)
+                wearable_ids = list(self.wearables)
+            for anc_id in anchor_ids:
                 self.send_anchor_heartbeat(anc_id)
             self.send_gateway_heartbeat()
-            for w_id in list(self.wearables):
+            for w_id in wearable_ids:
                 self.send_wearable_telemetry(w_id)
             return {"scenario": name, "target": target_id}
 
@@ -1256,6 +1288,8 @@ class SimulatorEngine:
                 w.link_state = "TRANSITIONING"
                 w.hop = 1
                 w.rssi = -79
+                if next_anc is not None:
+                    next_anc.online = True
             self.send_wearable_telemetry(target_id)
             if next_anc is not None:
                 self.send_anchor_heartbeat(next_anc.node_id)
@@ -1274,6 +1308,8 @@ class SimulatorEngine:
             with self._lock:
                 w = self.wearables[target_id]
                 w.online = True
+                w.fault_env = False
+                w.fault_motion = False
                 w.fall_detected = True
                 if w.profile == "mq7_legacy":
                     w.co_ppm = 68.0
@@ -1349,13 +1385,14 @@ class SimulatorEngine:
 
     def start(self) -> None:
         with self._lock:
-            if self.running:
+            if self.running and self._thread is not None and self._thread.is_alive():
                 return
             self.running = True
             self._stop_event.clear()
-            self._wake_event.clear()
-            self._thread = threading.Thread(target=self._run_loop, name="compallette-sim-loop", daemon=True)
-            self._thread.start()
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._run_loop, name="compallette-sim-loop", daemon=True)
+                self._thread.start()
+        self._wake_event.set()
 
     def pause(self) -> None:
         with self._lock:

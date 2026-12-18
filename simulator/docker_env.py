@@ -29,7 +29,7 @@ def parse_dotenv(path: Path) -> dict[str, str]:
         key, val = line.split("=", 1)
         key = key.strip()
         val = val.strip()
-        quoted = re.match(r'^([\'"])(.*)\1(?:\s+#.*)?$', val)
+        quoted = re.match(r'^([\'"])(.*?)\1(?:\s+#.*)?$', val)
         if quoted:
             val = quoted.group(2)
         elif " #" in val:

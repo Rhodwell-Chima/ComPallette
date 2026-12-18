@@ -116,7 +116,10 @@ class HttpTransport:
             ctx.verify_mode = ssl.CERT_NONE
             return ctx
         if self.ca_cert and Path(self.ca_cert).is_file():
-            return ssl.create_default_context(cafile=self.ca_cert)
+            try:
+                return ssl.create_default_context(cafile=self.ca_cert)
+            except PermissionError as exc:
+                raise ssl.SSLError(f"Cannot read CA certificate {self.ca_cert}: permission denied") from exc
         return ssl.create_default_context()
 
     def _request(self, method: str, path: str, body: bytes | None = None, *, auth: bool = True) -> TransportResult:
@@ -175,10 +178,14 @@ class HttpTransport:
             )
         except ssl.SSLError as exc:
             elapsed = round((time.perf_counter() - started) * 1000.0, 2)
+            msg = str(exc)
+            hint = ""
+            if any(tok in msg.lower() for tok in ("verify_x509_strict", "key usage", "self-signed")):
+                hint = " (check CA extensions or enable 'Skip TLS verify' for demo certs)"
             return TransportResult(
                 ok=False,
                 status_code=0,
-                error=f"TLS verification error: {exc}",
+                error=f"TLS verification error: {msg}{hint}",
                 latency_ms=elapsed,
                 transport=self.name,
             )
@@ -255,6 +262,7 @@ class MqttTransport:
         self.on_command = on_command
         self.prefix = f"compallette/v1/gateways/{gateway_id}"
         self._lock = threading.Lock()
+        self._publish_lock = threading.Lock()
         self._connected = threading.Event()
         self._subscribed = threading.Event()
         self._receipts: queue.Queue[dict[str, Any]] = queue.Queue()
@@ -306,7 +314,12 @@ class MqttTransport:
             return
         if msg.topic.endswith("/commands"):
             if self.on_command is not None:
-                self.on_command(body)
+                threading.Thread(
+                    target=self.on_command,
+                    args=(body,),
+                    name="compallette-mqtt-cmd",
+                    daemon=True,
+                ).start()
             return
         if msg.topic.endswith("/receipts"):
             self._receipts.put(body)
@@ -323,35 +336,36 @@ class MqttTransport:
     def _publish_and_wait(self, channel: str, raw_bytes: bytes, matcher: Callable[[dict[str, Any]], bool]) -> TransportResult:
         started = time.perf_counter()
         try:
-            self.ensure_connected()
-            info = self._client.publish(f"{self.prefix}/{channel}", raw_bytes, qos=1, retain=False)
-            info.wait_for_publish(timeout=self.timeout)
-            deadline = time.monotonic() + self.timeout
-            requeue: list[dict[str, Any]] = []
-            try:
-                while time.monotonic() < deadline:
-                    remaining = max(0.05, deadline - time.monotonic())
-                    try:
-                        receipt = self._receipts.get(timeout=remaining)
-                    except queue.Empty:
-                        break
-                    if matcher(receipt):
-                        elapsed = round((time.perf_counter() - started) * 1000.0, 2)
-                        ok = receipt.get("status") == "ok"
-                        err = "" if ok else str(receipt.get("reason") or receipt.get("error") or "MQTT rejection")
-                        return TransportResult(
-                            ok=ok,
-                            status_code=200 if ok else 400,
-                            body=receipt,
-                            raw_text=json.dumps(receipt),
-                            error=err,
-                            latency_ms=elapsed,
-                            transport=self.name,
-                        )
-                    requeue.append(receipt)
-            finally:
-                for item in requeue:
-                    self._receipts.put(item)
+            with self._publish_lock:
+                self.ensure_connected()
+                info = self._client.publish(f"{self.prefix}/{channel}", raw_bytes, qos=1, retain=False)
+                info.wait_for_publish(timeout=self.timeout)
+                deadline = time.monotonic() + self.timeout
+                requeue: list[dict[str, Any]] = []
+                try:
+                    while time.monotonic() < deadline:
+                        remaining = max(0.05, deadline - time.monotonic())
+                        try:
+                            receipt = self._receipts.get(timeout=remaining)
+                        except queue.Empty:
+                            break
+                        if matcher(receipt):
+                            elapsed = round((time.perf_counter() - started) * 1000.0, 2)
+                            ok = receipt.get("status") == "ok"
+                            err = "" if ok else str(receipt.get("reason") or receipt.get("error") or "MQTT rejection")
+                            return TransportResult(
+                                ok=ok,
+                                status_code=200 if ok else 400,
+                                body=receipt,
+                                raw_text=json.dumps(receipt),
+                                error=err,
+                                latency_ms=elapsed,
+                                transport=self.name,
+                            )
+                        requeue.append(receipt)
+                finally:
+                    for item in requeue:
+                        self._receipts.put(item)
             elapsed = round((time.perf_counter() - started) * 1000.0, 2)
             return TransportResult(
                 ok=False,
@@ -397,16 +411,22 @@ class MqttTransport:
         digest = hashlib.sha256(payload_bytes).hexdigest()
         payload = json.loads(payload_bytes.decode("utf-8"))
         command_id = payload.get("command_id")
-        if not command_id and isinstance(payload.get("signed_body"), str):
+        expected_state = payload.get("state")
+        if (not command_id or not expected_state) and isinstance(payload.get("signed_body"), str):
             try:
-                command_id = json.loads(payload["signed_body"]).get("command_id")
+                signed_inner = json.loads(payload["signed_body"])
+                command_id = command_id or signed_inner.get("command_id")
+                expected_state = expected_state or signed_inner.get("state")
             except ValueError:
-                command_id = None
+                pass
 
         def matches(receipt: dict[str, Any]) -> bool:
             if receipt.get("status") == "rejected":
                 return receipt.get("frame_digest") == digest
-            return receipt.get("command_id") == command_id
+            return (
+                receipt.get("command_id") == command_id
+                and (expected_state is None or receipt.get("received_state") == expected_state)
+            )
 
         return self._publish_and_wait("results", payload_bytes, matches)
 

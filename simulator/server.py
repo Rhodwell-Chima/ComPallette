@@ -117,7 +117,7 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
 
         try:
             body = self._read_json_body()
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
 

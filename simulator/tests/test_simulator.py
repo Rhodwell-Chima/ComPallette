@@ -6,8 +6,11 @@ import ast
 import hashlib
 import hmac
 import json
+import sys
 import threading
+import types
 import unittest
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -36,7 +39,7 @@ from simulator.protocol import (
     verify_persistence_receipt,
 )
 from simulator.server import create_server
-from simulator.transports import HttpTransport, TransportResult
+from simulator.transports import HttpTransport, MqttTransport, TransportResult
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_PATH = ROOT / "tests" / "fixtures" / "operational-v3.json"
@@ -535,9 +538,133 @@ class EngineAndServerTests(unittest.TestCase):
                 with urllib.request.urlopen(f"{base}/", timeout=3) as resp:
                     html = resp.read().decode("utf-8")
                 self.assertIn("VIRTUAL ESP32 FLEET", html)
+
+                bad_req = urllib.request.Request(
+                    f"{base}/api/engine/config",
+                    data=b"[]",
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_req, timeout=3)
+                self.assertEqual(ctx.exception.code, 400)
+                ctx.exception.close()
             finally:
                 server.shutdown()
                 server.server_close()
+                engine.stop()
+
+    def test_pause_start_reuses_single_thread(self) -> None:
+        with TemporaryDirectory() as tmp:
+            profile, profile_path = _sample_profile(Path(tmp))
+            fake = FakeBackendTransport(profile)
+            engine = SimulatorEngine(
+                profile,
+                profile_path=profile_path,
+                project_root=Path(tmp),
+                transport_factory=lambda _cfg, _cb: fake,
+            )
+            try:
+                engine.start()
+                first_thread = engine._thread
+                self.assertIsNotNone(first_thread)
+                engine.pause()
+                engine.start()
+                self.assertIs(engine._thread, first_thread)
+                engine.pause()
+                engine.start()
+                self.assertIs(engine._thread, first_thread)
+            finally:
+                engine.stop()
+
+    def test_verify_persistence_receipt_handles_non_dict_proof_safely(self) -> None:
+        key = decode_key_hex(generate_device_key_hex())
+        inst = "22222222-2222-4222-8222-222222222222"
+        _, _, digest = build_alert_frame(
+            installation_id=inst,
+            hardware_id="SIMTAG01",
+            key_bytes=key,
+            sender_id="SIM-W01",
+            role="WEARABLE",
+            boot_nonce=generate_nonce(),
+            seq=9,
+            zone="SIM-PORTAL",
+            uptime_ms=4000,
+            captured_at_ms=1_800_000_000_000,
+            severity="CRITICAL",
+            code="PANIC_SOS",
+            details="Help",
+        )
+        encoded = "[]"
+        mac = hmac.new(key, encoded.encode("utf-8"), hashlib.sha256).hexdigest()
+        receipt = {
+            "status": "ok",
+            "installation_id": inst,
+            "node_id": "SIM-W01",
+            "event_type": "ALERT",
+            "seq": 9,
+            "body_digest": digest,
+            "persistence_receipt": {"hardware_id": "SIMTAG01", "signed_body": encoded, "mac": mac},
+        }
+        self.assertFalse(
+            verify_persistence_receipt(
+                receipt,
+                expected_installation=inst,
+                expected_hardware="SIMTAG01",
+                expected_sender="SIM-W01",
+                expected_event_type="ALERT",
+                expected_seq=9,
+                expected_body_digest=digest,
+                key_bytes=key,
+            )
+        )
+
+    def test_spawn_validation_wearable_sync_drift_and_emergency_fault_clear(self) -> None:
+        with TemporaryDirectory() as tmp:
+            profile, profile_path = _sample_profile(Path(tmp))
+            profile["anchors"][0]["hardware_id"] = "SIMNEW01"
+            fake = FakeBackendTransport(profile)
+            engine = SimulatorEngine(
+                profile,
+                profile_path=profile_path,
+                project_root=Path(tmp),
+                transport_factory=lambda _cfg, _cb: fake,
+            )
+            try:
+                # Skips SIMNEW01 already owned by virtual anchor
+                engine.spawn_pending_node()
+                self.assertNotIn("SIMNEW01", engine.pending_nodes)
+                self.assertIn("SIMNEW02", engine.pending_nodes)
+
+                with self.assertRaises(ValueError):
+                    engine.spawn_pending_node("BADHW01")
+                with self.assertRaises(ValueError):
+                    engine.spawn_pending_node("SIM" + "A" * 14)
+
+                # anchor_id change syncs zone_code; battery_v change updates battery_pct
+                engine.update_wearable("SIM-W01", {"anchor_id": "SIM-ANC-02", "battery_v": 3.60})
+                w1 = engine.wearables["SIM-W01"]
+                self.assertEqual(w1.zone_code, "SIM-STOPE")
+                self.assertEqual(w1.battery_pct, 50.0)
+
+                with self.assertRaises(ValueError):
+                    engine.update_wearable("SIM-W01", {"link_state": "BOGUS"})
+
+                # Battery drift measurably lowers battery_v across ticks
+                start_v = w1.battery_v
+                for _ in range(5):
+                    engine.send_wearable_telemetry("SIM-W01", apply_drift=True)
+                self.assertLess(w1.battery_v, start_v)
+
+                # underground_emergency clears prior fault_env so hazardous gas is transmitted
+                engine.update_wearable("SIM-W01", {"fault_env": True})
+                fake.events.clear()
+                engine.run_scenario("underground_emergency", node_id="SIM-W01")
+                telem = [e for e in fake.events if e["type"] == "TELEMETRY"][-1]
+                self.assertFalse(engine.wearables["SIM-W01"].fault_env)
+                self.assertIn("gas_res", telem["payload"])
+                self.assertLess(telem["payload"]["gas_res"], 10000.0)
+            finally:
                 engine.stop()
 
 
@@ -548,7 +675,7 @@ class DockerEnvTests(unittest.TestCase):
             env_path.write_bytes(
                 b"# comment\r\n"
                 b"ALLOWED_HOSTS=127.0.0.1,compallete.local\r\n"
-                b'SECRET_KEY="super-secret-value" # inline\r\n'
+                b'SECRET_KEY="super-secret-value" # "quoted inline comment"\r\n'
                 b"export HTTPS_CERT_DIR='./certs'\n"
             )
             parsed = parse_dotenv(env_path)
@@ -576,6 +703,68 @@ class DockerEnvTests(unittest.TestCase):
             ast.parse(script)
             self.assertIn(setting_stmt, script)
             self.assertLess(script.index(setting_stmt), script.index("django.setup()"))
+        self.assertIn('Q(hardware_id__startswith="SIM")', _TEARDOWN_SCRIPT)
+        self.assertIn("AssetCustody.objects.filter", _TEARDOWN_SCRIPT)
+        purge_section = _TEARDOWN_SCRIPT.split("    else:", 1)[1]
+        self.assertLess(
+            purge_section.index("IngestedEvent.objects.filter"),
+            purge_section.index("DeviceAssignment.objects.filter"),
+        )
+
+    def test_mqtt_on_message_dispatches_commands_off_network_thread(self) -> None:
+        paho_pkg = types.ModuleType("paho")
+        paho_mqtt = types.ModuleType("paho.mqtt")
+        paho_client_mod = types.ModuleType("paho.mqtt.client")
+
+        class _FakeClient:
+            def __init__(self, *args, **kwargs):
+                self.on_connect = None
+                self.on_disconnect = None
+                self.on_subscribe = None
+                self.on_message = None
+
+            def username_pw_set(self, *args, **kwargs):
+                return None
+
+            def tls_set(self, *args, **kwargs):
+                return None
+
+            def tls_insecure_set(self, *args, **kwargs):
+                return None
+
+        paho_client_mod.Client = _FakeClient
+        paho_client_mod.MQTTv311 = 4
+        paho_mqtt.client = paho_client_mod
+        paho_pkg.mqtt = paho_mqtt
+
+        done = threading.Event()
+        observed: list[tuple[int, dict]] = []
+
+        def on_cmd(body: dict) -> None:
+            observed.append((threading.get_ident(), body))
+            done.set()
+
+        with patch.dict(
+            sys.modules,
+            {"paho": paho_pkg, "paho.mqtt": paho_mqtt, "paho.mqtt.client": paho_client_mod},
+        ):
+            tr = MqttTransport(
+                host="compallete.local",
+                port=8883,
+                gateway_id="GW-SIM-01",
+                gateway_credential="cred",
+                on_command=on_cmd,
+            )
+            caller_tid = threading.get_ident()
+            msg = types.SimpleNamespace(
+                topic="compallette/v1/gateways/GW-SIM-01/commands",
+                payload=b'{"command_id":"abc"}',
+            )
+            tr._on_message(tr._client, None, msg)
+            self.assertTrue(done.wait(timeout=2.0))
+            self.assertEqual(len(observed), 1)
+            self.assertNotEqual(observed[0][0], caller_tid)
+            self.assertEqual(observed[0][1], {"command_id": "abc"})
 
     def test_http_transport_routed_loopback_headers(self) -> None:
         seen: list[dict] = []

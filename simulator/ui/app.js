@@ -6,6 +6,8 @@
     clearedBeforeId: 0,
     selectedLogId: null,
     isEditing: false,
+    targetSig: '',
+    logRenderSig: '',
   };
 
   const $ = id => document.getElementById(id);
@@ -102,12 +104,16 @@
       `Priority Q: ${q.priority_count}/${q.priority_capacity} (${q.priority_bytes} B) · Discarded: ${q.routine_discarded}`;
 
     const targetSel = $('select-scenario-target');
-    const prevTarget = targetSel.value;
-    targetSel.innerHTML = d.wearables
-      .map(w => `<option value="${escapeHtml(w.node_id)}">${escapeHtml(w.node_id)} · ${escapeHtml(w.personnel_name)}</option>`)
-      .join('');
-    if (prevTarget && d.wearables.some(w => w.node_id === prevTarget)) {
-      targetSel.value = prevTarget;
+    const targetSig = d.wearables.map(w => `${w.node_id}|${w.personnel_name}`).join(';');
+    if (document.activeElement !== targetSel && targetSig !== state.targetSig) {
+      const prevTarget = targetSel.value;
+      targetSel.innerHTML = d.wearables
+        .map(w => `<option value="${escapeHtml(w.node_id)}">${escapeHtml(w.node_id)} · ${escapeHtml(w.personnel_name)}</option>`)
+        .join('');
+      if (prevTarget && d.wearables.some(w => w.node_id === prevTarget)) {
+        targetSel.value = prevTarget;
+      }
+      state.targetSig = targetSig;
     }
   }
 
@@ -301,19 +307,25 @@
       .reverse();
 
     const list = $('log-list');
-    list.innerHTML = filtered.map(l => {
-      const badgeCls = l.queued && !l.ok ? 'is-paused' : l.ok ? 'is-ok' : 'is-err';
-      const statusText = l.queued && !l.ok ? 'BUFFERED' : l.ok ? `${l.status_code} ${l.receipt_verified ? 'Proof ✓' : 'OK'}` : `ERR ${l.status_code}`;
-      return `
-        <div class="log-row ${l.id === state.selectedLogId ? 'is-selected' : ''}" data-log-id="${l.id}">
-          <div class="log-row-top">
-            <span><strong>${escapeHtml(l.event_type)}</strong> · <span class="mono">${escapeHtml(l.sender_id)}</span> #${l.seq}</span>
-            <span class="status-badge ${badgeCls}">${escapeHtml(statusText)}</span>
+    const logSig = `${filter}|${state.selectedLogId ?? ''}|${filtered.map(l => `${l.id}:${l.ok}:${l.queued}`).join(',')}`;
+    if (logSig !== state.logRenderSig) {
+      const prevScroll = list.scrollTop;
+      list.innerHTML = filtered.map(l => {
+        const badgeCls = l.queued && !l.ok ? 'is-paused' : l.ok ? 'is-ok' : 'is-err';
+        const statusText = l.queued && !l.ok ? 'BUFFERED' : l.ok ? `${l.status_code} ${l.receipt_verified ? 'Proof ✓' : 'OK'}` : `ERR ${l.status_code}`;
+        return `
+          <div class="log-row ${l.id === state.selectedLogId ? 'is-selected' : ''}" data-log-id="${l.id}">
+            <div class="log-row-top">
+              <span><strong>${escapeHtml(l.event_type)}</strong> · <span class="mono">${escapeHtml(l.sender_id)}</span> #${l.seq}</span>
+              <span class="status-badge ${badgeCls}">${escapeHtml(statusText)}</span>
+            </div>
+            <div class="log-row-sub">${escapeHtml(l.summary || l.error || '')} ${l.latency_ms ? `(${l.latency_ms} ms)` : ''}</div>
           </div>
-          <div class="log-row-sub">${escapeHtml(l.summary || l.error || '')} ${l.latency_ms ? `(${l.latency_ms} ms)` : ''}</div>
-        </div>
-      `;
-    }).join('') || `<div class="log-row muted">No wire events matching filter yet.</div>`;
+        `;
+      }).join('') || `<div class="log-row muted">No wire events matching filter yet.</div>`;
+      list.scrollTop = prevScroll;
+      state.logRenderSig = logSig;
+    }
 
     if (state.selectedLogId !== null) {
       const found = state.logs.find(l => l.id === state.selectedLogId);
@@ -472,10 +484,15 @@
   });
 
   const wearablesGrid = $('wearables-grid');
-  wearablesGrid.addEventListener('focusin', () => { state.isEditing = true; });
+  wearablesGrid.addEventListener('focusin', ev => {
+    if (ev.target.matches('input:not([type="checkbox"]), select')) {
+      state.isEditing = true;
+    }
+  });
   wearablesGrid.addEventListener('focusout', () => {
     setTimeout(() => {
-      if (!wearablesGrid.contains(document.activeElement)) {
+      const active = document.activeElement;
+      if (!active || !wearablesGrid.contains(active) || !active.matches('input:not([type="checkbox"]), select')) {
         state.isEditing = false;
       }
     }, 100);
@@ -490,7 +507,15 @@
         const val = target.dataset.wField === 'hop' ? Number(target.value) : target.value;
         await api('POST', `/api/wearables/${encodeURIComponent(id)}/update`, { [target.dataset.wField]: val });
       } else if (target.dataset.wNum) {
-        await api('POST', `/api/wearables/${encodeURIComponent(id)}/update`, { [target.dataset.wNum]: Number(target.value) });
+        const rawVal = target.value.trim();
+        const parsedVal = Number(rawVal);
+        if (!rawVal || !Number.isFinite(parsedVal)) {
+          showToast('Enter a valid numeric value.');
+          state.isEditing = false;
+          await refreshAll();
+          return;
+        }
+        await api('POST', `/api/wearables/${encodeURIComponent(id)}/update`, { [target.dataset.wNum]: parsedVal });
       } else if (target.dataset.wChk) {
         await api('POST', `/api/wearables/${encodeURIComponent(id)}/update`, { [target.dataset.wChk]: Boolean(target.checked) });
       }
@@ -502,6 +527,7 @@
   wearablesGrid.addEventListener('click', async ev => {
     const onBtn = ev.target.closest('[data-w-online]');
     if (onBtn) {
+      state.isEditing = false;
       try {
         await api('POST', `/api/wearables/${encodeURIComponent(onBtn.dataset.wOnline)}/update`, {
           online: onBtn.dataset.val === '1',
@@ -512,6 +538,7 @@
     }
     const actBtn = ev.target.closest('[data-w-act]');
     if (actBtn) {
+      state.isEditing = false;
       try {
         await api('POST', `/api/wearables/${encodeURIComponent(actBtn.dataset.id)}/action`, {
           action: actBtn.dataset.wAct,
