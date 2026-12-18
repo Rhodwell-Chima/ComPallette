@@ -123,6 +123,10 @@ bool PriorityStore::recover() {
     if (!fs.read(file, record, Header + MaxFrameBytes)) { ioFailure(); return; }
     const auto decoded = decode(record, entry, wire);
     if (decoded == Decoded::HashFailure) { ioFailure(); return; }
+    const auto existing = std::find_if(previous.begin(), previous.end(), [&](const Entry& old) {
+      return same(old.identity, entry.identity);
+    });
+    if (existing != previous.end()) entry.deferral = existing->deferral;
     previous.erase(std::remove_if(previous.begin(), previous.end(), [&](const Entry& old) {
       return path(old.identity) == file;
     }), previous.end());
@@ -215,6 +219,38 @@ bool PriorityStore::peek(Entry& entry, std::string& wire) {
   }
   return false;
 }
+bool PriorityStore::peekReady(Entry& entry, std::string& wire, uint32_t now) {
+  if (!initialized) return false;
+  if (recoveryNeeded) recover();
+  size_t i = 0, remaining = entries.size();
+  while (remaining > 0 && i < entries.size()) {
+    --remaining;
+    if (entries[i].deferral.coolingDown(now)) {
+      ++i;
+      continue;
+    }
+    entries[i].deferral.clearIfExpired(now);
+    std::string record;
+    const Entry candidate = entries[i];
+    if (!fs.read(path(candidate.identity), record, Header + MaxFrameBytes)) {
+      ioFailure();
+      std::rotate(entries.begin() + i, entries.begin() + i + 1, entries.end());
+      continue;
+    }
+    const auto decoded = decode(record, entry, wire);
+    if (decoded == Decoded::HashFailure) {
+      ioFailure();
+      std::rotate(entries.begin() + i, entries.begin() + i + 1, entries.end());
+      continue;
+    }
+    if (decoded == Decoded::Valid && same(candidate.identity, entry.identity)) {
+      entry.deferral = candidate.deferral;
+      return true;
+    }
+    increment(corrupt); failed = true; entries.erase(entries.begin() + i);
+  }
+  return false;
+}
 bool PriorityStore::erase(const Identity& id) {
   const auto found = std::find_if(entries.begin(), entries.end(), [&](const Entry& e) { return same(e.identity, id); });
   if (found == entries.end()) return false;
@@ -243,6 +279,26 @@ void PriorityStore::defer(const Identity& id) {
     return same(entry.identity, id);
   });
   if (found != entries.end()) std::rotate(found, found + 1, entries.end());
+}
+void PriorityStore::defer(const Identity& id, uint32_t now, DeliveryDeferral::Reason reason) {
+  if (recoveryNeeded) recover();
+  const auto found = std::find_if(entries.begin(), entries.end(), [&](const Entry& entry) {
+    return same(entry.identity, id);
+  });
+  if (found != entries.end()) {
+    found->deferral.arm(now, reason);
+    std::rotate(found, found + 1, entries.end());
+  }
+}
+void PriorityStore::clearTransientDeferrals() {
+  for (auto& entry : entries) entry.deferral.clearIfTransient();
+}
+size_t PriorityStore::deferredCount(uint32_t now) const {
+  size_t count = 0;
+  for (const auto& entry : entries) {
+    if (entry.deferral.coolingDown(now)) ++count;
+  }
+  return count;
 }
 size_t PriorityStore::bytes() const {
   size_t total = 0; for (const auto& entry : entries) total += Header + entry.wireBytes; return total;

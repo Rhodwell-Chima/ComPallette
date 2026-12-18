@@ -737,6 +737,60 @@ void confirmedCleanupDefersWithoutBlockingOtherEvents() {
   }
 }
 
+void deferralSkipsFlashReadsAllowsFallthroughAndSurvivesRecovery() {
+  Image image; MemoryStorage fs(image); PriorityStore store(fs, checksum);
+  CHECK(store.begin(Installation, MaxEvents));
+  const auto first = identity(1), second = identity(2);
+  CHECK(store.put(first, wire(128, 'a')) == Stored);
+  CHECK(store.put(second, wire(128, 'b')) == Stored);
+
+  // 1) Deferring first with RetryableRejection skips it without flash reads and serves second.
+  store.defer(first, 1000, DeliveryDeferral::Reason::RetryableRejection); // 10s cooldown -> until 11000
+  CHECK(store.deferredCount(1000) == 1);
+  const size_t writesBeforeDup = image.writes;
+  CHECK(store.put(first, wire(128, 'a')) == Duplicate);
+  CHECK(image.writes == writesBeforeDup); // Zero flash writes on duplicate.
+  Entry picked; std::string loaded;
+  CHECK(store.peekReady(picked, loaded, 1000));
+  CHECK(!std::strcmp(picked.identity.key, second.key));
+
+  // 2) Deferring second leaves all entries cooling down -> peekReady returns false with ZERO flash reads.
+  store.defer(second, 1000, DeliveryDeferral::Reason::PermanentRejection); // 60s cooldown -> until 61000
+  CHECK(store.deferredCount(5000) == 2);
+  const size_t readsBeforeSkip = image.reads;
+  CHECK(!store.peekReady(picked, loaded, 5000));
+  CHECK(image.reads == readsBeforeSkip);
+
+  // 3) Transient recovery after I/O failure MUST preserve RAM deferral state.
+  store.defer(first, 5000, DeliveryDeferral::Reason::Timeout); // 15s transient timeout -> until 20000
+  image.failedReadPath = eventPath(second);
+  image.remainingReadFailures = 1;
+  CHECK(store.peek(picked, loaded)); // second fails read -> sets recoveryNeeded = true, then first succeeds.
+  CHECK(store.recoveryPending());
+  CHECK(store.peekReady(picked, loaded, 20000)); // Triggers recover(), then first is ready at 20000 while second stays deferred until 61000.
+  CHECK(!std::strcmp(picked.identity.key, first.key));
+  // Verify second is STILL cooling down after recover() at t=20000.
+  store.defer(first, 20000, DeliveryDeferral::Reason::PermanentRejection);
+  const size_t readsAfterRecover = image.reads;
+  CHECK(!store.peekReady(picked, loaded, 30000));
+  CHECK(image.reads == readsAfterRecover);
+
+  // 4) clearTransientDeferrals clears Timeout only, preserving Rejection deferrals.
+  store.defer(first, 30000, DeliveryDeferral::Reason::Timeout);
+  store.clearTransientDeferrals();
+  CHECK(store.deferredCount(30000) == 1); // Only second (PermanentRejection) remains deferred.
+  CHECK(store.peekReady(picked, loaded, 30000));
+  CHECK(!std::strcmp(picked.identity.key, first.key));
+  CHECK(image.files.count(eventPath(first)) == 1 && image.files.count(eventPath(second)) == 1);
+
+  // 5) UINT32_MAX wrap-safe cooldown.
+  CHECK(store.erase(second));
+  const uint32_t nearMax = UINT32_MAX - 2000;
+  store.defer(first, nearMax, DeliveryDeferral::Reason::RetryableRejection);
+  CHECK(store.deferredCount(uint32_t(nearMax + 9999)) == 1);
+  CHECK(store.deferredCount(uint32_t(nearMax + 10000)) == 0);
+}
+
 int main() {
   const std::vector<std::pair<const char*, std::function<void()>>> tests = {
     {"roundtrip/exact duplicate/conflict", roundtripAndDuplicate},
@@ -766,6 +820,7 @@ int main() {
     {"transient checksum failure is not corrupt data", transientChecksumFailureIsNotCorruption},
     {"filesystem info query failures never wrap free-space arithmetic", filesystemQueryFailuresNeverUnderflowAdmission},
     {"confirmed cleanup failure preserves bytes and permits other delivery", confirmedCleanupDefersWithoutBlockingOtherEvents},
+    {"deferral skips flash reads, enables fallthrough, and survives recovery", deferralSkipsFlashReadsAllowsFallthroughAndSurvivesRecovery},
   };
   size_t failed = 0;
   for (const auto& test : tests) {

@@ -1223,6 +1223,9 @@ void handleSerialCLI() {
                         unsigned(buf.corruptCount()), unsigned(buf.foreignCount()));
           Serial.printf("  Queued Packets : %u (Priority: %u | Standard: %u)\n",
                         buf.count(), buf.getPriorityCount(), buf.getStandardCount());
+          const uint32_t nowMs = millis();
+          Serial.printf("  Deferred (now) : Priority: %u | Standard: %u\n",
+                        unsigned(buf.deferredPriorityCount(nowMs)), unsigned(buf.deferredStandardCount(nowMs)));
           Serial.printf("  Total Flushed  : %u\n", buf.getTotalFlushed());
           Serial.printf("  Losses (boot)  : %u; prior boot history unavailable\n", buf.getTotalDropped());
           Serial.printf("  Routine (boot) : coalesced=%u stale_discarded=%u rejected=%u (capacity=%u memory=%u invalid=%u)\n",

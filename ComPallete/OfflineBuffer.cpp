@@ -106,6 +106,20 @@ bool OfflineBuffer::peek(BufferedItem& out) {
   }
   m_peeked = out; return true;
 }
+bool OfflineBuffer::peekReady(BufferedItem& out, uint32_t now) {
+  if (m_cutoverBlocked) return false;
+  Retention::Entry entry; std::string wire;
+  if (m_store.peekReady(entry, wire, now)) {
+    out = {}; out.rawJson = wire.c_str(); out.type = MessageType(entry.identity.type);
+    out.isPriority = true; out.retainedIdentity = entry.identity;
+  } else {
+    Routine::Item routine;
+    if (!m_routine.peekReady(routine, now)) return false;
+    out = {}; out.rawJson = routine.raw.c_str(); out.type = MessageType(routine.identity.type);
+    out.routineToken = routine.token;
+  }
+  m_peeked = out; return true;
+}
 bool OfflineBuffer::removeExact(const BufferedItem& item) {
   if (item.isPriority) {
     if (!m_store.erase(item.retainedIdentity)) return false;
@@ -122,8 +136,31 @@ bool OfflineBuffer::completePersisted(const BufferedItem& item) {
   // A confirmed remote event no longer occupies the network inflight slot.
   // Preserve its file on cleanup error and retry it after other retained work.
   // Recovery skips confirmed corruption without erasing that evidence.
-  m_store.defer(item.retainedIdentity);
+  m_store.defer(item.retainedIdentity, millis(), DeliveryDeferral::Reason::Timeout);
   return false;
+}
+void OfflineBuffer::handleRejected(const BufferedItem& item, uint32_t now, bool retryable) {
+  if (item.isPriority) {
+    m_store.defer(item.retainedIdentity, now,
+      retryable ? DeliveryDeferral::Reason::RetryableRejection : DeliveryDeferral::Reason::PermanentRejection);
+    return;
+  }
+  if (retryable) {
+    m_routine.defer(item.routineToken, now, DeliveryDeferral::Reason::RetryableRejection);
+  } else {
+    m_routine.discardRejected(item.routineToken);
+  }
+}
+void OfflineBuffer::deferTimeout(const BufferedItem& item, uint32_t now) {
+  if (item.isPriority) {
+    m_store.defer(item.retainedIdentity, now, DeliveryDeferral::Reason::Timeout);
+  } else {
+    m_routine.defer(item.routineToken, now, DeliveryDeferral::Reason::Timeout);
+  }
+}
+void OfflineBuffer::clearTransientDeferrals() {
+  m_store.clearTransientDeferrals();
+  m_routine.clearTransientDeferrals();
 }
 bool OfflineBuffer::hasPriorityKey(const char* key) const {
   if (!key) return false;

@@ -266,6 +266,60 @@ void countersSaturateWithoutWrap() {
     CHECK(exhausted.put(id(1), {1, 0}, Traffic::Wearable, "x") == Result::GenerationExhausted);
   CHECK(exhausted.counters().generationRejected == UINT32_MAX);
 }
+
+void deferralFallthroughCoalescingAndControlCap() {
+  RoutineStore store;
+  CHECK(store.put(id(1, 9), {1, 0}, Traffic::Control, "ctrl-1") == Result::Stored);
+  CHECK(store.put(id(2, 2), {1, 0}, Traffic::Wearable, "wear-1") == Result::Stored);
+  CHECK(store.put(id(3, 1), {1, 0}, Traffic::Infrastructure, "gw-hb-1") == Result::Stored);
+
+  Item picked;
+  CHECK(store.peekReady(picked, 1000) && picked.raw == "ctrl-1");
+  const Token ctrlToken = picked.token;
+  // Deferring ctrl-1 falls through to wear-1; deferring wear-1 falls through to gw-hb-1.
+  CHECK(store.defer(ctrlToken, 1000, DeliveryDeferral::Reason::RetryableRejection)); // 10s
+  CHECK(store.deferredControlCount(1000) == 1);
+  CHECK(store.peekReady(picked, 1000) && picked.raw == "wear-1");
+  const Token wearToken = picked.token;
+  CHECK(store.defer(wearToken, 1000, DeliveryDeferral::Reason::RetryableRejection)); // 10s
+  CHECK(store.deferredRoutineCount(1000) == 1);
+  CHECK(store.peekReady(picked, 1000) && picked.raw == "gw-hb-1");
+
+  // Coalescing wear-1 preserves active deferral while updating payload/token.
+  CHECK(store.put(id(2, 2), {2, 0}, Traffic::Wearable, "wear-2") == Result::Replaced);
+  CHECK(!store.defer(wearToken, 2000, DeliveryDeferral::Reason::Timeout)); // Stale token ignored.
+  CHECK(!store.discardRejected(wearToken)); // Stale token cannot delete newer replacement.
+  CHECK(store.deferredRoutineCount(2000) == 1); // Coalesced replacement keeps cooldown.
+  CHECK(store.peekReady(picked, 2000) && picked.raw == "gw-hb-1");
+
+  // Permanent rejection discards exact token cleanly.
+  CHECK(store.discardRejected(picked.token));
+  CHECK(store.counters().manualDiscarded == 1);
+  CHECK(!store.peekReady(picked, 5000)); // ctrl-1 and wear-2 both cooling down until 11000.
+
+  // At t=11000 both become ready; ctrl-1 wins Control-first priority.
+  CHECK(store.peekReady(picked, 11000) && picked.raw == "ctrl-1");
+  CHECK(store.peekReady(picked, 11000) && picked.raw == "ctrl-1");
+
+  // Escalate ctrl-1 across MaxDeferredControlAttempts (7) RetryableRejections -> auto-evicted.
+  for (uint8_t step = 2; step < MaxDeferredControlAttempts; ++step) {
+    CHECK(store.defer(ctrlToken, 11000 + step, DeliveryDeferral::Reason::RetryableRejection));
+    CHECK(store.contains(ctrlToken));
+  }
+  CHECK(store.defer(ctrlToken, 20000, DeliveryDeferral::Reason::RetryableRejection));
+  CHECK(!store.contains(ctrlToken) && store.controlCount() == 0 && store.controlRejected() == 1);
+
+  // clearTransientDeferrals clears Timeout without touching RetryableRejection.
+  CHECK(store.put(id(4, 1), {1, 0}, Traffic::Infrastructure, "gw-hb-2") == Result::Stored);
+  CHECK(store.peekReady(picked, 20000) && picked.raw == "wear-2");
+  const Token wear2 = picked.token;
+  CHECK(store.defer(wear2, 20000, DeliveryDeferral::Reason::RetryableRejection));
+  CHECK(store.peekReady(picked, 20000) && picked.raw == "gw-hb-2");
+  CHECK(store.defer(picked.token, 20000, DeliveryDeferral::Reason::Timeout));
+  store.clearTransientDeferrals();
+  CHECK(store.deferredRoutineCount(20000) == 1);
+  CHECK(store.peekReady(picked, 20000) && picked.raw == "gw-hb-2");
+}
 }
 
 int main() {
@@ -281,6 +335,7 @@ int main() {
     {"clear preserves counters and token generation", clearPreservesCountersAndTokenGeneration},
     {"generation exhaustion rejects without token reuse", generationExhaustionFailsClosed},
     {"all loss counters saturate at uint32 maximum", countersSaturateWithoutWrap},
+    {"deferral fallthrough, coalescing preservation, and control cap", deferralFallthroughCoalescingAndControlCap},
   };
   size_t failed = 0;
   for (const auto& test : tests) {

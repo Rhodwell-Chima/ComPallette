@@ -19,11 +19,19 @@ public:
   bool begin(size_t maxRamItems = BUFFER_MAX_RAM_ITEMS, size_t maxFlashItems = BUFFER_MAX_FLASH_ITEMS);
   bool push(const String&, MessageType, bool priority);
   bool peek(BufferedItem&);
+  bool peekReady(BufferedItem&, uint32_t now);
   bool pop(); // Compatibility only; asynchronous callers must use removeExact.
   bool removeExact(const BufferedItem&);
   // Call only after matching an authorized backend persistence receipt.
   // False means local cleanup remains queued/degraded, not database rollback.
   bool completePersisted(const BufferedItem&);
+  void handleRejected(const BufferedItem&, uint32_t now, bool retryable);
+  void deferTimeout(const BufferedItem&, uint32_t now);
+  void clearTransientDeferrals();
+  size_t deferredPriorityCount(uint32_t now) const { return m_store.deferredCount(now); }
+  size_t deferredStandardCount(uint32_t now) const {
+    return m_routine.deferredRoutineCount(now) + m_routine.deferredControlCount(now);
+  }
   size_t count() const { return m_store.count() + m_routine.count(); }
   size_t getPriorityCount() const { return m_store.count(); }
   size_t getStandardCount() const { return m_routine.count(); }

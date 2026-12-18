@@ -5,6 +5,7 @@
 #include "DeviceTrust.h"
 #include "Logging.h"
 #include "NodeConfigManager.h"
+#include "WireAuthentication.h"
 
 static const char* const MQTT_TAG = "CP_MQTT";
 
@@ -12,9 +13,25 @@ bool MqttUplink::stop() {
   if (client && esp_mqtt_client_destroy(client) != ESP_OK) return false;
   client = nullptr;
   connected = false;
+  reconnected.store(false, std::memory_order_relaxed);
+  inflight.reset();
   if (incoming) vQueueDelete(incoming);
   incoming = nullptr;
   return true;
+}
+
+bool MqttUplink::buildMqttFrame(const BufferedItem& item, String& topic, String& body) const {
+  if (item.type == MSG_COMMAND_RESULT) {
+    StaticJsonDocument<3072> packet;
+    if (deserializeJson(packet, item.rawJson) || !packet["payload"].is<JsonObject>()) return false;
+    body = "";
+    serializeJson(packet["payload"], body);
+    topic = prefix + "/results";
+    return body.length() > 0;
+  }
+  topic = prefix + "/events";
+  body = item.rawJson;
+  return body.length() > 0;
 }
 
 bool MqttUplink::begin(const String& uri, const String& gateway, const String& credential) {
@@ -64,6 +81,7 @@ void MqttUplink::event(void* arg, esp_event_base_t, int32_t, void* data) {
 void MqttUplink::receive(esp_mqtt_event_handle_t evt) {
   if (evt->event_id == MQTT_EVENT_CONNECTED) {
     connected = true;
+    reconnected.store(true, std::memory_order_relaxed);
     esp_mqtt_client_subscribe(client, (prefix + "/receipts").c_str(), 1);
     esp_mqtt_client_subscribe(client, (prefix + "/commands").c_str(), 1);
   } else if (evt->event_id == MQTT_EVENT_DISCONNECTED) {
@@ -95,6 +113,10 @@ void MqttUplink::receive(esp_mqtt_event_handle_t evt) {
 
 void MqttUplink::update(OfflineBuffer& buffer, std::function<void(const String&)> downlink) {
   if (!client || !incoming) return;
+  if (reconnected.exchange(false, std::memory_order_relaxed)) {
+    buffer.clearTransientDeferrals();
+    inflight.resetAttempts();
+  }
   if (ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_WARN) {
     const bool brokerConnected = isConnected();
     if (brokerConnected != reportedConnected) {
@@ -128,20 +150,41 @@ void MqttUplink::update(OfflineBuffer& buffer, std::function<void(const String&)
       continue;
     }
     if (String(incomingMessage.topic).endsWith("/receipts")) {
+      if (strcmp(message["status"] | "", "rejected") == 0) {
+        const bool matched = inflight.reject(message.as<JsonVariantConst>(),
+          [](JsonVariantConst proof, const InflightFrame& sent) {
+            return InflightReceipts::rejectionMatches(proof["status"] | "", proof["installation_id"] | "",
+              proof["frame_digest"] | "", DeviceTrust::installation(), sent.publishedDigest);
+          }, [&](const InflightFrame& sent) {
+            const bool retryable = message["retryable"].is<bool>() ? message["retryable"].as<bool>() : true;
+            buffer.handleRejected(sent.item, millis(), retryable);
+            static DiagnosticInterval<ARDUHAL_LOG_LEVEL_WARN> rejectedLog;
+            if (rejectedLog.ready()) {
+              ESP_LOGW(MQTT_TAG, "Backend rejected frame; reason=%s retryable=%u type=%u",
+                       message["reason"] | "UNKNOWN", static_cast<unsigned>(retryable),
+                       static_cast<unsigned>(sent.item.type));
+            }
+          });
+        if (!matched) {
+          static DiagnosticInterval<ARDUHAL_LOG_LEVEL_WARN> rejectMismatchLog;
+          if (rejectMismatchLog.ready()) ESP_LOGW(MQTT_TAG, "Rejection notice did not match the inflight event");
+        }
+        continue;
+      }
       const bool matched = inflight.accept(message.as<JsonVariantConst>(),
-        [](JsonVariantConst proof, const BufferedItem& sent) {
-          StaticJsonDocument<2048> eventJson;
-          if (!inspectWirePacket(sent.rawJson, eventJson)) return false;
-          if (eventJson["type"] == "COMMAND_RESULT") {
+        [](JsonVariantConst proof, const InflightFrame& sent) {
+          if (sent.item.type == MSG_COMMAND_RESULT) {
+            StaticJsonDocument<3072> eventJson;
+            if (!inspectWirePacket(sent.item.rawJson, eventJson)) return false;
             return InflightReceipts::commandResultMatches(proof["status"] | "", proof["command_id"] | "",
               proof["received_state"] | "", eventJson["payload"]["command_id"] | "",
               eventJson["payload"]["state"] | "");
           }
-          return matchesBackendPersistenceReceipt(proof, sent.rawJson);
-        }, [&](const BufferedItem& sent) {
+          return matchesBackendPersistenceReceipt(proof, sent.item.rawJson);
+        }, [&](const InflightFrame& sent) {
           // Preserve the nested signed_body/MAC verbatim. Re-serializing the
           // wrapper does not re-sign or alter the origin's signed UTF-8 bytes.
-          if (sent.isPriority && message["persistence_receipt"].is<JsonObject>() && downlink) {
+          if (sent.item.isPriority && message["persistence_receipt"].is<JsonObject>() && downlink) {
             String proof; serializeJson(message["persistence_receipt"], proof); downlink(proof);
           }
           if (message["control"].is<JsonObject>() && downlink) {
@@ -150,7 +193,7 @@ void MqttUplink::update(OfflineBuffer& buffer, std::function<void(const String&)
           // False means priority cleanup was deferred with its file preserved;
           // it never revokes the verified remote persistence proof. Already
           // coalesced routine tokens complete without deleting their replacement.
-          buffer.completePersisted(sent);
+          buffer.completePersisted(sent.item);
         });
       if (matched) {
         static DiagnosticInterval<ARDUHAL_LOG_LEVEL_DEBUG> receiptLog;
@@ -160,7 +203,12 @@ void MqttUplink::update(OfflineBuffer& buffer, std::function<void(const String&)
         if (mismatchLog.ready()) ESP_LOGW(MQTT_TAG, "Persistence receipt did not match the inflight event");
       }
     } else if (String(incomingMessage.topic).endsWith("/commands")) {
-      if (!message["signed_body"].is<const char*>() || !message["mac"].is<const char*>()) continue;
+      const char* cmdId = message["command_id"] | "";
+      const char* targetNodeId = message["node_id"] | "";
+      const size_t targetLen = strlen(targetNodeId);
+      if (!message["signed_body"].is<const char*>() || !message["mac"].is<const char*>()
+          || !message["command_id"].is<const char*>() || strlen(cmdId) != 36
+          || !message["node_id"].is<const char*>() || targetLen == 0 || targetLen > 32) continue;
       StaticJsonDocument<1024> receipt;
       const uint32_t sequence = nodeConfigManager.nextSequence();
       if (!sequence) continue;
@@ -171,8 +219,8 @@ void MqttUplink::update(OfflineBuffer& buffer, std::function<void(const String&)
       JsonObject payload = receipt["payload"].to<JsonObject>();
       payload["installation_id"] = DeviceTrust::installation();
       payload["kind"] = "GATEWAY_RECEIPT";
-      payload["command_id"] = message["command_id"];
-      payload["node_id"] = message["node_id"];
+      payload["command_id"] = cmdId;
+      payload["node_id"] = targetNodeId;
       payload["state"] = "GATEWAY_RECEIVED";
       String raw; serializeJson(receipt, raw);
       if (!buffer.push(raw, MSG_COMMAND_RESULT, true)) continue;
@@ -180,22 +228,38 @@ void MqttUplink::update(OfflineBuffer& buffer, std::function<void(const String&)
     }
   }
   if (!connected) return;
+  const uint32_t now = millis();
+  inflight.yield(now, [&](const InflightFrame& sent) {
+    buffer.deferTimeout(sent.item, now);
+    static DiagnosticInterval<ARDUHAL_LOG_LEVEL_WARN> timeoutLog;
+    if (timeoutLog.ready()) {
+      ESP_LOGW(MQTT_TAG, "Deferred unacknowledged frame after timeout; type=%u",
+               static_cast<unsigned>(sent.item.type));
+    }
+  });
   if (!inflight.current()) {
     BufferedItem item;
-    if (!buffer.peek(item)) return;
-    inflight.start(std::move(item));
+    if (!buffer.peekReady(item, now)) return;
+    InflightFrame frame;
+    frame.item = std::move(item);
+    String topic, body;
+    if (!buildMqttFrame(frame.item, topic, body)
+        || !WireAuthentication::sha256(body.c_str(), body.length(), frame.publishedDigest)) {
+      buffer.handleRejected(frame.item, now, false);
+      return;
+    }
+    inflight.start(std::move(frame));
   }
-  if (!inflight.ready(millis())) return;
-  const BufferedItem& item = *inflight.current();
-  StaticJsonDocument<2048> packet;
-  if (deserializeJson(packet, item.rawJson)) return;
-  String body = item.rawJson;
-  String topic = prefix + "/events";
-  if (packet["type"] == "COMMAND_RESULT") {
-    body = ""; serializeJson(packet["payload"], body); topic = prefix + "/results";
+  if (!inflight.ready(now)) return;
+  String topic, body;
+  if (!buildMqttFrame(inflight.current()->item, topic, body)) {
+    const BufferedItem invalid = inflight.current()->item;
+    inflight.reset();
+    buffer.handleRejected(invalid, now, false);
+    return;
   }
   const int messageId = esp_mqtt_client_enqueue(client, topic.c_str(), body.c_str(), body.length(), 1, 0, true);
-  inflight.attempted(millis());
+  inflight.attempted(now);
   if (messageId >= 0) {
     static DiagnosticInterval<ARDUHAL_LOG_LEVEL_DEBUG> publishLog;
     if (publishLog.ready()) ESP_LOGD(MQTT_TAG, "MQTT client queued publication; bytes=%zu", body.length());

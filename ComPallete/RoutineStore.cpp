@@ -107,8 +107,11 @@ Result RoutineStore::put(Identity id, Order order, Traffic traffic, const std::s
   // metadata on first actual volatile admission instead of on every device.
   const bool replacing = found != queue.end();
   if (queue.capacity() == 0) queue.reserve(control ? ControlSlots : WearableSlots + InfrastructureSlots);
-  Item incoming{id, order, traffic, Token{lastGeneration + 1}, raw};
+  Item incoming{id, order, traffic, Token{lastGeneration + 1}, raw, {}};
   if (replacing) {
+    if (found->deferral.reason != DeliveryDeferral::Reason::None) {
+      incoming.deferral = found->deferral;
+    }
     routineSize = routineSize - found->raw.size() + raw.size();
     std::swap(*found, incoming);
     increment(losses.coalesced);
@@ -122,6 +125,17 @@ Result RoutineStore::put(Identity id, Order order, Traffic traffic, const std::s
 bool RoutineStore::peek(Item& item) const {
   if (!controls.empty()) { item = controls.front(); return true; }
   if (!routine.empty()) { item = routine.front(); return true; }
+  return false;
+}
+bool RoutineStore::peekReady(Item& item, uint32_t now) {
+  for (auto* queue : {&controls, &routine}) {
+    for (auto& entry : *queue) {
+      if (entry.deferral.coolingDown(now)) continue;
+      entry.deferral.clearIfExpired(now);
+      item = entry;
+      return true;
+    }
+  }
   return false;
 }
 bool RoutineStore::contains(Token token) const {
@@ -145,6 +159,64 @@ bool RoutineStore::erase(Token token) {
     return true;
   }
   return false;
+}
+bool RoutineStore::defer(Token token, uint32_t now, DeliveryDeferral::Reason reason) {
+  if (!token.generation) return false;
+  for (auto* queue : {&controls, &routine}) {
+    const auto found = std::find_if(queue->begin(), queue->end(), [&](const Item& item) {
+      return item.token.generation == token.generation;
+    });
+    if (found == queue->end()) continue;
+    found->deferral.arm(now, reason);
+    if (queue == &controls && reason == DeliveryDeferral::Reason::RetryableRejection
+        && found->deferral.step >= MaxDeferredControlAttempts) {
+      controlSize -= found->raw.size();
+      queue->erase(found);
+      increment(losses.controlRejected);
+      return true;
+    }
+    std::rotate(found, found + 1, queue->end());
+    return true;
+  }
+  return false;
+}
+bool RoutineStore::discardRejected(Token token) {
+  if (!token.generation) return false;
+  for (auto* queue : {&controls, &routine}) {
+    const auto found = std::find_if(queue->begin(), queue->end(), [&](const Item& item) {
+      return item.token.generation == token.generation;
+    });
+    if (found == queue->end()) continue;
+    if (queue == &controls) {
+      controlSize -= found->raw.size();
+      increment(losses.controlRejected);
+    } else {
+      routineSize -= found->raw.size();
+      increment(losses.manualDiscarded);
+    }
+    queue->erase(found);
+    return true;
+  }
+  return false;
+}
+void RoutineStore::clearTransientDeferrals() {
+  for (auto* queue : {&controls, &routine}) {
+    for (auto& item : *queue) item.deferral.clearIfTransient();
+  }
+}
+size_t RoutineStore::deferredRoutineCount(uint32_t now) const {
+  size_t total = 0;
+  for (const auto& item : routine) {
+    if (item.deferral.coolingDown(now)) ++total;
+  }
+  return total;
+}
+size_t RoutineStore::deferredControlCount(uint32_t now) const {
+  size_t total = 0;
+  for (const auto& item : controls) {
+    if (item.deferral.coolingDown(now)) ++total;
+  }
+  return total;
 }
 void RoutineStore::clear() {
   for (size_t n = 0; n < routine.size(); ++n) increment(losses.manualDiscarded);

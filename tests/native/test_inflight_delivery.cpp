@@ -214,6 +214,85 @@ void commandResultRequiresSuccessfulPersistenceAndNonemptyIdentity() {
   CHECK(!InflightReceipts::commandResultMatches("ok", "a", "b", nullptr, "b"));
   CHECK(!InflightReceipts::commandResultMatches("ok", "a", "b", "a", nullptr));
 }
+
+void rejectionMatchingRequiresInstallationAndExactDigest() {
+  const std::string digest(64, 'b');
+  const std::string other(64, 'c');
+  CHECK(InflightReceipts::rejectionMatches("rejected", "inst-1", digest.c_str(), "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches("ok", "inst-1", digest.c_str(), "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches(nullptr, "inst-1", digest.c_str(), "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches("rejected", "", digest.c_str(), "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches("rejected", "inst-2", digest.c_str(), "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches("rejected", "inst-1", other.c_str(), "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches("rejected", "inst-1", "short", "inst-1", digest.c_str()));
+  CHECK(!InflightReceipts::rejectionMatches("rejected", "inst-1", std::string(64, 'A').c_str(), "inst-1", digest.c_str()));
+
+  struct RejectNotice { std::string status, installation, digest; };
+  const auto rejectMatcher = [](const RejectNotice& n, const Frame& sent) {
+    return InflightReceipts::rejectionMatches(n.status.c_str(), n.installation.c_str(), n.digest.c_str(),
+      sent.installation.c_str(), sent.digest.c_str());
+  };
+  auto f = frame(1);
+  Delivery delivery;
+  CHECK(delivery.start(Frame(f)));
+  unsigned handled = 0;
+  // Cannot reject before first attempt.
+  CHECK(!delivery.reject(RejectNotice{"rejected", f.installation, f.digest}, rejectMatcher, [&](const Frame&) { ++handled; }));
+  delivery.attempted(100);
+  // Mismatched rejection preserves inflight.
+  CHECK(!delivery.reject(RejectNotice{"rejected", f.installation, other}, rejectMatcher, [&](const Frame&) { ++handled; }));
+  CHECK(delivery.current() && handled == 0);
+  // Exact rejection clears inflight and invokes handler without persistence completion.
+  CHECK(delivery.reject(RejectNotice{"rejected", f.installation, f.digest}, rejectMatcher, [&](const Frame& sent) {
+    CHECK(sent.raw == f.raw && sent.digest == f.digest);
+    ++handled;
+  }));
+  CHECK(handled == 1 && !delivery.current());
+}
+
+void timeoutYieldAfterThreeAttemptsAcrossRolloverAndReconnectReset() {
+  Delivery delivery;
+  const auto f = frame(7);
+  CHECK(delivery.start(Frame(f)));
+  CHECK(delivery.attempts() == 0 && delivery.ready(0) && !delivery.exhausted(0));
+
+  // Attempt 1 at t=0, Attempt 2 at t=5000, Attempt 3 at t=10000 -> yields at t=15000.
+  delivery.attempted(0);
+  CHECK(delivery.attempts() == 1 && !delivery.ready(4999) && delivery.ready(5000) && !delivery.exhausted(5000));
+  delivery.attempted(5000);
+  CHECK(delivery.attempts() == 2 && !delivery.ready(9999) && delivery.ready(10000) && !delivery.exhausted(10000));
+  delivery.attempted(10000);
+  CHECK(delivery.attempts() == 3 && !delivery.exhausted(14999) && !delivery.ready(14999));
+  CHECK(delivery.exhausted(15000) && !delivery.ready(15000));
+
+  // Reconnect resets attempt count while preserving snapshot and 5s retry spacing.
+  delivery.resetAttempts();
+  CHECK(delivery.attempts() == 0 && !delivery.exhausted(15000) && delivery.ready(15000));
+  delivery.attempted(15000);
+  delivery.attempted(20000);
+  delivery.attempted(25000);
+  CHECK(!delivery.exhausted(29999) && delivery.exhausted(30000));
+
+  unsigned yielded = 0;
+  CHECK(delivery.yield(30000, [&](const Frame& sent) { CHECK(sent.raw == f.raw); ++yielded; }));
+  CHECK(yielded == 1 && !delivery.current() && delivery.attempts() == 0);
+
+  // Wrap-safe across UINT32_MAX rollover.
+  Delivery rollover;
+  CHECK(rollover.start(Frame(f)));
+  const uint32_t nearMax = UINT32_MAX - 2000;
+  rollover.attempted(nearMax);
+  rollover.attempted(uint32_t(nearMax + 5000));
+  rollover.attempted(uint32_t(nearMax + 10000));
+  CHECK(!rollover.exhausted(uint32_t(nearMax + 14999)));
+  CHECK(rollover.exhausted(uint32_t(nearMax + 15000)));
+  CHECK(rollover.yield(uint32_t(nearMax + 15000), ignore) && !rollover.current());
+
+  // Explicit reset clears active snapshot.
+  CHECK(rollover.start(Frame(f)));
+  rollover.reset();
+  CHECK(!rollover.current() && !rollover.ready(0) && !rollover.exhausted(0));
+}
 }
 
 int main() {
@@ -227,6 +306,8 @@ int main() {
     {"coalescing cannot delete newer routine token", coalescedRoutineTokenNeverDeletesReplacement},
     {"cleanup failure preserves record, forwards once and allows progress", deferredCleanupCompletesRemoteAndAllowsUnrelatedProgress},
     {"command results require ok persistence and nonempty exact identity", commandResultRequiresSuccessfulPersistenceAndNonemptyIdentity},
+    {"rejection notices match exact installation and frame digest", rejectionMatchingRequiresInstallationAndExactDigest},
+    {"timeout yields after 3 attempts across rollover and reconnect reset", timeoutYieldAfterThreeAttemptsAcrossRolloverAndReconnectReset},
   };
   size_t failed = 0;
   for (const auto& test : tests) {

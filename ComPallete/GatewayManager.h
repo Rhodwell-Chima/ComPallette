@@ -96,6 +96,10 @@ private:
   uint32_t m_backoffStartMs;
   uint32_t m_currentBackoffMs;
   uint32_t m_consecutiveFailures;
+  uint8_t m_transientItemFailures = 0;
+  bool m_lastTransientPriority = false;
+  uint64_t m_lastTransientToken = 0;
+  char m_lastTransientKey[65] = {};
 
   // mDNS Resolution & Caching
   bool        m_mdnsInitialized;
@@ -117,8 +121,15 @@ private:
   DownlinkCallback m_downlinkCb;
 #endif
 
+  enum class ForwardOutcome : uint8_t {
+    Persisted,
+    RejectedPermanent,
+    RejectedRetryable,
+    TransientFailure
+  };
+
   void checkConnection();
-  bool forwardPacket(const BufferedItem& item, bool localReport = false);
+  ForwardOutcome forwardPacket(const BufferedItem& item, bool localReport = false);
   String resolveEndpoint(MessageType type);
   void triggerBackoff();
   void resetBackoff();

@@ -263,12 +263,41 @@ void GatewayManager::update() {
         m_lastTransmitMs = now;
 
         BufferedItem item;
-        if (m_buffer.peek(item)) {
-          bool sent = forwardPacket(item);
-          if (sent) {
+        if (m_buffer.peekReady(item, now)) {
+          const ForwardOutcome outcome = forwardPacket(item);
+          if (outcome == ForwardOutcome::Persisted) {
             m_buffer.completePersisted(item);
             resetBackoff();
+            m_transientItemFailures = 0;
+          } else if (outcome == ForwardOutcome::RejectedPermanent) {
+            m_buffer.handleRejected(item, now, false);
+            resetBackoff();
+            m_transientItemFailures = 0;
+          } else if (outcome == ForwardOutcome::RejectedRetryable) {
+            m_buffer.handleRejected(item, now, true);
+            resetBackoff();
+            m_transientItemFailures = 0;
           } else {
+            const bool sameItem = item.isPriority == m_lastTransientPriority && (item.isPriority
+              ? !strcmp(m_lastTransientKey, item.retainedIdentity.key)
+              : (m_lastTransientToken != 0 && m_lastTransientToken == item.routineToken.generation));
+            if (sameItem) {
+              if (m_transientItemFailures < 255) ++m_transientItemFailures;
+            } else {
+              m_transientItemFailures = 1;
+              m_lastTransientPriority = item.isPriority;
+              if (item.isPriority) {
+                strlcpy(m_lastTransientKey, item.retainedIdentity.key, sizeof(m_lastTransientKey));
+                m_lastTransientToken = 0;
+              } else {
+                m_lastTransientKey[0] = '\0';
+                m_lastTransientToken = item.routineToken.generation;
+              }
+            }
+            if (m_transientItemFailures >= 3) {
+              m_buffer.deferTimeout(item, now);
+              m_transientItemFailures = 0;
+            }
             triggerBackoff();
           }
         }
@@ -284,6 +313,10 @@ void GatewayManager::checkConnection() {
 
   if (status == WL_CONNECTED) {
     if (m_state != GW_STATE_CONNECTED && m_state != GW_STATE_BACKOFF) {
+      if (m_state == GW_STATE_DISCONNECTED) {
+        m_buffer.clearTransientDeferrals();
+        m_transientItemFailures = 0;
+      }
       m_state = GW_STATE_CONNECTED;
       ESP_LOGD(GW_TAG, "Station available for uplink; queued=%zu", m_buffer.count());
 
@@ -427,7 +460,7 @@ String GatewayManager::resolveEndpoint(MessageType type) {
   }
 }
 
-bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
+GatewayManager::ForwardOutcome GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
   static DiagnosticInterval<ARDUHAL_LOG_LEVEL_ERROR> urlLog;
   static DiagnosticInterval<ARDUHAL_LOG_LEVEL_ERROR> authLog;
   static DiagnosticInterval<ARDUHAL_LOG_LEVEL_WARN> receiptLog;
@@ -450,7 +483,7 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
     if (!certificate || certificate.size() == 0 || certificate.size() > 8192) {
       if (certificate) certificate.close();
       if (urlLog.ready()) ESP_LOGE(HTTP_TAG, "HTTPS recovery requires a bounded /http-ca.pem trust file");
-      return false;
+      return ForwardOutcome::TransientFailure;
     }
     httpCa = certificate.readString(); certificate.close();
     secureClient.setCACert(httpCa.c_str());
@@ -460,13 +493,13 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
     initialized = http.begin(finalUrl);
 #else
     if (urlLog.ready()) ESP_LOGE(HTTP_TAG, "Plaintext gateway recovery disabled; configure HTTPS trust or MQTTS");
-    return false;
+    return ForwardOutcome::TransientFailure;
 #endif
   }
   if (!initialized) {
     if (localReport) Serial.println("[GW TEST] Unable to initialize HTTP request.");
     if (urlLog.ready()) ESP_LOGE(HTTP_TAG, "Unable to initialize HTTP request");
-    return false;
+    return ForwardOutcome::TransientFailure;
   }
 
   http.setTimeout(BACKEND_TIMEOUT_MS);
@@ -477,8 +510,11 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
 
   String body = item.rawJson;
   if (item.type == MSG_COMMAND_RESULT) {
-    StaticJsonDocument<2048> packet;
-    if (deserializeJson(packet, body)) { http.end(); return false; }
+    StaticJsonDocument<3072> packet;
+    if (deserializeJson(packet, body) || !packet["payload"].is<JsonObject>()) {
+      http.end();
+      return ForwardOutcome::RejectedPermanent;
+    }
     body = "";
     serializeJson(packet["payload"], body);
   }
@@ -486,11 +522,12 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
   if (localReport) Serial.printf("[GW TEST] HTTP result: %d\n", httpCode);
   if (httpCode >= 200 && httpCode < 300) {
     StaticJsonDocument<2048> receipt;
-    StaticJsonDocument<2048> packet;
-    bool matched = !deserializeJson(receipt, http.getString()) && inspectWirePacket(item.rawJson, packet);
+    bool matched = !deserializeJson(receipt, http.getString());
     if (matched && item.type == MSG_COMMAND_RESULT) {
-      matched = InflightReceipts::commandResultMatches(receipt["status"] | "", receipt["command_id"] | "",
-        receipt["received_state"] | "", packet["payload"]["command_id"] | "", packet["payload"]["state"] | "");
+      StaticJsonDocument<3072> packet;
+      matched = inspectWirePacket(item.rawJson, packet) && InflightReceipts::commandResultMatches(
+        receipt["status"] | "", receipt["command_id"] | "", receipt["received_state"] | "",
+        packet["payload"]["command_id"] | "", packet["payload"]["state"] | "");
     } else if (matched) {
       matched = matchesBackendPersistenceReceipt(receipt.as<JsonVariantConst>(), item.rawJson);
     }
@@ -503,34 +540,57 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
     http.end();
     if (matched) {
       if (confirmedLog.ready()) ESP_LOGD(HTTP_TAG, "Matching persistence receipt verified; status=%d", httpCode);
-    } else if (receiptLog.ready()) {
+      return ForwardOutcome::Persisted;
+    }
+    if (receiptLog.ready()) {
       ESP_LOGW(HTTP_TAG, "Persistence receipt missing or mismatched; status=%d", httpCode);
     }
-    return matched;
+    return ForwardOutcome::TransientFailure;
   }
 
-  // Only a Django-issued validation code proves the event can never be
-  // accepted. Other 4xx failures (host policy, credentials, proxy policy)
-  // remain queued for operator correction and later replay.
-  if (httpCode == 400 || httpCode == 422) {
+  // Only a Django-issued validation/binding/conflict code proves the event was
+  // rejected by application policy. Other 4xx failures (host/proxy policy or
+  // revoked gateway) remain queued for operator correction and later replay.
+  if (httpCode == 400 || httpCode == 403 || httpCode == 409 || httpCode == 422) {
     const int responseSize = http.getSize();
     String responseBody = http.getString();
-    bool permanentlyInvalid = false;
-    StaticJsonDocument<256> responseDoc;
-    if (!deserializeJson(responseDoc, responseBody)) {
-      const char* errorCode = responseDoc["error_code"] | "";
-      permanentlyInvalid = strcmp(errorCode, "VALIDATION_ERROR") == 0;
+    StaticJsonDocument<64> filter;
+    filter["error_code"] = true;
+    StaticJsonDocument<192> responseDoc;
+    const char* errorCode = "";
+    if (!deserializeJson(responseDoc, responseBody, DeserializationOption::Filter(filter))) {
+      errorCode = responseDoc["error_code"] | "";
+    }
+    ForwardOutcome outcome = ForwardOutcome::TransientFailure;
+    if (httpCode == 400 || httpCode == 422) {
+      if (!strcmp(errorCode, "VALIDATION_ERROR") || !strcmp(errorCode, "FRAME_TOO_LARGE")) {
+        outcome = ForwardOutcome::RejectedPermanent;
+      }
+    } else if (httpCode == 409) {
+      if (!strcmp(errorCode, "IDENTITY_CONFLICT")) {
+        outcome = ForwardOutcome::RejectedPermanent;
+      }
+    } else if (httpCode == 403) {
+      if (!strcmp(errorCode, "SENDER_NOT_BOUND") || !strcmp(errorCode, "ENROLLMENT_KEY_UNAVAILABLE")
+          || !strcmp(errorCode, "ENROLLMENT_MAINTENANCE") || !strcmp(errorCode, "ENROLLMENT_CONFIGURATION")) {
+        outcome = ForwardOutcome::RejectedRetryable;
+      } else if (!strcmp(errorCode, "INSTALLATION_MISMATCH") || !strcmp(errorCode, "SIGNED_FRAME_REQUIRED")
+                 || !strcmp(errorCode, "INVALID_EVENT_MAC") || !strcmp(errorCode, "INVALID_CONTROL_MAC")
+                 || !strcmp(errorCode, "HARDWARE_MISMATCH") || !strcmp(errorCode, "TARGET_MISMATCH")) {
+        outcome = ForwardOutcome::RejectedPermanent;
+      }
     }
     if (rejectedLog.ready()) {
-      ESP_LOGW(HTTP_TAG, "Event rejected; status=%d type=%u validation_error=%u response_bytes=%d",
-               httpCode, static_cast<unsigned>(item.type), static_cast<unsigned>(permanentlyInvalid), responseSize);
+      ESP_LOGW(HTTP_TAG, "Event rejected; status=%d type=%u code=%s outcome=%u response_bytes=%d",
+               httpCode, static_cast<unsigned>(item.type), errorCode,
+               static_cast<unsigned>(outcome), responseSize);
     }
     http.end();
-    return false;
+    return outcome;
   }
 
   // Authorization failures block forwarding. Other failures remain retryable.
-  if (httpCode == 401 || httpCode == 403) {
+  if (httpCode == 401) {
     if (authLog.ready()) ESP_LOGE(HTTP_TAG, "Uplink authorization rejected; status=%d", httpCode);
   } else if (uplinkLog.ready()) {
     ESP_LOGW(HTTP_TAG, "Uplink request failed; status=%d", httpCode);
@@ -542,7 +602,7 @@ bool GatewayManager::forwardPacket(const BufferedItem& item, bool localReport) {
     m_cacheExpireMs = 0;
   }
 
-  return false;
+  return ForwardOutcome::TransientFailure;
 }
 
 bool GatewayManager::sendDirectTestPacket(const String& jsonPayload, MessageType type) {
@@ -559,7 +619,7 @@ bool GatewayManager::sendDirectTestPacket(const String& jsonPayload, MessageType
   item.type = type;
   item.isPriority = false;
   item.queuedTimestampMs = millis();
-  const bool confirmed = forwardPacket(item, true);
+  const bool confirmed = forwardPacket(item, true) == ForwardOutcome::Persisted;
   Serial.println(confirmed ? "[GW TEST] Matching database persistence receipt received."
                            : "[GW TEST] Persistence not confirmed. Check registration, transport and server diagnostics.");
   return confirmed;

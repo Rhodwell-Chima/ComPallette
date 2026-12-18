@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <string>
 #include <vector>
+#include "DeliveryDeferral.h"
 
 // Application-task-owned, volatile storage. Caller validates wire contents and
 // enrollment. No filesystem, clock service, authentication or priority events.
@@ -12,6 +13,7 @@ constexpr size_t MaxRoutineBytes = 32 * 1024;
 constexpr size_t WearableSenders = 10, InfrastructureSenders = 15;
 constexpr size_t WearableSlots = 20, InfrastructureSlots = 30, ControlSlots = 8;
 constexpr size_t MaxControlBytes = ControlSlots * MaxFrameBytes;
+static constexpr uint8_t MaxDeferredControlAttempts = 7;
 enum class Traffic { Wearable, Infrastructure, Control };
 enum class Result {
   Stored, Replaced, Duplicate, StaleDiscarded, CapacityRejected, Malformed,
@@ -26,6 +28,7 @@ struct Item {
   Traffic traffic = Traffic::Wearable;
   Token token;
   std::string raw;
+  DeliveryDeferral::State deferral;
 };
 struct Counters {
   uint32_t coalesced = 0, staleDiscarded = 0, capacityRejected = 0;
@@ -38,8 +41,14 @@ public:
   RoutineStore();
   Result put(Identity, Order, Traffic, const std::string&);
   bool peek(Item&) const; // Control FIFO first; parent serves retained safety first.
+  bool peekReady(Item&, uint32_t now);
   bool contains(Token) const;
   bool erase(Token);
+  bool defer(Token, uint32_t now, DeliveryDeferral::Reason reason);
+  bool discardRejected(Token);
+  void clearTransientDeferrals();
+  size_t deferredRoutineCount(uint32_t now) const;
+  size_t deferredControlCount(uint32_t now) const;
   void clear(); // Counts volatile loss; preserves boot counters and generation.
   size_t count() const { return routine.size() + controls.size(); }
   size_t routineCount() const { return routine.size(); }
